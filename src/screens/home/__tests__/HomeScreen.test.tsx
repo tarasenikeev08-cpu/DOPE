@@ -99,4 +99,71 @@ describe('HomeScreen', () => {
       tree!.unmount();
     });
   });
+  it('keeps a stable hook order across repeated re-renders and a remount', async () => {
+    // A Rules of Hooks violation (conditional hook / hook after an early
+    // return) surfaces as "change in the order of Hooks" on a SUBSEQUENT
+    // render, not the first — so render, re-render several times, then remount.
+    const element = (
+      <SafeAreaProvider initialMetrics={REFERENCE_METRICS}>
+        <NavigationContainer>
+          <Stack.Navigator>
+            <Stack.Screen
+              name="Home"
+              component={HomeScreen}
+              options={{ headerShown: false }}
+            />
+          </Stack.Navigator>
+        </NavigationContainer>
+      </SafeAreaProvider>
+    );
+
+    const errors: unknown[] = [];
+    const originalError = console.error;
+    console.error = (...args: unknown[]) => {
+      errors.push(args[0]);
+    };
+
+    try {
+      let tree: ReactTestRenderer.ReactTestRenderer | undefined;
+      await ReactTestRenderer.act(() => {
+        tree = ReactTestRenderer.create(element);
+      });
+
+      for (let i = 0; i < 5; i += 1) {
+        await ReactTestRenderer.act(() => {
+          tree!.update(element);
+        });
+      }
+
+      await ReactTestRenderer.act(() => {
+        tree!.unmount();
+      });
+
+      // Remount from scratch.
+      await ReactTestRenderer.act(() => {
+        tree = ReactTestRenderer.create(element);
+      });
+      await ReactTestRenderer.act(() => {
+        tree!.update(element);
+      });
+
+      expect(renderedText(tree!.root)).toContain('74');
+
+      await ReactTestRenderer.act(() => {
+        tree!.unmount();
+      });
+    } finally {
+      console.error = originalError;
+    }
+
+    const hookErrors = errors
+      .map(e => String(e))
+      .filter(
+        message =>
+          message.includes('order of Hooks') ||
+          message.includes('Rules of Hooks') ||
+          message.includes('Invalid hook call'),
+      );
+    expect(hookErrors).toEqual([]);
+  });
 });

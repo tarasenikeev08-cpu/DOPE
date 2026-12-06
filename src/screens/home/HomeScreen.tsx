@@ -12,7 +12,7 @@
  *    The hero sits high, the cards anchor the bottom, and all slack collects
  *    in the middle — which is what stops the screen looking top-heavy.
  */
-import React, { useMemo } from 'react';
+import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Screen } from '../../components/layout/Screen';
@@ -37,25 +37,30 @@ import { BlockStatusCard } from './components/BlockStatusCard';
 import { RoutineProgressCard } from './components/RoutineProgressCard';
 import { QuickEntryTiles } from './components/QuickEntryTiles';
 
+/**
+ * The mock data is module-level and immutable, so the view model is derived
+ * once at import time. It was briefly wrapped in `useMemo(..., [])`, which
+ * memoised a computation over constants that can never change — i.e. it bought
+ * nothing and only added a hook. Deriving it here keeps the component body down
+ * to one hook.
+ *
+ * Step 4 replaces this constant with a repository-backed hook; the shape handed
+ * to the components does not change.
+ */
+const MOCK_VIEW_MODEL = deriveHomeViewModel({
+  today: MOCK_TODAY,
+  nowMinute: MOCK_NOW_MINUTE,
+  scoreSeries: MOCK_SCORE_SERIES,
+  blocks: MOCK_ROUTINE_BLOCKS,
+  completions: MOCK_ROUTINE_COMPLETIONS,
+  attempts: MOCK_BLOCK_ATTEMPTS,
+  focusToday: MOCK_FOCUS_TODAY,
+  journalToday: MOCK_LATEST_JOURNAL,
+});
+
 export function HomeScreen() {
   const navigation = useNavigation<MainTabNavigationProp<'Home'>>();
-
-  // Will become a repository-backed hook in the next step; the shape the
-  // components consume does not change.
-  const model = useMemo(
-    () =>
-      deriveHomeViewModel({
-        today: MOCK_TODAY,
-        nowMinute: MOCK_NOW_MINUTE,
-        scoreSeries: MOCK_SCORE_SERIES,
-        blocks: MOCK_ROUTINE_BLOCKS,
-        completions: MOCK_ROUTINE_COMPLETIONS,
-        attempts: MOCK_BLOCK_ATTEMPTS,
-        focusToday: MOCK_FOCUS_TODAY,
-        journalToday: MOCK_LATEST_JOURNAL,
-      }),
-    [],
-  );
+  const model = MOCK_VIEW_MODEL;
 
   return (
     // The tab bar owns the bottom inset, so this screen does not pad it again.
