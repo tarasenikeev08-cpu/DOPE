@@ -1,0 +1,39 @@
+/**
+ * Shared local-date presentation.
+ *
+ * Formatting lives here rather than in a screen so Home and Journal cannot
+ * drift apart on how a day is written.
+ */
+import { localDateWeekday, type LocalDate } from '../data/time/localDay';
+
+const WEEKDAY_NAMES = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+] as const;
+
+const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+] as const;
+
+/** '2026-06-15' -> 'Monday 15 June' */
+export function formatLocalDateLabel(localDate: LocalDate): string {
+  const [, month, day] = localDate.split('-');
+  const weekday = WEEKDAY_NAMES[localDateWeekday(localDate)];
+  return `${weekday} ${Number(day)} ${MONTH_NAMES[Number(month) - 1]}`;
+}

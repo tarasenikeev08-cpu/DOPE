@@ -14,7 +14,9 @@ import { colors } from '../colors';
 function relativeLuminance(hexColor: string): number {
   const channels = (hexColor.replace('#', '').match(/../g) ?? []).map(part => {
     const srgb = parseInt(part, 16) / 255;
-    return srgb <= 0.03928 ? srgb / 12.92 : Math.pow((srgb + 0.055) / 1.055, 2.4);
+    return srgb <= 0.03928
+      ? srgb / 12.92
+      : Math.pow((srgb + 0.055) / 1.055, 2.4);
   });
   const [r, g, b] = channels;
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;

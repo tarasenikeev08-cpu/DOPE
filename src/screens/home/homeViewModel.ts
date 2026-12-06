@@ -16,7 +16,7 @@ import type {
   RoutineBlockKind,
   RoutineCompletion,
 } from '../../data/models';
-import { localDateWeekday } from '../../data/time/localDay';
+import { formatLocalDateLabel } from '../../utils/formatDate';
 
 /** Kinds that mean "apps are blocked while this window is open". */
 const ENFORCING_KINDS: readonly RoutineBlockKind[] = [
@@ -25,39 +25,10 @@ const ENFORCING_KINDS: readonly RoutineBlockKind[] = [
   'wind_down',
 ];
 
-const WEEKDAY_NAMES = [
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-  'Sunday',
-] as const;
-
-const MONTH_NAMES = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-] as const;
-
 // ── Formatting ──────────────────────────────────────────────────────────────
 
-/** '2026-06-15' -> 'Monday 15 June' */
-export function formatDateLabel(localDate: LocalDate): string {
-  const [, month, day] = localDate.split('-');
-  const weekday = WEEKDAY_NAMES[localDateWeekday(localDate)];
-  return `${weekday} ${Number(day)} ${MONTH_NAMES[Number(month) - 1]}`;
-}
+/** '2026-06-15' -> 'Monday 15 June'. Re-exported so Home and Journal agree. */
+export const formatDateLabel = formatLocalDateLabel;
 
 /** Minutes from local midnight -> '21:40' (24h; calm and unambiguous). */
 export function formatTimeOfDay(minuteOfDay: number): string {
