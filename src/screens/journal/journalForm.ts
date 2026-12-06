@@ -5,6 +5,7 @@
  * behaviour is unit-testable without rendering anything.
  */
 import type { JournalEntry, JournalEntryInput } from '../../data/models';
+import { formatClockTime } from '../../utils/formatTime';
 
 export type JournalForm = {
   mood: number | null;
@@ -115,10 +116,5 @@ export function setRating(
   return current === tapped ? null : tapped;
 }
 
-/** Epoch ms -> 'HH:MM' in the device's local zone. */
-export function formatClockTime(ms: number): string {
-  const at = new Date(ms);
-  return `${String(at.getHours()).padStart(2, '0')}:${String(
-    at.getMinutes(),
-  ).padStart(2, '0')}`;
-}
+/** Epoch ms -> 'HH:MM' local. Re-exported from the shared time utils. */
+export { formatClockTime };

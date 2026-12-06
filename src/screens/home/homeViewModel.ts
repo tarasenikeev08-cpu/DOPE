@@ -18,6 +18,7 @@ import type {
 } from '../../data/models';
 import { formatLocalDateLabel } from '../../utils/formatDate';
 import { formatDurationMinutes } from '../../utils/formatDuration';
+import { formatMinuteOfDay } from '../../utils/formatTime';
 
 /** Kinds that mean "apps are blocked while this window is open". */
 const ENFORCING_KINDS: readonly RoutineBlockKind[] = [
@@ -31,16 +32,8 @@ const ENFORCING_KINDS: readonly RoutineBlockKind[] = [
 /** '2026-06-15' -> 'Monday 15 June'. Re-exported so Home and Journal agree. */
 export const formatDateLabel = formatLocalDateLabel;
 
-/** Minutes from local midnight -> '21:40' (24h; calm and unambiguous). */
-export function formatTimeOfDay(minuteOfDay: number): string {
-  const normalised = ((minuteOfDay % 1440) + 1440) % 1440;
-  const hours = Math.floor(normalised / 60);
-  const minutes = normalised % 60;
-  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(
-    2,
-    '0',
-  )}`;
-}
+/** Minutes from local midnight -> '21:40'. Shared with the Routine screen. */
+export const formatTimeOfDay = formatMinuteOfDay;
 
 /** 48 -> '48 min'; 95 -> '1h 35m'. Shared with Statistics. */
 export const formatDuration = formatDurationMinutes;
