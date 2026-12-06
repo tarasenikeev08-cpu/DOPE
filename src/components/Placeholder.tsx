@@ -7,13 +7,7 @@
  * between them. Features replace this content screen-by-screen later.
  */
 import React from 'react';
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  ViewStyle,
-} from 'react-native';
+import { Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { Screen } from './layout/Screen';
 import { colors, radius, spacing, typography } from '../theme';
 import { hp } from '../utils/proportions';
