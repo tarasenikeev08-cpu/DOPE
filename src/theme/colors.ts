@@ -23,8 +23,13 @@ const palette = {
   neutral850: '#181B20', // sunken fill (tracks, wells)
   neutral800: '#1D2126', // elevated surface
   neutral700: '#272C33', // hairline
-  neutral600: '#39404A', // strong border / inert data
-  neutral400: '#6B7380', // muted text, inactive
+  neutral600: '#39404A', // strong border
+  // Meaningful inert marks (unfilled progress, past trend bars). Light enough
+  // to clear the 3:1 non-text contrast floor on both surface and background.
+  neutral500: '#616670',
+  // Muted text. Lightened from #6B7380, which failed 4.5:1 on every surface it
+  // was used on (4.09:1 on background, 3.82:1 on cards).
+  neutral400: '#868D99',
   neutral300: '#98A1AE', // secondary text
   neutral200: '#C3CAD4',
   neutral100: '#E8EBEF', // primary text
@@ -71,13 +76,15 @@ export const colors = {
   statusActive: palette.success500,
   statusIdle: palette.neutral400,
   // Trend / sparkline marks
-  trendBar: palette.neutral600,
+  trendBar: palette.neutral500,
   trendBarCurrent: palette.accent500,
   trendUp: palette.success500,
   trendDown: palette.danger500,
   trendFlat: palette.neutral400,
-  // Progress
-  progressTrack: palette.neutral800,
+  // Progress. Three distinguishable non-text states, each >= 3:1 on surface:
+  // filled (accent), recorded-but-not-done (neutral400), not yet (neutral500).
+  progressTrack: palette.neutral500,
+  progressTrackRecorded: palette.neutral400,
   progressFill: palette.accent500,
 
   transparent: 'transparent',

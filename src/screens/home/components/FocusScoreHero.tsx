@@ -79,10 +79,19 @@ export function FocusScoreHero({ focus }: FocusScoreHeroProps) {
       </View>
 
       <View style={styles.numeralRow}>
-        <Text style={styles.numeral} allowFontScaling={false}>
+        {/*
+          Dynamic Type is honoured, but capped: this numeral is 104pt at the
+          reference size, so an unbounded multiplier would push the rest of the
+          screen off the bottom. It previously set allowFontScaling={false},
+          which opted out of Dynamic Type entirely. The value is also exposed
+          in the group's accessibilityLabel, so it is never size-dependent.
+        */}
+        <Text style={styles.numeral} maxFontSizeMultiplier={1.3}>
           {score === null ? '--' : String(score)}
         </Text>
-        <Text style={styles.unit}>/100</Text>
+        <Text style={styles.unit} maxFontSizeMultiplier={1.3}>
+          /100
+        </Text>
       </View>
 
       <View style={styles.sparklineBlock}>

@@ -71,7 +71,10 @@ export function HomeScreen() {
           onPress={() => navigation.navigate(Routes.Settings)}
           accessibilityRole="button"
           accessibilityLabel="Open settings"
-          hitSlop={spacing.md}
+          // The label is ~13pt tall, so spacing.md (12) gave a ~37pt target.
+          // 16 top/bottom takes it past the 44pt minimum without moving the
+          // layout, which padding would.
+          hitSlop={{ top: 16, bottom: 16, left: 12, right: 12 }}
         >
           {({ pressed }) => (
             <Eyebrow color={pressed ? colors.textSecondary : colors.textMuted}>
@@ -110,7 +113,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    height: hp(40),
+    // minHeight, not height: the date must be able to grow with Dynamic Type
+    // instead of being clipped to a fixed box.
+    minHeight: hp(40),
   },
   date: {
     color: colors.textSecondary,

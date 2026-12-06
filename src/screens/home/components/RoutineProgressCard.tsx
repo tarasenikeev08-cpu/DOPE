@@ -16,12 +16,16 @@ import type {
   RoutineSegmentStatus,
 } from '../homeViewModel';
 
+// Every state clears the 3:1 non-text contrast floor against the card surface.
+// `active` was accentPressed (2.62:1) and skipped/missed were borderStrong
+// (1.75:1); pending was barely visible at 1.13:1, which made "1 of 4"
+// unreadable from the bar alone.
 const SEGMENT_COLOR: Record<RoutineSegmentStatus, string> = {
   done: colors.progressFill,
-  active: colors.accentPressed, // started, not finished
+  active: colors.accentBright, // in progress — brighter than done reads as "live"
   pending: colors.progressTrack,
-  skipped: colors.borderStrong,
-  missed: colors.borderStrong,
+  skipped: colors.progressTrackRecorded,
+  missed: colors.progressTrackRecorded,
 };
 
 type RoutineProgressCardProps = {

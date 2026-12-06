@@ -20,7 +20,7 @@ type EyebrowProps = {
 export function Eyebrow({ children, color, style }: EyebrowProps) {
   return (
     <Text style={[styles.eyebrow, color ? { color } : null, style]}>
-      {children.toUpperCase()}
+      {children}
     </Text>
   );
 }
@@ -31,5 +31,9 @@ const styles = StyleSheet.create({
     fontSize: wp(typography.fontSize.micro),
     fontWeight: typography.fontWeight.semibold,
     letterSpacing: typography.letterSpacing.wide,
+    // Uppercased in STYLE, not by transforming the string: the accessible name
+    // stays sentence case, so screen readers read "Focus score" rather than
+    // risking letter-by-letter spelling of an all-caps token.
+    textTransform: 'uppercase',
   },
 });

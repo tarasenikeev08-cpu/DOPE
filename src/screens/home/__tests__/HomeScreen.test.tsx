@@ -52,18 +52,19 @@ describe('HomeScreen', () => {
 
     const text = renderedText(tree!.root);
 
-    // Hero
-    expect(text).toContain('FOCUS SCORE');
+    // Hero. Eyebrows are uppercased in STYLE, so the underlying (accessible)
+    // text is sentence case — which is what these assert.
+    expect(text).toContain('Focus score');
     expect(text).toContain('74');
     expect(text).toContain('/100');
     expect(text).toContain('Last 14 days');
     // Sections
     expect(text).toContain('Monday 15 June');
-    expect(text).toContain('BLOCKING ACTIVE');
+    expect(text).toContain('Blocking active');
     expect(text).toContain('Deep work');
-    expect(text).toContain('TODAY’S ROUTINE');
-    expect(text).toContain('JOURNAL');
-    expect(text).toContain('SOUNDWAVES');
+    expect(text).toContain('Today’s routine');
+    expect(text).toContain('Journal');
+    expect(text).toContain('Soundwaves');
     expect(text).toContain('Not checked in');
 
     await ReactTestRenderer.act(() => {
