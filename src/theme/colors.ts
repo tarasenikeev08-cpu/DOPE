@@ -1,44 +1,43 @@
 /**
  * DOPE — Color tokens
  *
- * NEUTRAL PLACEHOLDER — tone is undecided. DOPE may lean more playful, so
- * nothing here is a brand decision. This is a restrained, mode-agnostic
- * baseline chosen only so the shell renders cleanly; swap it freely once the
- * tone is set (bolder accent, warmer neutrals, light mode — all one-file edits).
+ * TONE: SETTLED — grounded, calm, serious, premium. Focused, not playful; the
+ * brand name carries the personality, the interface does not wink. Depth comes
+ * from stepped surfaces and hairlines, never from shadows or gloss.
  *
  * Tier 1 — palette:  raw values, the ONLY place hex lives.
  * Tier 2 — colors:   semantic aliases named by purpose (background, textPrimary…).
  *
- * To re-skin: edit `palette` values and/or remap `colors`. Screens never touch
- * palette or hex directly, so the whole app retones from here.
+ * Screens never touch `palette` or hex directly, so the whole app retones from
+ * here. ONE accent only: restraint is what reads as premium.
  */
 
-// ── Tier 1: palette (raw values — neutral placeholders, edit to retone) ──────
+// ── Tier 1: palette (raw values) ─────────────────────────────────────────────
 const palette = {
   black: '#000000',
   white: '#FFFFFF',
 
-  // Neutral gray ramp (no temperature bias — intentionally undecided)
-  neutral950: '#0E0E10', // base background
-  neutral900: '#17171A', // base surface
-  neutral800: '#1F1F23', // elevated surface
-  neutral700: '#2A2A2F', // hairline / border
-  neutral600: '#3C3C43', // strong border
-  neutral400: '#70707A', // muted text / inactive
-  neutral300: '#9A9AA3', // secondary text
-  neutral200: '#C2C2CA',
-  neutral100: '#E9E9EE', // primary text on dark
+  // Neutral ramp, very slightly cool — reads as graphite rather than plastic.
+  neutral950: '#0B0C0E', // app background
+  neutral900: '#131519', // surface
+  neutral850: '#181B20', // sunken fill (tracks, wells)
+  neutral800: '#1D2126', // elevated surface
+  neutral700: '#272C33', // hairline
+  neutral600: '#39404A', // strong border / inert data
+  neutral400: '#6B7380', // muted text, inactive
+  neutral300: '#98A1AE', // secondary text
+  neutral200: '#C3CAD4',
+  neutral100: '#E8EBEF', // primary text
 
-  // Single placeholder accent — a plain, unopinionated blue.
-  // Replace with the brand color once tone is decided.
-  accent600: '#3A62C4',
-  accent500: '#4C7DF0',
-  accent400: '#6E97F4',
+  // The single accent: a measured steel blue. Signals focus, not excitement.
+  accent600: '#2F55AC',
+  accent500: '#4C7BE8',
+  accent400: '#7CA0F2',
 
-  // Functional feedback (not brand — safe to keep)
-  warning500: '#E0A82E',
-  danger500: '#E5484D',
-  success500: '#30A46C',
+  // Functional feedback — used for data meaning, never decoration.
+  warning500: '#D99A2B',
+  danger500: '#DC4C4F',
+  success500: '#2E9E6B',
 } as const;
 
 // ── Tier 2: semantic colors (name by purpose, not appearance) ────────────────
@@ -46,6 +45,7 @@ export const colors = {
   background: palette.neutral950,
   surface: palette.neutral900,
   surfaceElevated: palette.neutral800,
+  surfaceSunken: palette.neutral850,
   border: palette.neutral700,
   borderStrong: palette.neutral600,
 
@@ -54,7 +54,7 @@ export const colors = {
   textMuted: palette.neutral400,
   textOnAccent: palette.white,
 
-  accent: palette.accent500, // placeholder — the one "brand" hook
+  accent: palette.accent500,
   accentPressed: palette.accent600,
   accentBright: palette.accent400,
   info: palette.accent500,
@@ -65,6 +65,20 @@ export const colors = {
 
   tabActive: palette.accent500,
   tabInactive: palette.neutral400,
+
+  // ── Component-level aliases (tier 3) ──────────────────────────────────────
+  // Status indicators
+  statusActive: palette.success500,
+  statusIdle: palette.neutral400,
+  // Trend / sparkline marks
+  trendBar: palette.neutral600,
+  trendBarCurrent: palette.accent500,
+  trendUp: palette.success500,
+  trendDown: palette.danger500,
+  trendFlat: palette.neutral400,
+  // Progress
+  progressTrack: palette.neutral800,
+  progressFill: palette.accent500,
 
   transparent: 'transparent',
 } as const;

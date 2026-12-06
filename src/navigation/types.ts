@@ -10,7 +10,12 @@
  *
  * (Widget is a native home-screen extension, not an in-app route — build step 10.)
  */
-import type { NavigatorScreenParams } from '@react-navigation/native';
+import type {
+  CompositeNavigationProp,
+  NavigatorScreenParams,
+} from '@react-navigation/native';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 export type MainTabParamList = {
   Home: undefined;
@@ -33,3 +38,14 @@ declare global {
     interface RootParamList extends RootStackParamList {}
   }
 }
+
+/**
+ * Navigation prop for a screen inside the bottom tabs that also needs to reach
+ * root-stack routes (Home pushes BlockerSetup and Settings while switching
+ * tabs to Journal and Soundwaves). Composite, so both are type-checked.
+ */
+export type MainTabNavigationProp<T extends keyof MainTabParamList> =
+  CompositeNavigationProp<
+    BottomTabNavigationProp<MainTabParamList, T>,
+    NativeStackNavigationProp<RootStackParamList>
+  >;

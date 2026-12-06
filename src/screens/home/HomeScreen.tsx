@@ -1,27 +1,124 @@
-import React from 'react';
+/**
+ * Home — today at a glance, anchored by the Focus Score.
+ *
+ * STATIC SHELL (build step 3): real layout and visual design, hardcoded mock
+ * data. Nothing here touches the persistence layer yet — but the mocks are
+ * typed with the step-2 models and funnelled through `deriveHomeViewModel`, so
+ * wiring it up is a drop-in: swap the mock constants for repository reads.
+ *
+ * LAYOUT — the Ember proportions principle:
+ *  - every size is a % of the 390×844 reference, via wp()/hp();
+ *  - exactly ONE `{ flex: 1 }` spacer, between the hero and the lower stack.
+ *    The hero sits high, the cards anchor the bottom, and all slack collects
+ *    in the middle — which is what stops the screen looking top-heavy.
+ */
+import React, { useMemo } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { Placeholder } from '../../components/Placeholder';
+import { Screen } from '../../components/layout/Screen';
+import { Eyebrow } from '../../components/Eyebrow';
+import { colors, spacing, typography } from '../../theme';
+import { hp, wp } from '../../utils/proportions';
 import { Routes } from '../../navigation/routes';
+import type { MainTabNavigationProp } from '../../navigation/types';
+import { deriveHomeViewModel } from './homeViewModel';
+import {
+  MOCK_BLOCK_ATTEMPTS,
+  MOCK_FOCUS_TODAY,
+  MOCK_LATEST_JOURNAL,
+  MOCK_NOW_MINUTE,
+  MOCK_ROUTINE_BLOCKS,
+  MOCK_ROUTINE_COMPLETIONS,
+  MOCK_SCORE_SERIES,
+  MOCK_TODAY,
+} from './homeMockData';
+import { FocusScoreHero } from './components/FocusScoreHero';
+import { BlockStatusCard } from './components/BlockStatusCard';
+import { RoutineProgressCard } from './components/RoutineProgressCard';
+import { QuickEntryTiles } from './components/QuickEntryTiles';
 
 export function HomeScreen() {
-  const navigation = useNavigation();
+  const navigation = useNavigation<MainTabNavigationProp<'Home'>>();
+
+  // Will become a repository-backed hook in the next step; the shape the
+  // components consume does not change.
+  const model = useMemo(
+    () =>
+      deriveHomeViewModel({
+        today: MOCK_TODAY,
+        nowMinute: MOCK_NOW_MINUTE,
+        scoreSeries: MOCK_SCORE_SERIES,
+        blocks: MOCK_ROUTINE_BLOCKS,
+        completions: MOCK_ROUTINE_COMPLETIONS,
+        attempts: MOCK_BLOCK_ATTEMPTS,
+        focusToday: MOCK_FOCUS_TODAY,
+        journalToday: MOCK_LATEST_JOURNAL,
+      }),
+    [],
+  );
+
   return (
-    <Placeholder
-      eyebrow="Today"
-      title="Focus Score"
-      description="The hero metric (0–100) and spine of the app: block status, routine progress, quick entry to journal + soundwaves. (Built in step 3.)"
-      actions={[
-        {
-          label: 'Blocker setup',
-          onPress: () => navigation.navigate(Routes.BlockerSetup),
-          variant: 'ghost',
-        },
-        {
-          label: 'Settings',
-          onPress: () => navigation.navigate(Routes.Settings),
-          variant: 'ghost',
-        },
-      ]}
-    />
+    // The tab bar owns the bottom inset, so this screen does not pad it again.
+    <Screen edges={['top', 'left', 'right']}>
+      <View style={styles.header}>
+        <Text style={styles.date}>{model.dateLabel}</Text>
+        <Pressable
+          onPress={() => navigation.navigate(Routes.Settings)}
+          accessibilityRole="button"
+          accessibilityLabel="Open settings"
+          hitSlop={spacing.md}
+        >
+          {({ pressed }) => (
+            <Eyebrow color={pressed ? colors.textSecondary : colors.textMuted}>
+              Settings
+            </Eyebrow>
+          )}
+        </Pressable>
+      </View>
+
+      <FocusScoreHero focus={model.focus} />
+
+      {/* THE single flex gap */}
+      <View style={styles.gap} />
+
+      <View style={styles.stack}>
+        <BlockStatusCard
+          block={model.block}
+          onPress={() => navigation.navigate(Routes.BlockerSetup)}
+        />
+        <RoutineProgressCard
+          routine={model.routine}
+          onPress={() => navigation.navigate(Routes.Routine)}
+        />
+        <QuickEntryTiles
+          quick={model.quick}
+          onJournalPress={() => navigation.navigate(Routes.Journal)}
+          onSoundwavesPress={() => navigation.navigate(Routes.Soundwaves)}
+        />
+      </View>
+    </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    height: hp(40),
+  },
+  date: {
+    color: colors.textSecondary,
+    fontSize: wp(typography.fontSize.label),
+    fontWeight: typography.fontWeight.medium,
+    letterSpacing: typography.letterSpacing.tight,
+  },
+  gap: {
+    flex: 1,
+    minHeight: hp(16),
+  },
+  stack: {
+    gap: spacing.md,
+    paddingBottom: hp(10),
+  },
+});

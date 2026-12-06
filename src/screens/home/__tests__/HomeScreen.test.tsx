@@ -1,0 +1,102 @@
+/**
+ * Render smoke test: Home mounts inside a real navigator and shows the hero
+ * plus every section, at the 390×844 reference frame.
+ */
+import React from 'react';
+import { Text } from 'react-native';
+import ReactTestRenderer from 'react-test-renderer';
+import { NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { HomeScreen } from '../HomeScreen';
+
+const Stack = createNativeStackNavigator();
+
+const REFERENCE_METRICS = {
+  frame: { x: 0, y: 0, width: 390, height: 844 },
+  insets: { top: 47, left: 0, right: 0, bottom: 34 },
+};
+
+function renderedText(root: ReactTestRenderer.ReactTestInstance): string {
+  return root
+    .findAllByType(Text)
+    .map(node => {
+      const { children } = node.props as { children?: unknown };
+      if (children === undefined || children === null) {
+        return '';
+      }
+      return Array.isArray(children) ? children.join('') : String(children);
+    })
+    .join(' | ');
+}
+
+describe('HomeScreen', () => {
+  it('renders the Focus Score hero and every section', async () => {
+    let tree: ReactTestRenderer.ReactTestRenderer | undefined;
+
+    await ReactTestRenderer.act(() => {
+      tree = ReactTestRenderer.create(
+        <SafeAreaProvider initialMetrics={REFERENCE_METRICS}>
+          <NavigationContainer>
+            <Stack.Navigator>
+              <Stack.Screen
+                name="Home"
+                component={HomeScreen}
+                options={{ headerShown: false }}
+              />
+            </Stack.Navigator>
+          </NavigationContainer>
+        </SafeAreaProvider>,
+      );
+    });
+
+    const text = renderedText(tree!.root);
+
+    // Hero
+    expect(text).toContain('FOCUS SCORE');
+    expect(text).toContain('74');
+    expect(text).toContain('/100');
+    expect(text).toContain('Last 14 days');
+    // Sections
+    expect(text).toContain('Monday 15 June');
+    expect(text).toContain('BLOCKING ACTIVE');
+    expect(text).toContain('Deep work');
+    expect(text).toContain('TODAY’S ROUTINE');
+    expect(text).toContain('JOURNAL');
+    expect(text).toContain('SOUNDWAVES');
+    expect(text).toContain('Not checked in');
+
+    await ReactTestRenderer.act(() => {
+      tree!.unmount();
+    });
+  });
+
+  it('uses exactly one flex spacer (the one-flex-gap rule)', async () => {
+    let tree: ReactTestRenderer.ReactTestRenderer | undefined;
+    await ReactTestRenderer.act(() => {
+      tree = ReactTestRenderer.create(
+        <SafeAreaProvider initialMetrics={REFERENCE_METRICS}>
+          <NavigationContainer>
+            <Stack.Navigator>
+              <Stack.Screen
+                name="Home"
+                component={HomeScreen}
+                options={{ headerShown: false }}
+              />
+            </Stack.Navigator>
+          </NavigationContainer>
+        </SafeAreaProvider>,
+      );
+    });
+
+    // Count Views whose own style sets flex: 1 and nothing else structural —
+    // i.e. dedicated spacers. The Screen/Card wrappers use flex differently.
+    const json = JSON.stringify(tree!.toJSON());
+    const spacers = json.match(/"flex":1,"minHeight":\d+(\.\d+)?/g) ?? [];
+    expect(spacers).toHaveLength(1);
+
+    await ReactTestRenderer.act(() => {
+      tree!.unmount();
+    });
+  });
+});
