@@ -30,6 +30,27 @@ export type JournalEntry = {
   updatedAtMs: number;
 };
 
+/** How often one trigger tag was logged. */
+export type TriggerCount = {
+  trigger: string;
+  count: number;
+};
+
+/**
+ * What the journal says about urges and triggers over a date range.
+ * Aggregated in SQL, not by loading entries and counting in JS.
+ */
+export type JournalTriggerSummary = {
+  /** Entries recorded in the range. */
+  entryCount: number;
+  /** Entries carrying at least one trigger tag. */
+  taggedEntryCount: number;
+  /** Mean urge intensity across entries that recorded one; null if none did. */
+  averageUrgeIntensity: number | null;
+  /** Most-logged tags first, then alphabetical. */
+  topTriggers: TriggerCount[];
+};
+
 export type JournalEntryInput = {
   /** Defaults to today in the active TimeContext. */
   localDate?: LocalDate;
@@ -148,6 +169,12 @@ export type StartFocusSessionInput = {
 /** Total focus time for one local day. */
 export type FocusDurationDay = {
   localDate: LocalDate;
+  totalMs: number;
+  sessionCount: number;
+};
+
+/** Focus time aggregated across a whole date range. */
+export type FocusDurationTotal = {
   totalMs: number;
   sessionCount: number;
 };

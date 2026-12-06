@@ -291,4 +291,51 @@ describe('FocusSessionRepository', () => {
       ).toEqual([]);
     });
   });
+
+  describe('totalInRange (SQL aggregation)', () => {
+    async function record(startedAt: string, minutes: number) {
+      harness.time.setNow(startedAt);
+      const session = await harness.data.focusSessions.start({
+        kind: 'soundwave',
+      });
+      harness.time.advanceMs(minutes * MINUTE);
+      await harness.data.focusSessions.end(session.id);
+    }
+
+    it('sums duration and counts sessions across the range', async () => {
+      await record('2026-06-14T13:00:00Z', 15);
+      await record('2026-06-15T13:00:00Z', 10);
+      await record('2026-06-15T15:00:00Z', 20);
+      await record('2026-06-25T13:00:00Z', 99); // outside
+
+      expect(
+        await harness.data.focusSessions.totalInRange(
+          '2026-06-13',
+          '2026-06-16',
+        ),
+      ).toEqual({ totalMs: 45 * MINUTE, sessionCount: 3 });
+    });
+
+    it('returns zero for an empty range', async () => {
+      expect(
+        await harness.data.focusSessions.totalInRange(
+          '2026-01-01',
+          '2026-01-31',
+        ),
+      ).toEqual({ totalMs: 0, sessionCount: 0 });
+    });
+
+    it('ignores a still-running session', async () => {
+      await record('2026-06-15T13:00:00Z', 10);
+      harness.time.setNow('2026-06-15T18:00:00Z');
+      await harness.data.focusSessions.start({ kind: 'soundwave' });
+
+      expect(
+        await harness.data.focusSessions.totalInRange(
+          '2026-06-15',
+          '2026-06-15',
+        ),
+      ).toEqual({ totalMs: 10 * MINUTE, sessionCount: 1 });
+    });
+  });
 });

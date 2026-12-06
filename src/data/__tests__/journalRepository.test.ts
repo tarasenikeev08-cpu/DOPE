@@ -322,4 +322,109 @@ describe('JournalRepository', () => {
       expect(rows.map(r => r.utcOffsetMinutes)).toEqual([540, 60]);
     });
   });
+
+  describe('getTriggerSummary (SQL aggregation)', () => {
+    beforeEach(async () => {
+      await harness.data.journal.upsert({
+        localDate: '2026-06-10',
+        urgeIntensity: 4,
+        triggers: ['Stress', 'Tired'],
+      });
+      await harness.data.journal.upsert({
+        localDate: '2026-06-11',
+        urgeIntensity: 2,
+        triggers: ['Stress'],
+      });
+      await harness.data.journal.upsert({
+        localDate: '2026-06-12',
+        urgeIntensity: 0,
+        triggers: ['Boredom', 'Stress'],
+      });
+      // An entry with no tags and no urge rating at all.
+      await harness.data.journal.upsert({ localDate: '2026-06-13', mood: 3 });
+      // Outside the range under test.
+      await harness.data.journal.upsert({
+        localDate: '2026-07-01',
+        triggers: ['Commute'],
+      });
+    });
+
+    it('counts tags across the range, most frequent first', async () => {
+      const summary = await harness.data.journal.getTriggerSummary(
+        '2026-06-10',
+        '2026-06-13',
+      );
+      expect(summary.topTriggers).toEqual([
+        { trigger: 'Stress', count: 3 },
+        { trigger: 'Boredom', count: 1 },
+        { trigger: 'Tired', count: 1 },
+      ]);
+    });
+
+    it('excludes tags outside the range', async () => {
+      const summary = await harness.data.journal.getTriggerSummary(
+        '2026-06-10',
+        '2026-06-13',
+      );
+      expect(summary.topTriggers.map(t => t.trigger)).not.toContain('Commute');
+    });
+
+    it('honours the limit', async () => {
+      const summary = await harness.data.journal.getTriggerSummary(
+        '2026-06-10',
+        '2026-06-13',
+        { limit: 2 },
+      );
+      expect(summary.topTriggers).toHaveLength(2);
+      expect(summary.topTriggers[0].trigger).toBe('Stress');
+    });
+
+    it('counts entries and tagged entries', async () => {
+      const summary = await harness.data.journal.getTriggerSummary(
+        '2026-06-10',
+        '2026-06-13',
+      );
+      expect(summary.entryCount).toBe(4);
+      expect(summary.taggedEntryCount).toBe(3);
+    });
+
+    it('averages urge intensity over entries that recorded one', async () => {
+      const summary = await harness.data.journal.getTriggerSummary(
+        '2026-06-10',
+        '2026-06-13',
+      );
+      // (4 + 2 + 0) / 3 — the untagged entry recorded no urge value at all.
+      expect(summary.averageUrgeIntensity).toBeCloseTo(2, 5);
+    });
+
+    it('is empty and null-averaged for a range with no entries', async () => {
+      const summary = await harness.data.journal.getTriggerSummary(
+        '2026-01-01',
+        '2026-01-31',
+      );
+      expect(summary).toEqual({
+        entryCount: 0,
+        taggedEntryCount: 0,
+        averageUrgeIntensity: null,
+        topTriggers: [],
+      });
+    });
+
+    it('survives a corrupt triggers column instead of throwing', async () => {
+      await harness.driver.execute(
+        'UPDATE journal_entries SET triggers = ? WHERE local_date = ?',
+        ['{not json', '2026-06-11'],
+      );
+      const summary = await harness.data.journal.getTriggerSummary(
+        '2026-06-10',
+        '2026-06-13',
+      );
+      // The corrupt row is skipped; the rest still aggregate.
+      expect(summary.topTriggers).toEqual([
+        { trigger: 'Stress', count: 2 },
+        { trigger: 'Boredom', count: 1 },
+        { trigger: 'Tired', count: 1 },
+      ]);
+    });
+  });
 });

@@ -17,6 +17,7 @@ import type {
   RoutineCompletion,
 } from '../../data/models';
 import { formatLocalDateLabel } from '../../utils/formatDate';
+import { formatDurationMinutes } from '../../utils/formatDuration';
 
 /** Kinds that mean "apps are blocked while this window is open". */
 const ENFORCING_KINDS: readonly RoutineBlockKind[] = [
@@ -41,16 +42,8 @@ export function formatTimeOfDay(minuteOfDay: number): string {
   )}`;
 }
 
-/** 48 -> '48 min'; 95 -> '1h 35m' */
-export function formatDuration(minutes: number): string {
-  const whole = Math.max(0, Math.round(minutes));
-  if (whole < 60) {
-    return `${whole} min`;
-  }
-  const hours = Math.floor(whole / 60);
-  const rest = whole % 60;
-  return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`;
-}
+/** 48 -> '48 min'; 95 -> '1h 35m'. Shared with Statistics. */
+export const formatDuration = formatDurationMinutes;
 
 // ── Shapes the screen renders ───────────────────────────────────────────────
 

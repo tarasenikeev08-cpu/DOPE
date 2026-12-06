@@ -8,6 +8,7 @@
 import type { SqlExecutor, SqlRow } from '../db/driver';
 import type {
   FocusDurationDay,
+  FocusDurationTotal,
   FocusSession,
   FocusSessionKind,
   StartFocusSessionInput,
@@ -35,6 +36,8 @@ export interface FocusSessionRepository {
   /** Per-day totals for Statistics / Focus Score. Days with no time are absent. */
   totalsByDate(from: LocalDate, to: LocalDate): Promise<FocusDurationDay[]>;
   totalMsForDate(localDate: LocalDate): Promise<number>;
+  /** Range total, summed in SQL — for the Statistics headline figures. */
+  totalInRange(from: LocalDate, to: LocalDate): Promise<FocusDurationTotal>;
   delete(id: string): Promise<boolean>;
 }
 
@@ -212,6 +215,20 @@ export function createFocusSessionRepository({
         [assertLocalDate(localDate)],
       );
       return toInt(rows[0]?.total_ms);
+    },
+
+    async totalInRange(from, to) {
+      const { rows } = await driver.execute(
+        `SELECT COALESCE(SUM(duration_ms), 0) AS total_ms,
+                COUNT(*)                      AS session_count
+         FROM focus_sessions
+         WHERE local_date BETWEEN ? AND ? AND ended_at_ms IS NOT NULL`,
+        [assertLocalDate(from), assertLocalDate(to)],
+      );
+      return {
+        totalMs: toInt(rows[0]?.total_ms),
+        sessionCount: toInt(rows[0]?.session_count),
+      };
     },
 
     async delete(id) {

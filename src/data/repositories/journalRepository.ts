@@ -6,7 +6,11 @@
  * once on first write; `updatedAtMs` moves on every write.
  */
 import type { SqlExecutor, SqlRow } from '../db/driver';
-import type { JournalEntry, JournalEntryInput } from '../models';
+import type {
+  JournalEntry,
+  JournalEntryInput,
+  JournalTriggerSummary,
+} from '../models';
 import {
   assertLocalDate,
   toLocalDate,
@@ -19,6 +23,7 @@ import {
   toInt,
   toNullableInt,
   toNullableText,
+  toNumber,
   toText,
   type RepositoryDeps,
 } from './support';
@@ -34,6 +39,18 @@ export interface JournalRepository {
   getRecent(limit?: number): Promise<JournalEntry[]>;
   hasEntry(localDate: LocalDate): Promise<boolean>;
   countInRange(from: LocalDate, to: LocalDate): Promise<number>;
+  /**
+   * Urge and trigger patterns across a range, aggregated IN SQL.
+   *
+   * Trigger tags live in a JSON column, so counting them is done with SQLite's
+   * json_each rather than by loading every entry and tallying in JS — which
+   * would get slower every month the user keeps journalling.
+   */
+  getTriggerSummary(
+    from: LocalDate,
+    to: LocalDate,
+    options?: { limit?: number },
+  ): Promise<JournalTriggerSummary>;
   /** True if a row was removed. */
   delete(localDate: LocalDate): Promise<boolean>;
 }
@@ -198,6 +215,52 @@ export function createJournalRepository({
         [assertLocalDate(from), assertLocalDate(to)],
       );
       return toInt(rows[0]?.total);
+    },
+
+    async getTriggerSummary(from, to, options = {}) {
+      const start = assertLocalDate(from);
+      const end = assertLocalDate(to);
+      const limit = Math.max(1, Math.trunc(options.limit ?? 5));
+
+      // json_valid guards against a malformed triggers column: without it one
+      // corrupt row would make json_each throw and take the whole query down.
+      const counts = await driver.execute(
+        `SELECT json_each.value AS trigger_name, COUNT(*) AS occurrences
+         FROM journal_entries, json_each(journal_entries.triggers)
+         WHERE journal_entries.local_date BETWEEN ? AND ?
+           AND json_valid(journal_entries.triggers)
+         GROUP BY json_each.value
+         ORDER BY occurrences DESC, trigger_name ASC
+         LIMIT ?`,
+        [start, end, limit],
+      );
+
+      const stats = await driver.execute(
+        `SELECT COUNT(*)              AS entry_count,
+                SUM(
+                  CASE
+                    WHEN json_valid(triggers) AND json_array_length(triggers) > 0
+                    THEN 1 ELSE 0
+                  END
+                )                     AS tagged_count,
+                AVG(urge_intensity)   AS average_urge,
+                COUNT(urge_intensity) AS urge_count
+         FROM journal_entries
+         WHERE local_date BETWEEN ? AND ?`,
+        [start, end],
+      );
+
+      const row = stats.rows[0];
+      return {
+        entryCount: toInt(row?.entry_count),
+        taggedEntryCount: toInt(row?.tagged_count),
+        averageUrgeIntensity:
+          toInt(row?.urge_count) === 0 ? null : toNumber(row?.average_urge),
+        topTriggers: counts.rows.map(countRow => ({
+          trigger: toText(countRow.trigger_name),
+          count: toInt(countRow.occurrences),
+        })),
+      };
     },
 
     async delete(localDate) {

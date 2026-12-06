@@ -37,3 +37,24 @@ export function formatLocalDateLabel(localDate: LocalDate): string {
   const weekday = WEEKDAY_NAMES[localDateWeekday(localDate)];
   return `${weekday} ${Number(day)} ${MONTH_NAMES[Number(month) - 1]}`;
 }
+
+const MONTH_SHORT = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+] as const;
+
+/** '2026-06-15' -> '15 Jun' — for chart axis ends, where space is tight. */
+export function formatLocalDateShort(localDate: LocalDate): string {
+  const [, month, day] = localDate.split('-');
+  return `${Number(day)} ${MONTH_SHORT[Number(month) - 1]}`;
+}
