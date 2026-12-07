@@ -37,35 +37,56 @@ export function RoutineProgressCard({
   routine,
   onPress,
 }: RoutineProgressCardProps) {
-  const { done, total, segments, upNextLabel } = routine;
+  const { state, done, total, segments, upNextLabel } = routine;
+  const hasRoutine = state === 'ready';
 
   return (
     <Card
       onPress={onPress}
-      accessibilityLabel={`Today's routine, ${done} of ${total} done. Open daily routine.`}
+      accessibilityLabel={
+        hasRoutine
+          ? `Today's routine, ${done} of ${total} done. Open daily routine.`
+          : 'No routine set up yet. Open daily routine.'
+      }
     >
       <View style={styles.topRow}>
         <Eyebrow>Today&rsquo;s routine</Eyebrow>
         <Text style={styles.count}>
-          <Text style={styles.countValue}>{String(done)}</Text>
-          {` / ${total}`}
+          {hasRoutine ? (
+            <>
+              <Text style={styles.countValue}>{String(done)}</Text>
+              {` / ${total}`}
+            </>
+          ) : (
+            '—'
+          )}
         </Text>
       </View>
 
       <View style={styles.segments}>
-        {segments.map(segment => (
-          <View
-            key={segment.id}
-            style={[
-              styles.segment,
-              { backgroundColor: SEGMENT_COLOR[segment.status] },
-            ]}
-          />
-        ))}
+        {hasRoutine ? (
+          segments.map(segment => (
+            <View
+              key={segment.id}
+              style={[
+                styles.segment,
+                { backgroundColor: SEGMENT_COLOR[segment.status] },
+              ]}
+            />
+          ))
+        ) : (
+          // One empty track, so the card keeps its height instead of
+          // collapsing when there is nothing to show.
+          <View style={styles.segment} />
+        )}
       </View>
 
       <Text style={styles.foot} numberOfLines={1}>
-        {upNextLabel ? `Up next · ${upNextLabel}` : 'Routine complete'}
+        {!hasRoutine
+          ? 'No routine yet — tap to set one up'
+          : upNextLabel
+          ? `Up next · ${upNextLabel}`
+          : 'Routine complete'}
       </Text>
     </Card>
   );
@@ -96,6 +117,7 @@ const styles = StyleSheet.create({
     flex: 1,
     height: hp(6),
     borderRadius: radius.pill,
+    backgroundColor: colors.progressTrack,
   },
   foot: {
     color: colors.textMuted,

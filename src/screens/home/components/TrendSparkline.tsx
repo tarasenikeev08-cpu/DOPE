@@ -8,6 +8,10 @@
  * rather than the absolute 0–100 range, because the point is the SHAPE of the
  * trend, not the absolute level (the numeral above already states that). A
  * floor keeps the lowest bar visible instead of collapsing it to nothing.
+ *
+ * A day with no score draws a baseline tick, never a zero-height bar: a missing
+ * day and a score of zero mean completely different things. With fewer than two
+ * scored days nothing is drawn but ticks — one point is not a trend.
  */
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -22,18 +26,27 @@ type TrendSparklineProps = {
 };
 
 export function TrendSparkline({ points }: TrendSparklineProps) {
-  if (points.length === 0) {
-    return <View style={styles.row} />;
-  }
+  const scores = points
+    .map(point => point.score)
+    .filter((score): score is number => score !== null);
 
-  const scores = points.map(p => p.score);
-  const min = Math.min(...scores);
-  const max = Math.max(...scores);
+  // One point cannot show a shape, so draw none. Guarding here also keeps the
+  // min/max normalisation below away from a zero-width span.
+  const hasShape = scores.length >= 2;
+  const min = hasShape ? Math.min(...scores) : 0;
+  const max = hasShape ? Math.max(...scores) : 0;
   const span = max - min;
 
   return (
     <View style={styles.row}>
       {points.map(point => {
+        if (point.score === null || !hasShape) {
+          return (
+            <View key={point.localDate} style={styles.slot}>
+              <View style={styles.missing} />
+            </View>
+          );
+        }
         const ratio = span === 0 ? 1 : (point.score - min) / span;
         const heightPercent = (FLOOR + ratio * (1 - FLOOR)) * 100;
         return (
@@ -71,5 +84,10 @@ const styles = StyleSheet.create({
     width: '100%',
     borderRadius: radius.sm / 4,
     minHeight: hp(3),
+  },
+  missing: {
+    width: '100%',
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.border,
   },
 });

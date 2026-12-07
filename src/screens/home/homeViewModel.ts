@@ -2,30 +2,24 @@
  * Home — view model.
  *
  * Pure functions from the step-2 persistence models to exactly what the screen
- * renders. This is the seam that makes the static shell a drop-in: today it is
- * fed hardcoded mocks, later the same function is fed repository reads. No
- * component does its own arithmetic or formatting.
+ * renders. No component does its own arithmetic or formatting, and no component
+ * touches the database — see useHomeData.ts for the reads.
+ *
+ * Low-data behaviour is the whole job here. A fresh install has no score, no
+ * routine and no journal, so every field below has an explicit empty state and
+ * nothing is ever divided by a count that might be zero.
  */
 import type {
-  BlockAttemptDay,
-  FocusDurationDay,
   FocusScoreRecord,
   JournalEntry,
   LocalDate,
   RoutineBlock,
-  RoutineBlockKind,
   RoutineCompletion,
 } from '../../data/models';
+import { enumerateLocalDates } from '../../data/time/localDay';
 import { formatLocalDateLabel } from '../../utils/formatDate';
 import { formatDurationMinutes } from '../../utils/formatDuration';
 import { formatMinuteOfDay } from '../../utils/formatTime';
-
-/** Kinds that mean "apps are blocked while this window is open". */
-const ENFORCING_KINDS: readonly RoutineBlockKind[] = [
-  'no_phone',
-  'focus',
-  'wind_down',
-];
 
 // ── Formatting ──────────────────────────────────────────────────────────────
 
@@ -44,33 +38,41 @@ export type TrendDirection = 'up' | 'down' | 'flat';
 
 export type ScoreTrend = {
   direction: TrendDirection;
-  /** Absolute change against the previous recorded day. */
+  /** Absolute change against the previous scored day. */
   delta: number;
   comparisonLabel: string;
 };
 
 export type SparklinePoint = {
   localDate: LocalDate;
-  score: number;
+  /** null means no score that day — a gap, NOT a zero. */
+  score: number | null;
   isCurrent: boolean;
 };
 
 export type HomeFocusScore = {
-  /** null when today has no score yet. */
+  /** null until a score has been computed. */
   score: number | null;
   trend: ScoreTrend | null;
   sparkline: SparklinePoint[];
+  /** False below two scored days: one point is a number, not a trend. */
+  hasTrend: boolean;
   rangeLabel: string;
 };
 
-export type HomeBlockStatus = {
-  isActive: boolean;
-  currentLabel: string | null;
-  /** Minutes until the open window closes. */
-  minutesRemaining: number | null;
-  nextLabel: string | null;
-  nextTimeLabel: string | null;
-  attemptsToday: number;
+/**
+ * Blocking status.
+ *
+ * `isEnforcing` is always false in this build: the blocker is a native Screen
+ * Time module that does not exist yet (step 11). Home therefore reports that it
+ * is not set up, and never infers "blocking active" from a routine window —
+ * a routine block says what the user intends to do, not that any app is
+ * actually being withheld.
+ */
+export type HomeBlockerStatus = {
+  isEnforcing: boolean;
+  /** How many categories the user chose during onboarding. */
+  intentCount: number;
 };
 
 export type RoutineSegmentStatus =
@@ -88,6 +90,8 @@ export type RoutineSegment = {
 };
 
 export type HomeRoutineProgress = {
+  /** 'none' when no routine is configured for today at all. */
+  state: 'none' | 'ready';
   done: number;
   total: number;
   segments: RoutineSegment[];
@@ -104,83 +108,88 @@ export type HomeViewModel = {
   today: LocalDate;
   dateLabel: string;
   focus: HomeFocusScore;
-  block: HomeBlockStatus;
+  blocker: HomeBlockerStatus;
   routine: HomeRoutineProgress;
   quick: HomeQuickEntries;
 };
 
 export type HomeDataInput = {
   today: LocalDate;
-  /** Minutes from local midnight. */
+  /** First day of the sparkline window. */
+  from: LocalDate;
+  /** Minutes from local midnight, for marking the in-progress routine block. */
   nowMinute: number;
   scoreSeries: FocusScoreRecord[];
+  /** Blocks scheduled for today, weekday mask already applied. */
   blocks: RoutineBlock[];
   completions: RoutineCompletion[];
-  attempts: BlockAttemptDay | null;
-  focusToday: FocusDurationDay | null;
+  focusTodayMs: number;
   journalToday: JournalEntry | null;
+  blockerIntentCount: number;
 };
 
 // ── Derivation ──────────────────────────────────────────────────────────────
 
 function deriveFocusScore(
   series: FocusScoreRecord[],
+  from: LocalDate,
   today: LocalDate,
 ): HomeFocusScore {
-  const ordered = [...series].sort((a, b) =>
+  const scored = [...series].sort((a, b) =>
     a.localDate < b.localDate ? -1 : 1,
   );
+  const byDate = new Map(
+    scored.map(record => [record.localDate, record.score]),
+  );
 
-  const todayRecord = ordered.find(r => r.localDate === today) ?? null;
-  const previous = ordered.filter(r => r.localDate < today).pop() ?? null;
+  const latest = scored.length ? scored[scored.length - 1] : null;
+  const previous = scored.length > 1 ? scored[scored.length - 2] : null;
 
   let trend: ScoreTrend | null = null;
-  if (todayRecord && previous) {
-    const delta = todayRecord.score - previous.score;
+  if (latest && previous) {
+    const delta = latest.score - previous.score;
+    // Only call it "yesterday" when it actually is: with sparse data the
+    // previous scored day can be a week back.
+    const isConsecutive =
+      enumerateLocalDates(previous.localDate, latest.localDate).length === 2;
     trend = {
       direction: delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat',
       delta: Math.abs(delta),
-      comparisonLabel: 'vs yesterday',
+      comparisonLabel: isConsecutive ? 'vs yesterday' : 'vs previous',
     };
   }
 
+  // One slot per day in the window, so gaps read as gaps rather than
+  // compressing the time axis.
+  const sparkline: SparklinePoint[] = enumerateLocalDates(from, today).map(
+    localDate => ({
+      localDate,
+      score: byDate.get(localDate) ?? null,
+      isCurrent: localDate === latest?.localDate,
+    }),
+  );
+
+  const hasTrend = scored.length >= 2;
+
   return {
-    score: todayRecord?.score ?? null,
+    score: latest?.score ?? null,
     trend,
-    sparkline: ordered.map(record => ({
-      localDate: record.localDate,
-      score: record.score,
-      isCurrent: record.localDate === today,
-    })),
-    rangeLabel:
-      ordered.length > 1
-        ? `Last ${ordered.length} days`
-        : 'Not enough data yet',
+    sparkline,
+    hasTrend,
+    rangeLabel: hasTrend
+      ? `${scored.length} of last ${sparkline.length} days`
+      : scored.length === 1
+      ? 'One day scored — a trend needs two'
+      : 'No score yet',
   };
 }
 
-function deriveBlockStatus(
-  blocks: RoutineBlock[],
-  nowMinute: number,
-  attempts: BlockAttemptDay | null,
-): HomeBlockStatus {
-  const enforcing = blocks
-    .filter(b => b.isEnabled && ENFORCING_KINDS.includes(b.kind))
-    .sort((a, b) => a.startMinute - b.startMinute);
-
-  const current =
-    enforcing.find(
-      b => nowMinute >= b.startMinute && nowMinute < b.endMinute,
-    ) ?? null;
-  const next = enforcing.find(b => b.startMinute > nowMinute) ?? null;
-
+function deriveBlockerStatus(intentCount: number): HomeBlockerStatus {
   return {
-    isActive: current !== null,
-    currentLabel: current?.label ?? null,
-    minutesRemaining: current ? current.endMinute - nowMinute : null,
-    nextLabel: next?.label ?? null,
-    nextTimeLabel: next ? formatTimeOfDay(next.startMinute) : null,
-    attemptsToday: attempts?.attemptCount ?? 0,
+    // Hardcoded false, not inferred: nothing in this build can block an app,
+    // so there is no state in which this could truthfully be true.
+    isEnforcing: false,
+    intentCount,
   };
 }
 
@@ -219,6 +228,9 @@ function deriveRoutineProgress(
     null;
 
   return {
+    // Without this, a brand-new user saw "0 / 0" and "Routine complete",
+    // because nothing left to do and nothing to do look identical in counts.
+    state: segments.length === 0 ? 'none' : 'ready',
     done: segments.filter(s => s.status === 'done').length,
     total: segments.length,
     segments,
@@ -228,9 +240,9 @@ function deriveRoutineProgress(
 
 function deriveQuickEntries(
   journalToday: JournalEntry | null,
-  focusToday: FocusDurationDay | null,
+  focusTodayMs: number,
 ): HomeQuickEntries {
-  const minutes = Math.round((focusToday?.totalMs ?? 0) / 60_000);
+  const minutes = Math.round(focusTodayMs / 60_000);
   return {
     journalDone: journalToday !== null,
     journalCaption: journalToday ? 'Checked in' : 'Not checked in',
@@ -243,13 +255,13 @@ export function deriveHomeViewModel(input: HomeDataInput): HomeViewModel {
   return {
     today: input.today,
     dateLabel: formatDateLabel(input.today),
-    focus: deriveFocusScore(input.scoreSeries, input.today),
-    block: deriveBlockStatus(input.blocks, input.nowMinute, input.attempts),
+    focus: deriveFocusScore(input.scoreSeries, input.from, input.today),
+    blocker: deriveBlockerStatus(input.blockerIntentCount),
     routine: deriveRoutineProgress(
       input.blocks,
       input.completions,
       input.nowMinute,
     ),
-    quick: deriveQuickEntries(input.journalToday, input.focusToday),
+    quick: deriveQuickEntries(input.journalToday, input.focusTodayMs),
   };
 }

@@ -1,10 +1,10 @@
 /**
  * Home — today at a glance, anchored by the Focus Score.
  *
- * STATIC SHELL (build step 3): real layout and visual design, hardcoded mock
- * data. Nothing here touches the persistence layer yet — but the mocks are
- * typed with the step-2 models and funnelled through `deriveHomeViewModel`, so
- * wiring it up is a drop-in: swap the mock constants for repository reads.
+ * WIRED to the real persistence layer. The mock data this screen shipped with
+ * in step 3 is gone; every figure now comes from a repository read (see
+ * useHomeData.ts), funnelled through the same `deriveHomeViewModel` the shell
+ * used — which is what made the swap a drop-in.
  *
  * LAYOUT — the Ember proportions principle:
  *  - every size is a % of the 390×844 reference, via wp()/hp();
@@ -21,46 +21,19 @@ import { colors, spacing, typography } from '../../theme';
 import { hp, wp } from '../../utils/proportions';
 import { Routes } from '../../navigation/routes';
 import type { MainTabNavigationProp } from '../../navigation/types';
-import { deriveHomeViewModel } from './homeViewModel';
-import {
-  MOCK_BLOCK_ATTEMPTS,
-  MOCK_FOCUS_TODAY,
-  MOCK_LATEST_JOURNAL,
-  MOCK_NOW_MINUTE,
-  MOCK_ROUTINE_BLOCKS,
-  MOCK_ROUTINE_COMPLETIONS,
-  MOCK_SCORE_SERIES,
-  MOCK_TODAY,
-} from './homeMockData';
+import { emptyHomeViewModel, useHomeData } from './useHomeData';
 import { FocusScoreHero } from './components/FocusScoreHero';
 import { BlockStatusCard } from './components/BlockStatusCard';
 import { RoutineProgressCard } from './components/RoutineProgressCard';
 import { QuickEntryTiles } from './components/QuickEntryTiles';
 
-/**
- * The mock data is module-level and immutable, so the view model is derived
- * once at import time. It was briefly wrapped in `useMemo(..., [])`, which
- * memoised a computation over constants that can never change — i.e. it bought
- * nothing and only added a hook. Deriving it here keeps the component body down
- * to one hook.
- *
- * Step 4 replaces this constant with a repository-backed hook; the shape handed
- * to the components does not change.
- */
-const MOCK_VIEW_MODEL = deriveHomeViewModel({
-  today: MOCK_TODAY,
-  nowMinute: MOCK_NOW_MINUTE,
-  scoreSeries: MOCK_SCORE_SERIES,
-  blocks: MOCK_ROUTINE_BLOCKS,
-  completions: MOCK_ROUTINE_COMPLETIONS,
-  attempts: MOCK_BLOCK_ATTEMPTS,
-  focusToday: MOCK_FOCUS_TODAY,
-  journalToday: MOCK_LATEST_JOURNAL,
-});
-
 export function HomeScreen() {
   const navigation = useNavigation<MainTabNavigationProp<'Home'>>();
-  const model = MOCK_VIEW_MODEL;
+  const state = useHomeData();
+  // Rendering the empty model on the first frame keeps the layout identical to
+  // the loaded state, so nothing jumps once the (local, near-instant) reads
+  // land. It is also what shows if a read fails.
+  const model = state.model ?? emptyHomeViewModel();
 
   return (
     // The tab bar owns the bottom inset, so this screen does not pad it again.
@@ -91,7 +64,7 @@ export function HomeScreen() {
 
       <View style={styles.stack}>
         <BlockStatusCard
-          block={model.block}
+          blocker={model.blocker}
           onPress={() => navigation.navigate(Routes.BlockerSetup)}
         />
         <RoutineProgressCard

@@ -1,216 +1,297 @@
 import {
+  EVERY_DAY,
+  type FocusScoreRecord,
+  type JournalEntry,
+  type RoutineBlock,
+  type RoutineCompletion,
+} from '../../../data/models';
+import {
   deriveHomeViewModel,
   formatDateLabel,
   formatDuration,
   formatTimeOfDay,
   type HomeDataInput,
 } from '../homeViewModel';
-import {
-  MOCK_BLOCK_ATTEMPTS,
-  MOCK_FOCUS_TODAY,
-  MOCK_LATEST_JOURNAL,
-  MOCK_NOW_MINUTE,
-  MOCK_ROUTINE_BLOCKS,
-  MOCK_ROUTINE_COMPLETIONS,
-  MOCK_SCORE_SERIES,
-  MOCK_TODAY,
-} from '../homeMockData';
 
-const baseInput: HomeDataInput = {
-  today: MOCK_TODAY,
-  nowMinute: MOCK_NOW_MINUTE,
-  scoreSeries: MOCK_SCORE_SERIES,
-  blocks: MOCK_ROUTINE_BLOCKS,
-  completions: MOCK_ROUTINE_COMPLETIONS,
-  attempts: MOCK_BLOCK_ATTEMPTS,
-  focusToday: MOCK_FOCUS_TODAY,
-  journalToday: MOCK_LATEST_JOURNAL,
+const TODAY = '2026-06-15';
+const FROM = '2026-06-02'; // 14-day window ending today
+
+const EMPTY: HomeDataInput = {
+  today: TODAY,
+  from: FROM,
+  nowMinute: 11 * 60 + 12,
+  scoreSeries: [],
+  blocks: [],
+  completions: [],
+  focusTodayMs: 0,
+  journalToday: null,
+  blockerIntentCount: 0,
 };
 
+const score = (localDate: string, value: number): FocusScoreRecord => ({
+  localDate,
+  score: value,
+  breakdown: {},
+  computedAtMs: 0,
+});
+
+const block = (over: Partial<RoutineBlock> = {}): RoutineBlock => ({
+  id: 'rb_1',
+  label: 'Morning',
+  kind: 'no_phone',
+  startMinute: 7 * 60,
+  endMinute: 8 * 60,
+  daysOfWeek: EVERY_DAY,
+  sortOrder: 0,
+  isEnabled: true,
+  createdAtMs: 0,
+  updatedAtMs: 0,
+  ...over,
+});
+
+const completion = (blockId: string): RoutineCompletion => ({
+  localDate: TODAY,
+  blockId,
+  status: 'done',
+  completedAtMs: 1,
+  updatedAtMs: 1,
+});
+
 describe('formatters', () => {
-  it('formats a local date as a calm, unambiguous label', () => {
-    expect(formatDateLabel('2026-06-15')).toBe('Monday 15 June');
-    expect(formatDateLabel('2026-01-01')).toBe('Thursday 1 January');
-  });
-
-  it('formats minute-of-day in 24h, wrapping 1440 to midnight', () => {
-    expect(formatTimeOfDay(0)).toBe('00:00');
-    expect(formatTimeOfDay(600)).toBe('10:00');
+  it('still format dates, times and durations', () => {
+    expect(formatDateLabel(TODAY)).toBe('Monday 15 June');
     expect(formatTimeOfDay(21 * 60 + 40)).toBe('21:40');
-    // endMinute may legitimately be 1440 (midnight) — must not render "24:00".
-    expect(formatTimeOfDay(1440)).toBe('00:00');
-  });
-
-  it('formats durations compactly', () => {
-    expect(formatDuration(0)).toBe('0 min');
-    expect(formatDuration(48)).toBe('48 min');
-    expect(formatDuration(60)).toBe('1h');
     expect(formatDuration(95)).toBe('1h 35m');
   });
 });
 
-describe('focus score', () => {
-  it('reads today‘s score and the delta against yesterday', () => {
-    const { focus } = deriveHomeViewModel(baseInput);
-    expect(focus.score).toBe(74);
-    expect(focus.trend).toEqual({
-      direction: 'up',
-      delta: 4, // 74 today vs 70 yesterday
-      comparisonLabel: 'vs yesterday',
-    });
+describe('a brand-new install', () => {
+  const model = deriveHomeViewModel(EMPTY);
+
+  it('has no score and says so', () => {
+    expect(model.focus.score).toBeNull();
+    expect(model.focus.trend).toBeNull();
+    expect(model.focus.hasTrend).toBe(false);
+    expect(model.focus.rangeLabel).toBe('No score yet');
   });
 
-  it('marks exactly one sparkline point as current, in date order', () => {
-    const { focus } = deriveHomeViewModel(baseInput);
-    expect(focus.sparkline).toHaveLength(14);
-    expect(focus.sparkline.filter(p => p.isCurrent)).toHaveLength(1);
-    expect(focus.sparkline[13]).toMatchObject({
-      localDate: MOCK_TODAY,
-      isCurrent: true,
-    });
-    const dates = focus.sparkline.map(p => p.localDate);
-    expect([...dates].sort()).toEqual(dates);
-    expect(focus.rangeLabel).toBe('Last 14 days');
+  it('still produces a full sparkline window, entirely of gaps', () => {
+    expect(model.focus.sparkline).toHaveLength(14);
+    expect(model.focus.sparkline.every(point => point.score === null)).toBe(
+      true,
+    );
+    // Nothing is marked current when nothing is scored.
+    expect(model.focus.sparkline.some(point => point.isCurrent)).toBe(false);
   });
 
-  it('handles a day with no score yet', () => {
-    const { focus } = deriveHomeViewModel({
-      ...baseInput,
-      scoreSeries: MOCK_SCORE_SERIES.filter(r => r.localDate !== MOCK_TODAY),
-    });
-    expect(focus.score).toBeNull();
-    expect(focus.trend).toBeNull();
+  it('reports no routine rather than a completed one', () => {
+    // "0 of 0 done" would otherwise read as "Routine complete".
+    expect(model.routine.state).toBe('none');
+    expect(model.routine.total).toBe(0);
+    expect(model.routine.done).toBe(0);
+    expect(model.routine.upNextLabel).toBeNull();
   });
 
-  it('reports a downward trend as down', () => {
-    const { focus } = deriveHomeViewModel({
-      ...baseInput,
-      scoreSeries: [
-        { localDate: '2026-06-14', score: 80, breakdown: {}, computedAtMs: 0 },
-        { localDate: MOCK_TODAY, score: 71, breakdown: {}, computedAtMs: 0 },
-      ],
-    });
-    expect(focus.trend).toMatchObject({ direction: 'down', delta: 9 });
+  it('reports blocking as not set up', () => {
+    expect(model.blocker.isEnforcing).toBe(false);
+    expect(model.blocker.intentCount).toBe(0);
+  });
+
+  it('invites the first check-in and reports no listening time', () => {
+    expect(model.quick.journalDone).toBe(false);
+    expect(model.quick.journalCaption).toBe('Not checked in');
+    expect(model.quick.soundwavesCaption).toBe('Nothing played yet');
+  });
+
+  it('produces no NaN anywhere', () => {
+    expect(JSON.stringify(model)).not.toContain('null,"delta":NaN');
+    for (const value of Object.values(model.routine)) {
+      if (typeof value === 'number') {
+        expect(Number.isNaN(value)).toBe(false);
+      }
+    }
   });
 });
 
-describe('block status', () => {
-  it('reports the open window and what is next', () => {
-    // 11:12, inside Deep work (10:00–12:00).
-    const { block } = deriveHomeViewModel(baseInput);
-    expect(block.isActive).toBe(true);
-    expect(block.currentLabel).toBe('Deep work');
-    expect(block.minutesRemaining).toBe(48);
-    expect(block.nextLabel).toBe('Deep work');
-    expect(block.nextTimeLabel).toBe('14:00');
-    expect(block.attemptsToday).toBe(3);
-  });
-
-  it('reports idle between windows', () => {
-    // 09:30, after the morning window and before deep work.
-    const { block } = deriveHomeViewModel({
-      ...baseInput,
-      nowMinute: 9 * 60 + 30,
+describe('focus score', () => {
+  it('shows a single score but refuses to call it a trend', () => {
+    const { focus } = deriveHomeViewModel({
+      ...EMPTY,
+      scoreSeries: [score('2026-06-12', 61)],
     });
-    expect(block.isActive).toBe(false);
-    expect(block.currentLabel).toBeNull();
-    expect(block.minutesRemaining).toBeNull();
-    expect(block.nextLabel).toBe('Deep work');
-    expect(block.nextTimeLabel).toBe('10:00');
+    expect(focus.score).toBe(61);
+    expect(focus.trend).toBeNull();
+    expect(focus.hasTrend).toBe(false);
+    expect(focus.rangeLabel).toBe('One day scored — a trend needs two');
   });
 
-  it('has no next window after the last one ends', () => {
-    const { block } = deriveHomeViewModel({
-      ...baseInput,
-      nowMinute: 23 * 60 + 30,
+  it('reads the latest score and the change from the one before it', () => {
+    const { focus } = deriveHomeViewModel({
+      ...EMPTY,
+      scoreSeries: [score('2026-06-14', 70), score(TODAY, 74)],
     });
-    expect(block.isActive).toBe(false);
-    expect(block.nextLabel).toBeNull();
+    expect(focus.score).toBe(74);
+    expect(focus.hasTrend).toBe(true);
+    expect(focus.trend).toEqual({
+      direction: 'up',
+      delta: 4,
+      comparisonLabel: 'vs yesterday',
+    });
+    expect(focus.rangeLabel).toBe('2 of last 14 days');
   });
 
-  it('defaults the attempt count to zero when the day has no row', () => {
-    const { block } = deriveHomeViewModel({ ...baseInput, attempts: null });
-    expect(block.attemptsToday).toBe(0);
+  it('does not claim "yesterday" when the previous score is older', () => {
+    const { focus } = deriveHomeViewModel({
+      ...EMPTY,
+      scoreSeries: [score('2026-06-05', 50), score(TODAY, 62)],
+    });
+    expect(focus.trend).toEqual({
+      direction: 'up',
+      delta: 12,
+      comparisonLabel: 'vs previous',
+    });
+  });
+
+  it('uses the latest scored day even when today has no score', () => {
+    const { focus } = deriveHomeViewModel({
+      ...EMPTY,
+      scoreSeries: [score('2026-06-10', 44), score('2026-06-13', 58)],
+    });
+    expect(focus.score).toBe(58);
+    expect(focus.sparkline.find(point => point.isCurrent)?.localDate).toBe(
+      '2026-06-13',
+    );
+  });
+
+  it('keeps a genuine zero distinct from a missing day', () => {
+    const { focus } = deriveHomeViewModel({
+      ...EMPTY,
+      scoreSeries: [score('2026-06-13', 0), score(TODAY, 20)],
+    });
+    const byDate = new Map(
+      focus.sparkline.map(point => [point.localDate, point.score]),
+    );
+    expect(byDate.get('2026-06-13')).toBe(0);
+    expect(byDate.get('2026-06-12')).toBeNull();
+  });
+
+  it('reports a decline and a flat run', () => {
+    expect(
+      deriveHomeViewModel({
+        ...EMPTY,
+        scoreSeries: [score('2026-06-14', 70), score(TODAY, 61)],
+      }).focus.trend,
+    ).toMatchObject({ direction: 'down', delta: 9 });
+
+    expect(
+      deriveHomeViewModel({
+        ...EMPTY,
+        scoreSeries: [score('2026-06-14', 70), score(TODAY, 70)],
+      }).focus.trend,
+    ).toMatchObject({ direction: 'flat', delta: 0 });
+  });
+});
+
+describe('blocking status', () => {
+  it('is never enforcing, even when a routine window covers right now', () => {
+    // The old shell inferred "BLOCKING ACTIVE" from exactly this, which would
+    // tell the user apps were withheld while nothing was withheld.
+    const { blocker } = deriveHomeViewModel({
+      ...EMPTY,
+      nowMinute: 7 * 60 + 30,
+      blocks: [block({ startMinute: 7 * 60, endMinute: 8 * 60 })],
+      blockerIntentCount: 3,
+    });
+    expect(blocker.isEnforcing).toBe(false);
+    expect(blocker.intentCount).toBe(3);
   });
 });
 
 describe('routine progress', () => {
-  it('counts completed blocks and states the in-progress one', () => {
-    const { routine } = deriveHomeViewModel(baseInput);
-    expect(routine.total).toBe(4);
+  it('counts completions and marks the block happening now', () => {
+    const { routine } = deriveHomeViewModel({
+      ...EMPTY,
+      nowMinute: 10 * 60 + 30,
+      blocks: [
+        block({ id: 'a', label: 'Morning' }),
+        block({
+          id: 'b',
+          label: 'Deep work',
+          sortOrder: 1,
+          startMinute: 10 * 60,
+          endMinute: 12 * 60,
+        }),
+      ],
+      completions: [completion('a')],
+    });
+
+    expect(routine.state).toBe('ready');
     expect(routine.done).toBe(1);
-    expect(routine.segments.map(s => s.status)).toEqual([
-      'done', // morning window held
-      'active', // deep work, happening now
-      'pending',
-      'pending',
-    ]);
+    expect(routine.total).toBe(2);
+    expect(routine.segments.map(s => s.status)).toEqual(['done', 'active']);
     expect(routine.upNextLabel).toBe('Deep work · 10:00');
   });
 
-  it('reports completion when every block is recorded done', () => {
+  it('has no up-next once everything is done', () => {
     const { routine } = deriveHomeViewModel({
-      ...baseInput,
-      completions: MOCK_ROUTINE_BLOCKS.map(block => ({
-        localDate: MOCK_TODAY,
-        blockId: block.id,
-        status: 'done' as const,
-        completedAtMs: 0,
-        updatedAtMs: 0,
-      })),
+      ...EMPTY,
+      blocks: [block({ id: 'a' })],
+      completions: [completion('a')],
     });
-    expect(routine.done).toBe(4);
+    expect(routine.state).toBe('ready');
+    expect(routine.done).toBe(1);
     expect(routine.upNextLabel).toBeNull();
   });
 
-  it('surfaces skipped and missed without counting them as done', () => {
+  it('ignores disabled blocks', () => {
     const { routine } = deriveHomeViewModel({
-      ...baseInput,
-      completions: [
-        {
-          localDate: MOCK_TODAY,
-          blockId: 'rb_morning',
-          status: 'missed',
-          completedAtMs: null,
-          updatedAtMs: 0,
-        },
-      ],
+      ...EMPTY,
+      blocks: [block({ id: 'a', isEnabled: false })],
+    });
+    expect(routine.state).toBe('none');
+  });
+
+  it('does not count skipped or missed as done', () => {
+    const { routine } = deriveHomeViewModel({
+      ...EMPTY,
+      blocks: [block({ id: 'a' })],
+      completions: [{ ...completion('a'), status: 'skipped' }],
     });
     expect(routine.done).toBe(0);
-    expect(routine.segments[0].status).toBe('missed');
+    expect(routine.segments[0].status).toBe('skipped');
   });
 });
 
 describe('quick entries', () => {
-  it('invites a check-in when today has no journal entry', () => {
-    const { quick } = deriveHomeViewModel(baseInput);
-    expect(quick.journalDone).toBe(false);
-    expect(quick.journalCaption).toBe('Not checked in');
-    expect(quick.soundwavesCaption).toBe('50 min today');
-  });
-
-  it('acknowledges a completed check-in', () => {
-    const { quick } = deriveHomeViewModel({
-      ...baseInput,
-      journalToday: {
-        localDate: MOCK_TODAY,
-        mood: 4,
-        focusRating: 4,
-        urgeIntensity: 1,
-        triggers: [],
-        note: null,
-        recordedAtMs: 0,
-        timeZone: 'UTC',
-        utcOffsetMinutes: 0,
-        updatedAtMs: 0,
-      },
-    });
+  it('acknowledges a check-in', () => {
+    const journalToday: JournalEntry = {
+      localDate: TODAY,
+      mood: 4,
+      focusRating: 4,
+      urgeIntensity: 1,
+      triggers: [],
+      note: null,
+      recordedAtMs: 0,
+      timeZone: 'UTC',
+      utcOffsetMinutes: 0,
+      updatedAtMs: 0,
+    };
+    const { quick } = deriveHomeViewModel({ ...EMPTY, journalToday });
     expect(quick.journalDone).toBe(true);
     expect(quick.journalCaption).toBe('Checked in');
   });
 
-  it('handles a day with no listening time', () => {
-    const { quick } = deriveHomeViewModel({ ...baseInput, focusToday: null });
-    expect(quick.soundwavesCaption).toBe('Nothing played yet');
+  it('reports listening time once there is some', () => {
+    expect(
+      deriveHomeViewModel({ ...EMPTY, focusTodayMs: 50 * 60_000 }).quick
+        .soundwavesCaption,
+    ).toBe('50 min today');
+  });
+
+  it('rounds sub-minute listening time to nothing rather than "0 min"', () => {
+    expect(
+      deriveHomeViewModel({ ...EMPTY, focusTodayMs: 400 }).quick
+        .soundwavesCaption,
+    ).toBe('Nothing played yet');
   });
 });

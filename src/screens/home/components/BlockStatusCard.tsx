@@ -1,10 +1,18 @@
 /**
- * BlockStatusCard — is blocking on right now, and what is next.
+ * BlockStatusCard — whether blocking is actually running.
  *
- * The status dot plus a tinted eyebrow is the whole signal; the card does not
- * change colour wholesale, which would shout. Blocked-attempt count lives here
- * because it is the blocker's own data — and it is a count only, since Apple's
- * Screen Time tokens are opaque and the app cannot know which app was opened.
+ * It is not, and cannot be, in this build: the blocker is a native Screen Time
+ * module that arrives in a later phase. So this card reports "not set up yet"
+ * rather than inferring an active block from the routine.
+ *
+ * That distinction matters more than it looks. An earlier version derived
+ * "BLOCKING ACTIVE" from whether a routine window covered the current minute —
+ * which would have told the user their apps were being withheld while nothing
+ * whatsoever was being withheld. A routine block records what someone intends
+ * to do; it is not evidence that an app was blocked.
+ *
+ * Visual structure is unchanged from the shell: status dot + eyebrow, a
+ * headline, and a two-item footer row.
  */
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -12,64 +20,53 @@ import { Card } from '../../../components/Card';
 import { Eyebrow } from '../../../components/Eyebrow';
 import { colors, spacing, typography } from '../../../theme';
 import { hp, wp } from '../../../utils/proportions';
-import { formatDuration, type HomeBlockStatus } from '../homeViewModel';
+import type { HomeBlockerStatus } from '../homeViewModel';
 
 type BlockStatusCardProps = {
-  block: HomeBlockStatus;
+  blocker: HomeBlockerStatus;
   onPress: () => void;
 };
 
-export function BlockStatusCard({ block, onPress }: BlockStatusCardProps) {
-  const {
-    isActive,
-    currentLabel,
-    minutesRemaining,
-    nextLabel,
-    nextTimeLabel,
-    attemptsToday,
-  } = block;
+export function BlockStatusCard({ blocker, onPress }: BlockStatusCardProps) {
+  const { isEnforcing, intentCount } = blocker;
 
-  const statusColor = isActive ? colors.statusActive : colors.statusIdle;
+  const statusColor = isEnforcing ? colors.statusActive : colors.statusIdle;
+  const intentLabel =
+    intentCount === 0
+      ? 'Nothing chosen yet'
+      : `${intentCount} ${
+          intentCount === 1 ? 'category' : 'categories'
+        } chosen`;
 
   return (
     <Card
       onPress={onPress}
       accessibilityLabel={
-        isActive
-          ? `Blocking active. ${currentLabel}, ${
-              minutesRemaining ? formatDuration(minutesRemaining) : ''
-            } left. Open blocker setup.`
-          : 'Blocking idle. Open blocker setup.'
+        isEnforcing
+          ? 'Blocking active. Open blocker setup.'
+          : `Blocking not set up. ${intentLabel}. Open blocker setup.`
       }
     >
       <View style={styles.topRow}>
         <View style={styles.statusGroup}>
           <View style={[styles.dot, { backgroundColor: statusColor }]} />
           <Eyebrow color={statusColor}>
-            {isActive ? 'Blocking active' : 'Blocking idle'}
+            {isEnforcing ? 'Blocking active' : 'Blocking not set up'}
           </Eyebrow>
         </View>
         <Text style={styles.chevron}>›</Text>
       </View>
 
       <Text style={styles.headline} numberOfLines={1}>
-        {isActive && currentLabel ? currentLabel : 'No window open'}
-        {isActive && minutesRemaining !== null ? (
-          <Text style={styles.headlineMuted}>
-            {`  ${formatDuration(minutesRemaining)} left`}
-          </Text>
-        ) : null}
+        {isEnforcing ? 'Blocking active' : 'Not set up yet'}
       </Text>
 
       <View style={styles.footRow}>
         <Text style={styles.foot} numberOfLines={1}>
-          {nextLabel && nextTimeLabel
-            ? `Next · ${nextLabel} ${nextTimeLabel}`
-            : 'Nothing else scheduled today'}
+          Needs setting up on your device
         </Text>
-        <Text style={styles.foot}>
-          <Text style={styles.footValue}>{String(attemptsToday)}</Text>
-          {attemptsToday === 1 ? ' attempt' : ' attempts'}
+        <Text style={styles.foot} numberOfLines={1}>
+          {intentLabel}
         </Text>
       </View>
     </Card>
@@ -104,12 +101,6 @@ const styles = StyleSheet.create({
     letterSpacing: typography.letterSpacing.tight,
     marginTop: hp(6),
   },
-  headlineMuted: {
-    color: colors.textMuted,
-    fontSize: wp(typography.fontSize.label),
-    fontWeight: typography.fontWeight.regular,
-    ...typography.tabularNums,
-  },
   footRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -121,10 +112,5 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: wp(typography.fontSize.micro),
     flexShrink: 1,
-  },
-  footValue: {
-    color: colors.textSecondary,
-    fontWeight: typography.fontWeight.semibold,
-    ...typography.tabularNums,
   },
 });
