@@ -25,8 +25,16 @@ export type MainTabParamList = {
   Statistics: undefined;
 };
 
+export type OnboardingParamList = {
+  OnboardingHook: undefined;
+  OnboardingReset: undefined;
+  OnboardingBlocker: undefined;
+  OnboardingRoutine: undefined;
+  OnboardingPaywall: undefined;
+};
+
 export type RootStackParamList = {
-  Onboarding: undefined;
+  Onboarding: NavigatorScreenParams<OnboardingParamList> | undefined;
   Main: NavigatorScreenParams<MainTabParamList> | undefined;
   BlockerSetup: undefined;
   Settings: undefined;
@@ -47,5 +55,16 @@ declare global {
 export type MainTabNavigationProp<T extends keyof MainTabParamList> =
   CompositeNavigationProp<
     BottomTabNavigationProp<MainTabParamList, T>,
+    NativeStackNavigationProp<RootStackParamList>
+  >;
+
+/**
+ * Navigation prop for a screen inside the onboarding flow. Composite because
+ * the last step resets the ROOT stack to the app — onboarding must not be left
+ * sitting behind Home on the back stack.
+ */
+export type OnboardingNavigationProp<T extends keyof OnboardingParamList> =
+  CompositeNavigationProp<
+    NativeStackNavigationProp<OnboardingParamList, T>,
     NativeStackNavigationProp<RootStackParamList>
   >;

@@ -1,9 +1,9 @@
 /**
  * Root stack navigator.
  *
- * Onboarding is the initial route in the scaffold so the flow is visible on
- * first run. Once persistence lands (build step 2), gate this on a
- * "hasOnboarded" flag instead of always starting here.
+ * `initialRouteName` is supplied by the caller, which reads the stored
+ * onboarding flag first (see src/app/RootRoutes.tsx). It has to be decided
+ * before the navigator mounts — changing it afterwards does not move anyone.
  */
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -11,16 +11,21 @@ import type { RootStackParamList } from './types';
 import { Routes } from './routes';
 import { colors, typography } from '../theme';
 import { MainTabs } from './MainTabs';
-import { OnboardingScreen } from '../screens/onboarding/OnboardingScreen';
+import { OnboardingNavigator } from './OnboardingNavigator';
 import { BlockerSetupScreen } from '../screens/blocker/BlockerSetupScreen';
 import { SettingsScreen } from '../screens/settings/SettingsScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
-export function RootNavigator() {
+export type RootNavigatorProps = {
+  /** Where the app opens: the onboarding flow, or the app itself. */
+  initialRouteName: 'Onboarding' | 'Main';
+};
+
+export function RootNavigator({ initialRouteName }: RootNavigatorProps) {
   return (
     <Stack.Navigator
-      initialRouteName={Routes.Onboarding}
+      initialRouteName={initialRouteName}
       screenOptions={{
         headerStyle: { backgroundColor: colors.background },
         headerTintColor: colors.textPrimary,
@@ -34,7 +39,7 @@ export function RootNavigator() {
     >
       <Stack.Screen
         name={Routes.Onboarding}
-        component={OnboardingScreen}
+        component={OnboardingNavigator}
         options={{ headerShown: false }}
       />
       <Stack.Screen

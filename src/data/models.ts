@@ -223,6 +223,15 @@ export type FocusScoreRecord = {
 export type AppSettings = {
   onboardingCompleted: boolean;
   onboardingCompletedAtMs: number | null;
+  /** What the user said is pulling their attention, from onboarding. */
+  resetFocusAreas: string[];
+  /**
+   * Apple content categories the user INTENDS to block. Captured during
+   * onboarding; actually applied in the native Screen Time phase, which cannot
+   * tell us what was chosen (the picker returns opaque tokens), so this intent
+   * is all the app itself will ever know.
+   */
+  blockerIntent: string[];
   soundwaveVolume: number;
   hapticsEnabled: boolean;
   notificationsEnabled: boolean;
@@ -237,6 +246,8 @@ export type AppSettings = {
 export const DEFAULT_SETTINGS: AppSettings = {
   onboardingCompleted: false,
   onboardingCompletedAtMs: null,
+  resetFocusAreas: [],
+  blockerIntent: [],
   soundwaveVolume: 0.8,
   hapticsEnabled: true,
   notificationsEnabled: false,
@@ -264,11 +275,14 @@ export type SettingValueKind =
   | 'number'
   | 'string'
   | 'nullable-number'
-  | 'nullable-string';
+  | 'nullable-string'
+  | 'string-array';
 
 export const SETTING_KINDS: Record<SettingsKey, SettingValueKind> = {
   onboardingCompleted: 'boolean',
   onboardingCompletedAtMs: 'nullable-number',
+  resetFocusAreas: 'string-array',
+  blockerIntent: 'string-array',
   soundwaveVolume: 'number',
   hapticsEnabled: 'boolean',
   notificationsEnabled: 'boolean',
@@ -295,6 +309,10 @@ export function matchesSettingKind(
       );
     case 'nullable-string':
       return value === null || typeof value === 'string';
+    case 'string-array':
+      return (
+        Array.isArray(value) && value.every(item => typeof item === 'string')
+      );
     default:
       return false;
   }

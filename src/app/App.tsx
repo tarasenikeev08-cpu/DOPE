@@ -1,6 +1,6 @@
 /**
  * DOPE — app root.
- * DataProvider → SafeAreaProvider → NavigationContainer → RootNavigator.
+ * DataProvider → SafeAreaProvider → NavigationContainer → RootRoutes.
  *
  * The database is opened once, here, before any screen renders, so screens can
  * use `useDataLayer()` synchronously instead of each handling a null layer.
@@ -16,7 +16,7 @@ import {
   initialWindowMetrics,
   SafeAreaProvider,
 } from 'react-native-safe-area-context';
-import { RootNavigator } from '../navigation/RootNavigator';
+import { RootRoutes } from './RootRoutes';
 import { DataProvider } from '../data/DataProvider';
 import type { DataLayer } from '../data';
 import { colors } from '../theme';
@@ -59,7 +59,7 @@ export default function App({ dataLayer }: AppProps = {}) {
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <StatusBar barStyle="light-content" />
         <NavigationContainer theme={navTheme}>
-          <RootNavigator />
+          <RootRoutes />
         </NavigationContainer>
       </SafeAreaProvider>
     </DataProvider>
