@@ -1,0 +1,123 @@
+/**
+ * SettingsRow — one line in a settings list.
+ *
+ * Extracted because Settings alone needs eight of them, in three variants:
+ * navigational (chevron), informational (a value, not tappable) and
+ * destructive. Rows sit inside a Card with hairline dividers, matching the
+ * list idiom already used on Routine and Soundwaves.
+ */
+import React from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { colors, spacing, typography } from '../theme';
+import { hp, wp } from '../utils/proportions';
+
+export type SettingsRowProps = {
+  label: string;
+  /** Second line under the label. */
+  detail?: string;
+  /** Right-aligned value, for informational rows. */
+  value?: string;
+  onPress?: () => void;
+  destructive?: boolean;
+  disabled?: boolean;
+};
+
+export function SettingsRow({
+  label,
+  detail,
+  value,
+  onPress,
+  destructive = false,
+  disabled = false,
+}: SettingsRowProps) {
+  const body = (
+    <View style={styles.inner}>
+      <View style={styles.text}>
+        <Text
+          style={[
+            styles.label,
+            destructive && styles.labelDestructive,
+            disabled && styles.labelDisabled,
+          ]}
+          numberOfLines={1}
+        >
+          {label}
+        </Text>
+        {detail ? (
+          <Text style={styles.detail} numberOfLines={2}>
+            {detail}
+          </Text>
+        ) : null}
+      </View>
+
+      {value ? (
+        <Text style={styles.value} numberOfLines={1}>
+          {value}
+        </Text>
+      ) : null}
+      {onPress && !disabled ? <Text style={styles.chevron}>›</Text> : null}
+    </View>
+  );
+
+  if (!onPress || disabled) {
+    return <View style={styles.row}>{body}</View>;
+  }
+
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={detail ? `${label}. ${detail}` : label}
+      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+    >
+      {body}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    minHeight: hp(56),
+    justifyContent: 'center',
+    paddingVertical: hp(8),
+  },
+  rowPressed: {
+    opacity: 0.7,
+  },
+  inner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  text: {
+    flex: 1,
+    gap: hp(2),
+  },
+  label: {
+    color: colors.textPrimary,
+    fontSize: wp(typography.fontSize.body),
+    fontWeight: typography.fontWeight.medium,
+    letterSpacing: typography.letterSpacing.tight,
+  },
+  labelDestructive: {
+    color: colors.danger,
+  },
+  labelDisabled: {
+    color: colors.textMuted,
+  },
+  detail: {
+    color: colors.textMuted,
+    fontSize: wp(typography.fontSize.micro),
+    lineHeight: wp(typography.fontSize.micro) * typography.lineHeight.normal,
+  },
+  value: {
+    color: colors.textSecondary,
+    fontSize: wp(typography.fontSize.label),
+    ...typography.tabularNums,
+  },
+  chevron: {
+    color: colors.textMuted,
+    fontSize: wp(typography.fontSize.h3),
+    lineHeight: wp(typography.fontSize.h3),
+  },
+});

@@ -14,6 +14,10 @@ import { MainTabs } from './MainTabs';
 import { OnboardingNavigator } from './OnboardingNavigator';
 import { BlockerSetupScreen } from '../screens/blocker/BlockerSetupScreen';
 import { SettingsScreen } from '../screens/settings/SettingsScreen';
+import { PrivacyScreen } from '../screens/settings/legal/PrivacyScreen';
+import { TermsScreen } from '../screens/settings/legal/TermsScreen';
+import { DisclaimerScreen } from '../screens/settings/legal/DisclaimerScreen';
+import { DeleteDataScreen } from '../screens/settings/DeleteDataScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -56,6 +60,26 @@ export function RootNavigator({ initialRouteName }: RootNavigatorProps) {
         name={Routes.Settings}
         component={SettingsScreen}
         options={{ title: 'Settings' }}
+      />
+      <Stack.Screen
+        name={Routes.Privacy}
+        component={PrivacyScreen}
+        options={{ title: 'Privacy Policy' }}
+      />
+      <Stack.Screen
+        name={Routes.Terms}
+        component={TermsScreen}
+        options={{ title: 'Terms of Use' }}
+      />
+      <Stack.Screen
+        name={Routes.Disclaimer}
+        component={DisclaimerScreen}
+        options={{ title: 'Disclaimer' }}
+      />
+      <Stack.Screen
+        name={Routes.DeleteData}
+        component={DeleteDataScreen}
+        options={{ title: 'Delete my data' }}
       />
     </Stack.Navigator>
   );

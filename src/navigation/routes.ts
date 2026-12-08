@@ -8,6 +8,10 @@ export const Routes = {
   Main: 'Main',
   BlockerSetup: 'BlockerSetup',
   Settings: 'Settings',
+  Privacy: 'Privacy',
+  Terms: 'Terms',
+  Disclaimer: 'Disclaimer',
+  DeleteData: 'DeleteData',
 
   // Main tabs
   Home: 'Home',

@@ -38,6 +38,10 @@ export type RootStackParamList = {
   Main: NavigatorScreenParams<MainTabParamList> | undefined;
   BlockerSetup: undefined;
   Settings: undefined;
+  Privacy: undefined;
+  Terms: undefined;
+  Disclaimer: undefined;
+  DeleteData: undefined;
 };
 
 // Make useNavigation()/<Link> etc. type-aware app-wide.
@@ -68,3 +72,7 @@ export type OnboardingNavigationProp<T extends keyof OnboardingParamList> =
     NativeStackNavigationProp<OnboardingParamList, T>,
     NativeStackNavigationProp<RootStackParamList>
   >;
+
+/** Navigation prop for a screen pushed directly on the root stack. */
+export type RootStackNavigationProp =
+  NativeStackNavigationProp<RootStackParamList>;

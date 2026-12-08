@@ -1,5 +1,5 @@
 /**
- * Minimal ambient declarations for the test-only Node driver.
+ * Minimal ambient declarations for the Node APIs the test suite uses.
  *
  * Deliberately NOT `@types/node`: installing that in a React Native app pulls
  * Node's globals into app code and shadows RN's timer types (`setTimeout`
@@ -32,3 +32,31 @@ declare module 'node:sqlite' {
 declare const process: {
   env: Record<string, string | undefined>;
 };
+
+/** Used by the audit tests that walk src/ to check claims against the code. */
+declare const __dirname: string;
+
+declare module 'fs' {
+  export type Dirent = {
+    readonly name: string;
+    isDirectory(): boolean;
+  };
+  export function readdirSync(
+    dir: string,
+    options: { withFileTypes: true },
+  ): Dirent[];
+  export function readFileSync(file: string, encoding: 'utf8'): string;
+
+  const fs: {
+    readdirSync: typeof readdirSync;
+    readFileSync: typeof readFileSync;
+  };
+  export default fs;
+}
+
+declare module 'path' {
+  export function join(...parts: string[]): string;
+
+  const path: { join: typeof join };
+  export default path;
+}

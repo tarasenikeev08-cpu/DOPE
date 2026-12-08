@@ -59,6 +59,14 @@ export type DataLayer = {
   readonly migration: MigrationOutcome;
   /** Settings → "Delete my data". Wipes every row, keeps the schema. */
   resetAllData(): Promise<void>;
+  /**
+   * Total rows the user owns, across every data table. Powers the "stored on
+   * this device" figure in Settings, and lets a test assert that a delete
+   * really emptied everything rather than checking tables one at a time.
+   */
+  countAllRecords(): Promise<number>;
+  /** Per-table row counts, for diagnostics and tests. */
+  countRecordsByTable(): Promise<Record<string, number>>;
   close(): Promise<void>;
 };
 
@@ -95,6 +103,24 @@ export async function createDataLayer({
     now: () => time.now().getTime(),
   });
 
+  async function countRecordsByTable(): Promise<Record<string, number>> {
+    const counts: Record<string, number> = {};
+    for (const table of DATA_TABLES) {
+      // Table names come from the DATA_TABLES constant, never from input.
+      const { rows } = await driver.execute(
+        `SELECT COUNT(*) AS total FROM ${table}`,
+      );
+      const total = rows[0]?.total;
+      counts[table] = typeof total === 'number' ? total : 0;
+    }
+    return counts;
+  }
+
+  async function countAllRecords(): Promise<number> {
+    const counts = await countRecordsByTable();
+    return Object.values(counts).reduce((sum, count) => sum + count, 0);
+  }
+
   const deps = { driver, time };
 
   return {
@@ -116,6 +142,9 @@ export async function createDataLayer({
         }
       });
     },
+
+    countRecordsByTable,
+    countAllRecords,
 
     close: () => driver.close(),
   };
