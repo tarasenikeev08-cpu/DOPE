@@ -19,6 +19,7 @@ import {
 } from './migrations/runner';
 import type { AppliedMigration, MigrationOutcome } from './migrations/types';
 import { systemTimeContext, type TimeContext } from './time/clock';
+import type { LocalDate } from './time/localDay';
 import {
   createJournalRepository,
   type JournalRepository,
@@ -51,6 +52,15 @@ export type DataLayer = {
   readonly blockAttempts: BlockAttemptRepository;
   readonly focusScores: FocusScoreRepository;
   readonly settings: SettingsRepository;
+
+  /**
+   * The zone local days are resolved in; undefined means the device zone.
+   * Exposed because the scoring engine has to agree with the repositories
+   * about where a day starts.
+   */
+  timeZone(): string | undefined;
+  /** Today's local day, per this data layer's clock. */
+  today(): LocalDate;
 
   /** Applied schema version. */
   schemaVersion(): Promise<number>;
@@ -142,6 +152,9 @@ export async function createDataLayer({
         }
       });
     },
+
+    timeZone: () => time.timeZone(),
+    today: () => time.today(),
 
     countRecordsByTable,
     countAllRecords,

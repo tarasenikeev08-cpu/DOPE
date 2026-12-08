@@ -209,6 +209,44 @@ export type FocusScoreBreakdown = {
   focusMinutes?: number;
   /** Any additional weighted components. */
   components?: Record<string, number>;
+
+  /** The weighted mean before warm-up, 0–100. */
+  rawValue?: number;
+  /** 0–1 hedge for too few days of data. */
+  warmUpFactor?: number;
+  /** 0–1 hedge for too few signals on the day. */
+  breadthFactor?: number;
+  /** warmUpFactor × breadthFactor. */
+  confidence?: number;
+  /** Distinct days of data the score rests on. */
+  daysOfData?: number;
+  /** Per-component audit — what counted, what did not, and why. */
+  contributions?: FocusScoreContributionRecord[];
+  /** Formula version that produced the score. */
+  version?: number;
+};
+
+/**
+ * One component's contribution, as stored. Structural rather than importing
+ * the scoring module's type: the scoring engine depends on this layer, never
+ * the other way around.
+ */
+export type FocusScoreContributionRecord = {
+  id: string;
+  label: string;
+  /**
+   * `present` — a known value, including a real zero.
+   * `absent` — could have had a value and does not (e.g. no check-in).
+   * `unavailable` — the feature producing it does not exist in this build.
+   */
+  state: 'present' | 'absent' | 'unavailable';
+  direction: 'up' | 'down';
+  rawValue: number | null;
+  subScore: number | null;
+  weight: number;
+  effectiveWeight: number;
+  points: number;
+  note?: string;
 };
 
 export type FocusScoreRecord = {
