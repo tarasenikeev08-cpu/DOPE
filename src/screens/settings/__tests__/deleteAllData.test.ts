@@ -12,6 +12,7 @@
  *     left the onboarding flag set, or left a repository unable to write,
  *     would pass test 1 and still ship a dead app.
  */
+import { NativeModules } from 'react-native';
 import { LATEST_SCHEMA_VERSION } from '../../../data/migrations';
 import { DEFAULT_SETTINGS } from '../../../data/models';
 import {
@@ -200,6 +201,39 @@ describe('deleteAllData', () => {
     expect(controller.getSnapshot().status).toBe('idle');
     expect(controller.getSnapshot().sessionId).toBeNull();
     expect(await harness.data.countAllRecords()).toBe(0);
+  });
+
+  it('clears the widget snapshot, which lives outside the database', async () => {
+    // "Not a soft flag" has to include the copy of the score sitting in the
+    // shared App Group container, or the old number stays on the home screen.
+    let cleared = 0;
+    (NativeModules as Record<string, unknown>).WidgetSnapshotBridge = {
+      write: () => Promise.resolve(true),
+      clear: () => {
+        cleared += 1;
+        return Promise.resolve(true);
+      },
+    };
+
+    await seedEverything();
+    await deleteAllData(harness.data);
+
+    expect(cleared).toBe(1);
+    expect(await harness.data.countAllRecords()).toBe(0);
+    delete (NativeModules as Record<string, unknown>).WidgetSnapshotBridge;
+  });
+
+  it('erases even when the widget bridge is absent or fails', async () => {
+    (NativeModules as Record<string, unknown>).WidgetSnapshotBridge = {
+      write: () => Promise.resolve(true),
+      clear: () => Promise.reject(new Error('no app group')),
+    };
+
+    await seedEverything();
+    await expect(deleteAllData(harness.data)).resolves.toBeUndefined();
+
+    expect(await harness.data.countAllRecords()).toBe(0);
+    delete (NativeModules as Record<string, unknown>).WidgetSnapshotBridge;
   });
 
   it('erases an empty install without complaint', async () => {

@@ -12,6 +12,7 @@
  */
 import type { DataLayer } from '../../data';
 import { getPlaybackController } from '../../audio/playbackController';
+import { clearWidgetSnapshot } from '../../widget';
 
 export async function deleteAllData(data: DataLayer): Promise<void> {
   // Stop audio FIRST. Otherwise playback carries on into a wiped app, and the
@@ -23,6 +24,12 @@ export async function deleteAllData(data: DataLayer): Promise<void> {
   } catch {
     // Audio is not essential to erasing data; never block the delete on it.
   }
+
+  // The widget holds a copy of the score OUTSIDE the database, in the shared
+  // App Group container. Wiping the database alone would leave the old score
+  // sitting on the home screen, which is exactly the "not a soft flag"
+  // promise this screen makes.
+  await clearWidgetSnapshot();
 
   await data.resetAllData();
 }

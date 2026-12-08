@@ -1,6 +1,7 @@
 /**
  * The refresher: scopes, serialisation and the midnight delay.
  */
+import { NativeModules } from 'react-native';
 import {
   CATCH_UP_MAX_DAYS,
   catchUpRange,
@@ -163,6 +164,73 @@ describe('createFocusScoreRefresher', () => {
     const callsBefore = listener.mock.calls.length;
     await refresher.run('launch');
     expect(listener.mock.calls).toHaveLength(callsBefore);
+  });
+});
+
+describe('the widget snapshot', () => {
+  let harness: TestDataLayer;
+  let written: string[];
+
+  beforeEach(async () => {
+    harness = await createTestDataLayer({
+      at: `${TODAY}T12:00:00Z`,
+      timeZone: 'UTC',
+    });
+    written = [];
+    (NativeModules as Record<string, unknown>).WidgetSnapshotBridge = {
+      write: (json: string) => {
+        written.push(json);
+        return Promise.resolve(true);
+      },
+      clear: () => Promise.resolve(true),
+    };
+  });
+
+  afterEach(async () => {
+    delete (NativeModules as Record<string, unknown>).WidgetSnapshotBridge;
+    await harness.dispose();
+  });
+
+  it('is published on every refresh, whatever the trigger', async () => {
+    await harness.data.journal.upsert({ focusRating: 4 });
+    const refresher = createFocusScoreRefresher(harness.data);
+
+    for (const reason of [
+      'launch',
+      'foreground',
+      'rollover',
+      'input',
+    ] as const) {
+      await refresher.run(reason);
+    }
+
+    expect(written).toHaveLength(4);
+    expect(JSON.parse(written[0]).score).not.toBeNull();
+  });
+
+  it('is published even when the recompute changed nothing', async () => {
+    // The nudge and the routine count move independently of the score, so the
+    // widget cannot be left behind just because no score was rewritten.
+    const refresher = createFocusScoreRefresher(harness.data);
+
+    const outcome = await refresher.run('launch');
+    expect(outcome?.scored).toEqual([]);
+    expect(written).toHaveLength(1);
+    expect(JSON.parse(written[0]).score).toBeNull();
+  });
+
+  it('does not fail a refresh when the widget write fails', async () => {
+    (NativeModules as Record<string, unknown>).WidgetSnapshotBridge = {
+      write: () => Promise.reject(new Error('no app group')),
+      clear: () => Promise.resolve(true),
+    };
+    await harness.data.journal.upsert({ focusRating: 4 });
+    const refresher = createFocusScoreRefresher(harness.data);
+
+    await refresher.run('launch');
+
+    expect(refresher.getState().lastError).toBeNull();
+    expect(await harness.data.focusScores.getByDate(TODAY)).not.toBeNull();
   });
 });
 

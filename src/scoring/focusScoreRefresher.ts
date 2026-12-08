@@ -30,6 +30,7 @@
 import type { DataLayer } from '../data';
 import { addLocalDays, compareLocalDates } from '../data/time/localDay';
 import type { LocalDate } from '../data/time/localDay';
+import { publishWidgetSnapshot } from '../widget';
 import { recomputeFocusScores, type RecomputeOutcome } from './recompute';
 
 /** Furthest back a launch-time catch-up will go. */
@@ -125,6 +126,14 @@ export function createFocusScoreRefresher(
 
       const outcome = await recomputeFocusScores(data, range);
       const changed = outcome.scored.length > 0 || outcome.cleared.length > 0;
+
+      // The home-screen widget reads a snapshot rather than the database, so
+      // this is where it gets refreshed: every trigger — launch, foreground,
+      // day rollover, a saved input — already funnels through here. Written on
+      // every run, not only on a change, because the nudge and the routine
+      // count move independently of the score. It resolves to null and writes
+      // nothing when there is no widget bridge in the build.
+      await publishWidgetSnapshot(data);
 
       publish({
         isRunning: false,
