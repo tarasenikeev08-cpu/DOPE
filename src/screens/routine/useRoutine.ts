@@ -13,6 +13,7 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { useDataLayer } from '../../data/DataProvider';
+import { useFocusScoreSync } from '../../scoring/FocusScoreSync';
 import type { DataLayer } from '../../data';
 import type { LocalDate, RoutineBlock } from '../../data/models';
 import { todayLocal } from '../../data/time/localDay';
@@ -65,6 +66,7 @@ export type RoutineActions = {
 
 export function useRoutine(): [RoutineState, RoutineActions] {
   const data = useDataLayer();
+  const { refresh: refreshFocusScore } = useFocusScoreSync();
   const [state, setState] = useState<RoutineState>({
     status: 'loading',
     message: null,
@@ -126,6 +128,9 @@ export function useRoutine(): [RoutineState, RoutineActions] {
       try {
         await write();
         await load();
+        // Ticking a block, and editing the routine itself, both change what
+        // today's score is computed from.
+        refreshFocusScore();
       } catch (cause) {
         setState(current => ({
           ...current,
@@ -136,7 +141,7 @@ export function useRoutine(): [RoutineState, RoutineActions] {
         setState(current => ({ ...current, busy: false }));
       }
     },
-    [load],
+    [load, refreshFocusScore],
   );
 
   const actions: RoutineActions = {

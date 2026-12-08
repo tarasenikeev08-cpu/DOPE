@@ -1,0 +1,192 @@
+/**
+ * Keeps stored Focus Scores up to date, cheaply.
+ *
+ * Every trigger funnels through here so that two of them firing at once cannot
+ * race each other into the same SQLite rows: runs are serialised, and a
+ * request arriving mid-run is coalesced into one follow-up rather than
+ * queueing a run each.
+ *
+ * Two scopes, because the triggers have genuinely different needs:
+ *
+ *   today    One day. For an input that just changed — a check-in saved, a
+ *            block ticked, a session ended. Six small queries.
+ *   catchUp  Yesterday and today at minimum, and back as far as the day after
+ *            the most recent stored score, capped at 14 days. For launch,
+ *            foreground and day rollover.
+ *
+ * Why catchUp always includes yesterday: a score computed at lunchtime is a
+ * score for an unfinished day. Whatever happened after it was written has to
+ * be folded in once, and the next launch (or the midnight tick) is when that
+ * happens.
+ *
+ * Why it is capped: there is no history of routine configuration, so days
+ * much older than the cap cannot be scored faithfully anyway (see
+ * collectInputs.ts), and an unbounded backfill on launch would be the one
+ * place this could get expensive.
+ *
+ * No React and no audio in this file: it is driven by FocusScoreSync.tsx,
+ * which owns the triggers.
+ */
+import type { DataLayer } from '../data';
+import { addLocalDays, compareLocalDates } from '../data/time/localDay';
+import type { LocalDate } from '../data/time/localDay';
+import { recomputeFocusScores, type RecomputeOutcome } from './recompute';
+
+/** Furthest back a launch-time catch-up will go. */
+export const CATCH_UP_MAX_DAYS = 14;
+
+export type FocusScoreRefreshReason =
+  | 'launch'
+  | 'foreground'
+  | 'rollover'
+  | 'input';
+
+export type RefreshScope = 'today' | 'catchUp';
+
+export type FocusScoreRefreshState = {
+  /** Increments whenever a run stored or removed anything. */
+  changeCount: number;
+  lastRunAtMs: number | null;
+  lastReason: FocusScoreRefreshReason | null;
+  /** Surfaced rather than swallowed, so a broken engine is visible. */
+  lastError: Error | null;
+  isRunning: boolean;
+};
+
+export type FocusScoreRefresher = {
+  /** Fire-and-forget. Safe to call from an event handler. */
+  request(reason: FocusScoreRefreshReason): void;
+  /** Awaitable, for tests and for a caller that needs the result. */
+  run(reason: FocusScoreRefreshReason): Promise<RecomputeOutcome | null>;
+  subscribe(listener: () => void): () => void;
+  getState(): FocusScoreRefreshState;
+};
+
+function scopeOf(reason: FocusScoreRefreshReason): RefreshScope {
+  return reason === 'input' ? 'today' : 'catchUp';
+}
+
+/**
+ * The range a catch-up should cover: back to the day after the latest stored
+ * score, always including yesterday, never more than CATCH_UP_MAX_DAYS.
+ */
+export async function catchUpRange(
+  data: DataLayer,
+): Promise<{ from: LocalDate; to: LocalDate }> {
+  const today = data.today();
+  const earliest = addLocalDays(today, -(CATCH_UP_MAX_DAYS - 1));
+  const yesterday = addLocalDays(today, -1);
+
+  const latest = await data.focusScores.getLatest();
+  // No score at all: a first launch, or data restored without scores.
+  const start = latest ? latest.localDate : earliest;
+  const from = compareLocalDates(start, yesterday) < 0 ? start : yesterday;
+
+  return {
+    from: compareLocalDates(from, earliest) < 0 ? earliest : from,
+    to: today,
+  };
+}
+
+export function createFocusScoreRefresher(
+  data: DataLayer,
+): FocusScoreRefresher {
+  const listeners = new Set<() => void>();
+  let state: FocusScoreRefreshState = {
+    changeCount: 0,
+    lastRunAtMs: null,
+    lastReason: null,
+    lastError: null,
+    isRunning: false,
+  };
+
+  /** A run already in flight, so requests can wait on it instead of racing. */
+  let inFlight: Promise<RecomputeOutcome | null> | null = null;
+  /** At most one follow-up, upgraded to the widest scope asked for. */
+  let queuedScope: RefreshScope | null = null;
+  let queuedReason: FocusScoreRefreshReason | null = null;
+
+  function publish(next: Partial<FocusScoreRefreshState>) {
+    state = { ...state, ...next };
+    for (const listener of listeners) {
+      listener();
+    }
+  }
+
+  async function execute(
+    reason: FocusScoreRefreshReason,
+  ): Promise<RecomputeOutcome | null> {
+    publish({ isRunning: true, lastReason: reason });
+    try {
+      const range =
+        scopeOf(reason) === 'today'
+          ? { from: data.today(), to: data.today() }
+          : await catchUpRange(data);
+
+      const outcome = await recomputeFocusScores(data, range);
+      const changed = outcome.scored.length > 0 || outcome.cleared.length > 0;
+
+      publish({
+        isRunning: false,
+        lastRunAtMs: Date.now(),
+        lastError: null,
+        changeCount: changed ? state.changeCount + 1 : state.changeCount,
+      });
+      return outcome;
+    } catch (cause) {
+      // A scoring failure must never take the app down: the screens fall back
+      // to their empty states, and the error is readable here.
+      publish({
+        isRunning: false,
+        lastRunAtMs: Date.now(),
+        lastError: cause as Error,
+      });
+      return null;
+    }
+  }
+
+  function run(
+    reason: FocusScoreRefreshReason,
+  ): Promise<RecomputeOutcome | null> {
+    if (inFlight) {
+      // Upgrade rather than enqueue: ten taps produce one follow-up run.
+      if (queuedScope !== 'catchUp') {
+        queuedScope = scopeOf(reason);
+        queuedReason = reason;
+      }
+      // The in-flight drain loop will pick the follow-up up before it
+      // settles, so awaiting it yields the outcome of the LAST run.
+      return inFlight;
+    }
+
+    const drain = async (): Promise<RecomputeOutcome | null> => {
+      let outcome = await execute(reason);
+      while (queuedScope) {
+        const nextReason = queuedReason ?? 'input';
+        queuedScope = null;
+        queuedReason = null;
+        outcome = await execute(nextReason);
+      }
+      return outcome;
+    };
+
+    inFlight = drain().finally(() => {
+      inFlight = null;
+    });
+    return inFlight;
+  }
+
+  return {
+    request(reason) {
+      // `run` resolves rather than rejecting, but the catch keeps this from
+      // ever becoming an unhandled rejection if that changes.
+      run(reason).catch(() => undefined);
+    },
+    run,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    getState: () => state,
+  };
+}

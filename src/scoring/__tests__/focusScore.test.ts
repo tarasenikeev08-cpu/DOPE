@@ -9,8 +9,9 @@ import {
   BASELINE_SCORE,
   BLOCKED_ATTEMPTS_AVAILABLE,
   BREADTH_FULL_WEIGHT,
-  FOCUS_MINUTES_FOR_FULL_CREDIT,
   FOCUS_SCORE_VERSION,
+  FOCUS_TYPICAL_MAX_MINUTES,
+  FOCUS_TYPICAL_MIN_MINUTES,
   WARM_UP_DAYS,
   WEIGHTS,
   isScoredDay,
@@ -21,13 +22,19 @@ import {
 
 const MINUTE = 60_000;
 
-/** Warmed up by default, so a test sees the formula and not the cold start. */
+/**
+ * Warmed up by default, so a test sees the formula and not the cold start, and
+ * with NO soundwave practice — the state most users are in, where focus time
+ * is absent rather than a zero held against them.
+ */
 function inputs(over: Partial<FocusScoreInputs> = {}): FocusScoreInputs {
   return {
     localDate: '2026-06-15',
     scheduledBlocks: 0,
     completedBlocks: 0,
     focusMs: 0,
+    hasFocusPractice: false,
+    typicalFocusMinutes: null,
     journalFocusRating: null,
     journalUrgeIntensity: null,
     blockedAttempts: null,
@@ -36,11 +43,15 @@ function inputs(over: Partial<FocusScoreInputs> = {}): FocusScoreInputs {
   };
 }
 
+/** An established soundwave practice of 30 minutes a day. */
+const PRACTICE = { hasFocusPractice: true, typicalFocusMinutes: 30 } as const;
+
 /** A day with every available input at its best. */
 const PERFECT = inputs({
   scheduledBlocks: 4,
   completedBlocks: 4,
-  focusMs: FOCUS_MINUTES_FOR_FULL_CREDIT * MINUTE,
+  ...PRACTICE,
+  focusMs: 30 * MINUTE,
   journalFocusRating: 5,
   journalUrgeIntensity: 0,
 });
@@ -49,6 +60,7 @@ const PERFECT = inputs({
 const WORST = inputs({
   scheduledBlocks: 4,
   completedBlocks: 0,
+  ...PRACTICE,
   focusMs: 0,
   journalFocusRating: 1,
   journalUrgeIntensity: 5,
@@ -107,27 +119,96 @@ describe('each input in isolation', () => {
 
     expect(scores).toEqual([...scores].sort((a, b) => a - b));
     expect(new Set(scores).size).toBe(scores.length);
-    // 4/4 kept, no focus time, no check-in: 0.40 of 0.65 present weight.
-    expect(scores[4]).toBe(62);
-    expect(scores[0]).toBe(0);
+    // Routine is the only present component, so breadth hedges to 0.40/0.65.
+    // Note the symmetry: 81 above neutral, 19 below it.
+    expect(scores).toEqual([19, 35, 50, 65, 81]);
   });
 
-  it('focus time pushes the score up, and saturates at the cap', () => {
-    // A kept routine holds the day steady: with nothing at all recorded the
-    // day would not be scored, which is tested separately.
+  it('focus time pushes the score up, and saturates at the user own standard', () => {
+    // An established 30-minute practice, with a kept routine holding the rest
+    // of the day steady.
     const at = (minutes: number) =>
       score({
         scheduledBlocks: 1,
         completedBlocks: 1,
+        ...PRACTICE,
         focusMs: minutes * MINUTE,
       });
 
     expect(at(0)).toBeLessThan(at(15));
     expect(at(15)).toBeLessThan(at(30));
-    expect(at(30)).toBeLessThan(at(60));
-    // Past the cap, more listening buys nothing.
-    expect(at(60)).toBe(at(120));
-    expect(at(60)).toBe(at(600));
+    // Meeting their own typical day is full credit; exceeding it buys nothing.
+    expect(at(30)).toBe(100);
+    expect(at(60)).toBe(at(30));
+    expect(at(600)).toBe(at(30));
+  });
+
+  it('judges focus time against the user own practice, not a fixed target', () => {
+    // The whole point: a 15-minute-a-day user who does 15 minutes has met
+    // their standard, exactly as a 45-minute user who does 45 has met theirs.
+    const modest = score({
+      scheduledBlocks: 1,
+      completedBlocks: 1,
+      hasFocusPractice: true,
+      typicalFocusMinutes: 15,
+      focusMs: 15 * MINUTE,
+    });
+    const heavy = score({
+      scheduledBlocks: 1,
+      completedBlocks: 1,
+      hasFocusPractice: true,
+      typicalFocusMinutes: 45,
+      focusMs: 45 * MINUTE,
+    });
+
+    expect(modest).toBe(100);
+    expect(heavy).toBe(100);
+  });
+
+  it('never scores a short practice worse than never having started', () => {
+    // A fixed 60-minute target would do exactly that, which is why the
+    // standard is self-referential.
+    const noPractice = score({ scheduledBlocks: 1, completedBlocks: 1 });
+    const shortPractice = score({
+      scheduledBlocks: 1,
+      completedBlocks: 1,
+      hasFocusPractice: true,
+      typicalFocusMinutes: 15,
+      focusMs: 15 * MINUTE,
+    });
+
+    expect(shortPractice).toBeGreaterThanOrEqual(noPractice);
+  });
+
+  it('clamps the user own standard to a sane band', () => {
+    // A one-minute habit is not a standard; an eight-hour one is not asked for.
+    const trivial = scoreDay(
+      inputs({
+        hasFocusPractice: true,
+        typicalFocusMinutes: 1,
+        focusMs: MINUTE,
+        scheduledBlocks: 1,
+        completedBlocks: 1,
+      }),
+    )!;
+    const enormous = scoreDay(
+      inputs({
+        hasFocusPractice: true,
+        typicalFocusMinutes: 480,
+        focusMs: FOCUS_TYPICAL_MAX_MINUTES * MINUTE,
+        scheduledBlocks: 1,
+        completedBlocks: 1,
+      }),
+    )!;
+
+    expect(contribution(trivial, 'focusTime').comparedTo).toBe(
+      FOCUS_TYPICAL_MIN_MINUTES,
+    );
+    expect(contribution(trivial, 'focusTime').subScore).toBeCloseTo(0.1, 10);
+    expect(contribution(enormous, 'focusTime').comparedTo).toBe(
+      FOCUS_TYPICAL_MAX_MINUTES,
+    );
+    expect(contribution(enormous, 'focusTime').subScore).toBe(1);
   });
 
   it('reported focus pushes the score up, monotonically', () => {
@@ -152,6 +233,7 @@ describe('each input in isolation', () => {
     // Same day twice, differing only in adherence.
     const base = {
       scheduledBlocks: 2,
+      ...PRACTICE,
       focusMs: 30 * MINUTE,
       journalFocusRating: 3,
       journalUrgeIntensity: 2,
@@ -218,6 +300,7 @@ describe('missing data is absent, not zero', () => {
       inputs({
         scheduledBlocks: 2,
         completedBlocks: 2,
+        ...PRACTICE,
         focusMs: 60 * MINUTE,
         journalFocusRating: 1,
         journalUrgeIntensity: 5,
@@ -227,6 +310,7 @@ describe('missing data is absent, not zero', () => {
       inputs({
         scheduledBlocks: 2,
         completedBlocks: 2,
+        ...PRACTICE,
         focusMs: 60 * MINUTE,
       }),
     )!;
@@ -236,18 +320,59 @@ describe('missing data is absent, not zero', () => {
     expect(withoutCheckIn.score).toBe(100);
   });
 
-  it('never penalises a user for only using part of the app', () => {
-    // Routine kept perfectly, nothing else: full breadth, reported in full.
+  it('does not penalise a user who has never used soundwaves', () => {
+    // The fix: focus time is absent, so a perfect routine day is a perfect
+    // raw value. Previously the unused feature dragged it to 61.5.
     const result = scoreDay(
       inputs({ scheduledBlocks: 3, completedBlocks: 3 }),
     )!;
 
+    expect(contribution(result, 'focusTime').state).toBe('absent');
+    expect(result.rawValue).toBe(100);
+    expect(result.score).toBe(81);
+  });
+
+  it('hedges a routine-only day symmetrically, which is why it is not a penalty', () => {
+    const kept = scoreDay(inputs({ scheduledBlocks: 3, completedBlocks: 3 }))!;
+    const missed = scoreDay(
+      inputs({ scheduledBlocks: 3, completedBlocks: 0 }),
+    )!;
+
+    expect(kept.score - BASELINE_SCORE).toBe(BASELINE_SCORE - missed.score);
+    expect([missed.score, kept.score]).toEqual([19, 81]);
+  });
+
+  it('reaches full breadth without the journal, once a practice exists', () => {
+    const result = scoreDay(
+      inputs({
+        scheduledBlocks: 3,
+        completedBlocks: 3,
+        ...PRACTICE,
+        focusMs: 30 * MINUTE,
+      }),
+    )!;
+
     expect(result.breadthFactor).toBe(1);
     expect(result.isProvisional).toBe(false);
+    expect(result.score).toBe(100);
+  });
+
+  it('reaches full breadth without soundwaves, once the journal is used', () => {
+    const result = scoreDay(
+      inputs({
+        scheduledBlocks: 3,
+        completedBlocks: 3,
+        journalFocusRating: 5,
+        journalUrgeIntensity: 0,
+      }),
+    )!;
+
+    expect(result.breadthFactor).toBe(1);
+    expect(result.score).toBe(100);
   });
 
   it('marks routine adherence absent when no block is scheduled', () => {
-    const result = scoreDay(inputs({ focusMs: 10 * MINUTE }))!;
+    const result = scoreDay(inputs({ ...PRACTICE, focusMs: 10 * MINUTE }))!;
     const routine = contribution(result, 'routineAdherence');
 
     expect(routine.state).toBe('absent');
@@ -263,20 +388,42 @@ describe('missing data is absent, not zero', () => {
 
     expect(routine.state).toBe('present');
     expect(routine.subScore).toBe(0);
-    expect(result.score).toBe(0);
+    expect(routine.rawValue).toBe(0);
+    expect(routine.comparedTo).toBe(3);
+    // 19 rather than 0 only because routine is the single present signal, so
+    // breadth hedges it — see the symmetry test below.
+    expect(result.score).toBe(19);
   });
 
-  it('treats a day with no focus session as a real zero, not absent', () => {
-    // Focus time is logged automatically, so no session means no session —
-    // that is information, unlike an unanswered question.
+  it('treats a missed day as a real zero ONCE a practice exists', () => {
+    // This is the case where a zero legitimately counts: the user built the
+    // habit, so falling off it is a signal rather than a gap.
     const result = scoreDay(
-      inputs({ scheduledBlocks: 1, completedBlocks: 1 }),
+      inputs({
+        scheduledBlocks: 1,
+        completedBlocks: 1,
+        ...PRACTICE,
+        focusMs: 0,
+      }),
     )!;
     const focus = contribution(result, 'focusTime');
 
     expect(focus.state).toBe('present');
     expect(focus.rawValue).toBe(0);
     expect(focus.subScore).toBe(0);
+    expect(focus.comparedTo).toBe(30);
+  });
+
+  it('treats a missed day as absent while no practice exists', () => {
+    const result = scoreDay(
+      inputs({ scheduledBlocks: 1, completedBlocks: 1 }),
+    )!;
+    const focus = contribution(result, 'focusTime');
+
+    expect(focus.state).toBe('absent');
+    expect(focus.subScore).toBeNull();
+    expect(focus.effectiveWeight).toBe(0);
+    expect(focus.note).toMatch(/not enough soundwave sessions/i);
   });
 
   it('counts a zero urge rating as reported, not as missing', () => {
@@ -302,11 +449,29 @@ describe('days that are not scored at all', () => {
   it.each([
     ['a check-in', { journalFocusRating: 3 }],
     ['an urge rating alone', { journalUrgeIntensity: 1 }],
-    ['a focus session', { focusMs: MINUTE }],
-    ['a completed block', { completedBlocks: 1 }],
+    ['a scheduled block', { scheduledBlocks: 1 }],
+    [
+      'a focus session against an established practice',
+      { ...PRACTICE, focusMs: MINUTE },
+    ],
   ])('scores a day with %s', (_label, over) => {
     expect(isScoredDay(inputs(over))).toBe(true);
     expect(scoreDay(inputs(over))).not.toBeNull();
+  });
+
+  it('does not score a first-ever session from a user with no practice', () => {
+    // There is nothing to judge an hour against yet, and inventing a standard
+    // would be the same mistake as scoring an unused feature as zero.
+    const over = { focusMs: 60 * MINUTE };
+
+    expect(isScoredDay(inputs(over))).toBe(false);
+    expect(scoreDay(inputs(over))).toBeNull();
+  });
+
+  it('does not score a slipped day for a user who did nothing else', () => {
+    // A practice exists but the day has no other input at all: not opening the
+    // app is still not a signal.
+    expect(scoreDay(inputs({ ...PRACTICE, focusMs: 0 }))).not.toBeNull();
   });
 
   it('ignores blocker data while the blocker is unavailable', () => {
@@ -360,9 +525,9 @@ describe('cold start', () => {
     expect(result.confidence).toBe(0);
   });
 
-  it('hedges a single thin signal, so one hour of audio is not a perfect day', () => {
+  it('hedges a single thin signal, so one input alone is not a perfect day', () => {
     const result = scoreDay(
-      inputs({ focusMs: 60 * MINUTE, daysOfData: WARM_UP_DAYS }),
+      inputs({ ...PRACTICE, focusMs: 60 * MINUTE, daysOfData: WARM_UP_DAYS }),
     )!;
 
     expect(result.rawValue).toBe(100);
@@ -384,6 +549,8 @@ describe('boundaries', () => {
             inputs({
               scheduledBlocks,
               completedBlocks,
+              hasFocusPractice: true,
+              typicalFocusMinutes: rating,
               focusMs: rating * MINUTE,
               journalFocusRating: rating,
               journalUrgeIntensity: rating,
@@ -406,7 +573,10 @@ describe('boundaries', () => {
       inputs({ scheduledBlocks: 1, completedBlocks: 9 }),
     )!;
 
-    expect(contribution(result, 'routineAdherence').subScore).toBe(1);
+    const routine = contribution(result, 'routineAdherence');
+    expect(routine.subScore).toBe(1);
+    expect(routine.rawValue).toBe(9);
+    expect(routine.comparedTo).toBe(1);
     expect(result.score).toBeLessThanOrEqual(100);
   });
 
@@ -430,6 +600,8 @@ describe('boundaries', () => {
       inputs({
         scheduledBlocks: 2,
         completedBlocks: Number.NaN,
+        hasFocusPractice: true,
+        typicalFocusMinutes: Number.NaN,
         focusMs: Number.POSITIVE_INFINITY,
         daysOfData: Number.NaN,
       }),

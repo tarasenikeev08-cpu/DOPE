@@ -242,6 +242,8 @@ export type FocusScoreContributionRecord = {
   state: 'present' | 'absent' | 'unavailable';
   direction: 'up' | 'down';
   rawValue: number | null;
+  /** The standard rawValue was judged against, when there is one to show. */
+  comparedTo?: number;
   subScore: number | null;
   weight: number;
   effectiveWeight: number;

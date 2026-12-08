@@ -20,10 +20,14 @@ import {
   type ActivityWindow,
 } from './collectInputs';
 import {
+  FOCUS_PRACTICE_WINDOW_DAYS,
   WARM_UP_WINDOW_DAYS,
   scoreDay,
   type FocusScoreResult,
 } from './focusScore';
+
+/** Far enough back to satisfy every lookback the inputs depend on. */
+const LOOKBACK_DAYS = Math.max(WARM_UP_WINDOW_DAYS, FOCUS_PRACTICE_WINDOW_DAYS);
 
 /** Shapes a result for storage, keeping the legacy top-level input fields. */
 export function toBreakdown(result: FocusScoreResult): FocusScoreBreakdown {
@@ -37,8 +41,9 @@ export function toBreakdown(result: FocusScoreResult): FocusScoreBreakdown {
   const blocked = by('blockedAttempts');
 
   return {
-    ...(routine?.rawValue !== null && routine?.rawValue !== undefined
-      ? { routineAdherence: routine.rawValue }
+    // 0–1 share, as the field has always meant.
+    ...(routine?.subScore !== null && routine?.subScore !== undefined
+      ? { routineAdherence: routine.subScore }
       : {}),
     ...(focus?.rawValue !== null && focus?.rawValue !== undefined
       ? { focusMinutes: focus.rawValue }
@@ -100,7 +105,7 @@ export async function recomputeFocusScores(
 
   const window: ActivityWindow = await loadActivityWindow(
     data,
-    addLocalDays(from, -(WARM_UP_WINDOW_DAYS - 1)),
+    addLocalDays(from, -(LOOKBACK_DAYS - 1)),
     to,
   );
 

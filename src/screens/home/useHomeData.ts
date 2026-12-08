@@ -9,6 +9,7 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { useDataLayer } from '../../data/DataProvider';
+import { useFocusScoreSync } from '../../scoring/FocusScoreSync';
 import type { DataLayer } from '../../data';
 import { addLocalDays, todayLocal } from '../../data/time/localDay';
 import { deriveHomeViewModel, type HomeViewModel } from './homeViewModel';
@@ -72,6 +73,9 @@ export type HomeState = {
 
 export function useHomeData(): HomeState {
   const data = useDataLayer();
+  // Re-read when the engine stores a new score, not only on focus: Home is
+  // usually the focused tab when the launch-time recompute finishes.
+  const { version } = useFocusScoreSync();
   const [state, setState] = useState<HomeState>({
     status: 'loading',
     message: null,
@@ -104,7 +108,11 @@ export function useHomeData(): HomeState {
       return () => {
         cancelled = true;
       };
-    }, [data]),
+      // `version` is a re-run signal, not a value this callback reads: it
+      // changes when the scoring engine stores a score, which is when these
+      // queries need running again. exhaustive-deps cannot express that.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [data, version]),
   );
 
   return state;

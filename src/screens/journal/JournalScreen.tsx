@@ -37,6 +37,7 @@ import { Screen } from '../../components/layout/Screen';
 import { Button } from '../../components/Button';
 import { Eyebrow } from '../../components/Eyebrow';
 import { useDataLayer } from '../../data/DataProvider';
+import { useFocusScoreSync } from '../../scoring/FocusScoreSync';
 import type { JournalEntry } from '../../data/models';
 import { toLocalDate } from '../../data/time/localDay';
 import { colors, radius, spacing, typography } from '../../theme';
@@ -71,6 +72,7 @@ const INITIAL_STATE: ScreenState = {
 
 export function JournalScreen() {
   const data = useDataLayer();
+  const { refresh: refreshFocusScore } = useFocusScoreSync();
   const [state, setState] = useState<ScreenState>(INITIAL_STATE);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -121,6 +123,9 @@ export function JournalScreen() {
       // upsert, not insert: keyed on the local day, so this edits today's row.
       const entry = await data.journal.upsert(formToInput(form));
       setState({ status: 'ready', saved: entry, form: formFromEntry(entry) });
+      // Today's ratings feed the Focus Score, so recompute it now rather than
+      // leaving Home showing a number that predates this check-in.
+      refreshFocusScore();
     } catch (cause) {
       setError((cause as Error).message);
     } finally {
@@ -137,6 +142,9 @@ export function JournalScreen() {
     try {
       await data.journal.delete(saved.localDate);
       setState({ status: 'ready', saved: null, form: EMPTY_FORM });
+      // Deleting an input changes the score too — possibly removing it, if the
+      // check-in was the only thing this day had.
+      refreshFocusScore();
     } catch (cause) {
       setError((cause as Error).message);
     } finally {

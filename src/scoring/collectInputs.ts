@@ -13,6 +13,10 @@
  * does still change how its past days score. The intended usage is therefore
  * to score each day at the time, with backfill as a convenience rather than
  * the normal path.
+ *
+ * The caller must load the window far enough back to cover BOTH lookbacks —
+ * warm-up (30 days) and focus practice (14) — since each day's inputs are read
+ * from the one shared scan. `recompute.ts` uses the larger of the two.
  */
 import type { DataLayer } from '../data';
 import {
@@ -21,7 +25,12 @@ import {
   localDateWeekday,
   type LocalDate,
 } from '../data/time/localDay';
-import { WARM_UP_WINDOW_DAYS, type FocusScoreInputs } from './focusScore';
+import {
+  FOCUS_PRACTICE_MIN_DAYS,
+  FOCUS_PRACTICE_WINDOW_DAYS,
+  WARM_UP_WINDOW_DAYS,
+  type FocusScoreInputs,
+} from './focusScore';
 
 /**
  * Local days with at least one recorded input, used for the warm-up count.
@@ -32,6 +41,12 @@ import { WARM_UP_WINDOW_DAYS, type FocusScoreInputs } from './focusScore';
  */
 export type ActivityWindow = {
   days: ReadonlySet<LocalDate>;
+  /**
+   * Minutes of focus audio per local day, for days that had any. Used both to
+   * decide whether a soundwave practice exists and to work out the user's own
+   * typical session, which focus time is then judged against.
+   */
+  focusMinutesByDay: ReadonlyMap<LocalDate, number>;
   /** Local day the earliest enabled routine block was created, if any. */
   routineStart: LocalDate | null;
 };
@@ -61,6 +76,7 @@ export async function loadActivityWindow(
     ]);
 
   const days = new Set<LocalDate>();
+  const focusMinutesByDay = new Map<LocalDate, number>();
   for (const entry of entries) {
     days.add(entry.localDate);
   }
@@ -70,6 +86,7 @@ export async function loadActivityWindow(
   for (const total of focusTotals) {
     if (total.totalMs > 0) {
       days.add(total.localDate);
+      focusMinutesByDay.set(total.localDate, total.totalMs / 60_000);
     }
   }
   for (const day of attempts) {
@@ -86,6 +103,7 @@ export async function loadActivityWindow(
 
   return {
     days,
+    focusMinutesByDay,
     routineStart:
       earliestCreated === null
         ? null
@@ -108,6 +126,46 @@ function daysOfDataUpTo(window: ActivityWindow, localDate: LocalDate): number {
     }
   }
   return count;
+}
+
+/**
+ * The user's soundwave practice as of `localDate`: how many session days fall
+ * in the trailing practice window, and the median minutes of those days.
+ *
+ * The median rather than the mean, so one unusually long afternoon does not
+ * raise the bar the user is then judged against for the rest of the fortnight.
+ */
+export function readFocusPractice(
+  window: ActivityWindow,
+  localDate: LocalDate,
+): { hasFocusPractice: boolean; typicalFocusMinutes: number | null } {
+  const windowStart = addLocalDays(
+    localDate,
+    -(FOCUS_PRACTICE_WINDOW_DAYS - 1),
+  );
+
+  const minutes: number[] = [];
+  for (const [day, dayMinutes] of window.focusMinutesByDay) {
+    if (day >= windowStart && day <= localDate && dayMinutes > 0) {
+      minutes.push(dayMinutes);
+    }
+  }
+
+  if (minutes.length < FOCUS_PRACTICE_MIN_DAYS) {
+    return { hasFocusPractice: false, typicalFocusMinutes: null };
+  }
+
+  minutes.sort((a, b) => a - b);
+  const middle = Math.floor(minutes.length / 2);
+  const median =
+    minutes.length % 2 === 0
+      ? (minutes[middle - 1] + minutes[middle]) / 2
+      : minutes[middle];
+
+  return {
+    hasFocusPractice: true,
+    typicalFocusMinutes: Math.round(median * 10) / 10,
+  };
 }
 
 export async function collectFocusScoreInputs(
@@ -146,6 +204,7 @@ export async function collectFocusScoreInputs(
     scheduledBlocks: scheduled.length,
     completedBlocks,
     focusMs,
+    ...readFocusPractice(window, localDate),
     journalFocusRating: entry?.focusRating ?? null,
     journalUrgeIntensity: entry?.urgeIntensity ?? null,
     blockedAttempts: attempts?.attemptCount ?? null,

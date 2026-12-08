@@ -18,6 +18,8 @@ import {
 } from 'react-native-safe-area-context';
 import { RootRoutes } from './RootRoutes';
 import { DataProvider } from '../data/DataProvider';
+import { FocusScoreSyncProvider } from '../scoring/FocusScoreSync';
+import { watchPlaybackSessions } from './watchPlaybackSessions';
 import type { DataLayer } from '../data';
 import { colors } from '../theme';
 import { BootScreen } from './BootScreen';
@@ -56,12 +58,19 @@ export default function App({ dataLayer }: AppProps = {}) {
         initialMetrics lets SafeAreaProvider render on the first pass instead of
         waiting for a layout event, which avoids a blank frame at launch.
       */}
-      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-        <StatusBar barStyle="light-content" />
-        <NavigationContainer theme={navTheme}>
-          <RootRoutes />
-        </NavigationContainer>
-      </SafeAreaProvider>
+      {/*
+        Inside DataProvider so it has a live data layer, and outside the
+        navigator so the triggers survive navigation. See FocusScoreSync.tsx
+        for what fires when.
+      */}
+      <FocusScoreSyncProvider watchExternalChanges={watchPlaybackSessions}>
+        <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+          <StatusBar barStyle="light-content" />
+          <NavigationContainer theme={navTheme}>
+            <RootRoutes />
+          </NavigationContainer>
+        </SafeAreaProvider>
+      </FocusScoreSyncProvider>
     </DataProvider>
   );
 }

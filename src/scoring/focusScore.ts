@@ -16,6 +16,16 @@
  * measurement. Leaving it out keeps the disclaimer honest.
  *
  * ══════════════════════════════════════════════════════════════════════════
+ * THE GOVERNING PRINCIPLE: the user's own standard
+ * ══════════════════════════════════════════════════════════════════════════
+ * Every component asks the same question — did the user meet a standard they
+ * themselves set? Routine adherence is the clearest case: they configured the
+ * blocks, so the app only has to check whether they did them. The score is
+ * therefore an index of self-consistency, not of how much of the app gets
+ * used. A feature the user has never adopted contributes nothing, in either
+ * direction.
+ *
+ * ══════════════════════════════════════════════════════════════════════════
  * THE FORMULA
  * ══════════════════════════════════════════════════════════════════════════
  *   1. Each component yields a sub-score in 0–1 and carries a weight.
@@ -40,12 +50,10 @@
  * ══════════════════════════════════════════════════════════════════════════
  * The distinction that makes "absent ≠ zero" workable:
  *
- *   present      A value is known — INCLUDING a real zero. Automatically
- *                logged inputs are like this: no focus session recorded means
- *                no focus session happened, which is information, not a gap.
- *   absent       The input could have had a value and genuinely does not. A
- *                self-report nobody filled in; routine adherence on a day with
- *                no blocks scheduled. Dropped from the average.
+ *   present      The user has a standard for this and a value is known —
+ *                INCLUDING a real zero, which is how falling short registers.
+ *   absent       No standard has been set, or no value was reported. Dropped
+ *                from the average, so it moves the score in neither direction.
  *   unavailable  The feature that produces this input does not exist in this
  *                build, so no value could ever be recorded. Dropped from the
  *                average, and distinguished from `absent` so it is obvious in
@@ -59,12 +67,48 @@
  * the weights re-normalise on their own and no other code changes.
  *
  * ══════════════════════════════════════════════════════════════════════════
+ * FOCUS TIME: measured against the user's own practice
+ * ══════════════════════════════════════════════════════════════════════════
+ * Focus time is the one input with no explicit configuration step, so the
+ * standard has to be inferred from behaviour. Two rules do that.
+ *
+ * ESTABLISHING A PRACTICE. Focus time is `absent` until the user has logged a
+ * session on at least 3 distinct days within the trailing 14. Below that it
+ * contributes nothing at all, so someone who has never used soundwaves is not
+ * scored on them — the earlier behaviour, where every such user silently
+ * forfeited a quarter of the weight, made the index partly a measure of
+ * feature engagement.
+ *   · 3 days separates a practice from trying it once. It is also the smallest
+ *     sample a median can be taken from, which the next rule needs.
+ *   · Distinct DAYS, not total minutes: one long afternoon is not a practice.
+ *   · 14 days is twice the warm-up window — wide enough that a few days off
+ *     does not drop someone out, short enough that a practice abandoned a
+ *     month ago stops being held against them.
+ *
+ * THE STANDARD IS THEIR OWN TYPICAL DAY. Once established, the sub-score is
+ * today's minutes against the median of their session days in the window:
+ *
+ *        subScore = min(1, todayMinutes / typicalMinutes)
+ *
+ * This is what "slipping from your own habit" has to mean if the governing
+ * principle is to hold. It also removes a perverse incentive that a fixed
+ * target would create: measured against a flat 60 minutes, a user whose habit
+ * is 15 minutes a day would score worse for having started than for never
+ * having touched the feature at all. Measured against themselves, they score
+ * full marks for keeping to their own practice, and only fall when they drop
+ * below it.
+ *
+ * The median is clamped to 10–60 minutes. The floor stops a one-minute tap
+ * from becoming a standard that is trivially met; the ceiling means the app
+ * never asks for more than an hour, however much the user does.
+ *
+ * ══════════════════════════════════════════════════════════════════════════
  * CONFIDENCE: two hedges, for two different kinds of ignorance
  * ══════════════════════════════════════════════════════════════════════════
  * Re-normalising answers "what do we do with a missing input", but on its own
  * it is over-confident: with one input known and maxed, the weighted mean is
- * 100, so an hour of soundwaves and nothing else would read as a perfect day.
- * So the distance from 50 is scaled by how much is actually known.
+ * 100, so a single perfect signal would read as a flawless day. So the
+ * distance from 50 is scaled by how much is actually known.
  *
  * WARM-UP — too few DAYS (cold start):
  *
@@ -86,32 +130,36 @@
  *
  * 0.65 is exactly the combined weight of the two objective inputs, routine
  * adherence and focus time. The threshold therefore says: once we can see what
- * you actually did, we report in full; when all we have is one optional
- * feature, we hedge. It is a principled line rather than a tuned constant.
+ * you actually did, we report in full. A user who keeps a routine and has a
+ * soundwave practice reaches full strength without ever journaling.
  *
- * Note what this deliberately does NOT do: a user who keeps their routine but
- * never journals reaches breadth 1.0 and is reported at full strength. Skipping
- * the journal is not punished — it simply shifts the weight onto behaviour.
+ * This is a statement about information, not a penalty, and the proof is that
+ * it is symmetric: with one signal known, a flawless day reads 81 and a lost
+ * one 19. It pulls bad days up by exactly as much as it pulls good days down.
  *
  * ══════════════════════════════════════════════════════════════════════════
  * DAYS THAT ARE NOT SCORED AT ALL
  * ══════════════════════════════════════════════════════════════════════════
- * A day with no routine scheduled and nothing recorded gets no score, rather
- * than a low one. Not opening the app is not a behavioural signal. But a day
- * with blocks SCHEDULED and nothing ticked is scored, and scores badly: the
- * routine is a commitment the user made in advance, and not keeping it is
- * exactly what this index is supposed to notice.
+ * A day where no component is present gets no score, rather than a low one.
+ * Not opening the app is not a behavioural signal, and neither is a first
+ * soundwave session from a user with no practice yet. But a day with blocks
+ * SCHEDULED and nothing ticked is scored, and scores badly: the routine is a
+ * commitment the user made in advance, and not keeping it is exactly what this
+ * index is supposed to notice.
  */
 import type { LocalDate } from '../data/time/localDay';
 
 /** Bump when the formula changes, so stored scores stay interpretable. */
-export const FOCUS_SCORE_VERSION = 1;
+export const FOCUS_SCORE_VERSION = 2;
 
-/** The neutral value an un-warmed-up score is pulled toward. */
+/** The neutral value an un-hedged score is pulled toward. */
 export const BASELINE_SCORE = 50;
 
 /** Days of data at which the warm-up hedge is complete. */
 export const WARM_UP_DAYS = 7;
+
+/** How far back `daysOfData` looks. */
+export const WARM_UP_WINDOW_DAYS = 30;
 
 /**
  * Share of total weight that must be present for a day to be reported at full
@@ -120,15 +168,17 @@ export const WARM_UP_DAYS = 7;
  */
 export const BREADTH_FULL_WEIGHT = 0.65;
 
-/** How far back `daysOfData` looks. */
-export const WARM_UP_WINDOW_DAYS = 30;
+/** Trailing window used to decide whether a soundwave practice exists. */
+export const FOCUS_PRACTICE_WINDOW_DAYS = 14;
 
-/**
- * Minutes of focus audio that count as a full day's practice. An hour is a
- * solid daily session, and capping there means leaving a track running all
- * afternoon cannot buy a better score than deliberately using it.
- */
-export const FOCUS_MINUTES_FOR_FULL_CREDIT = 60;
+/** Distinct session days within that window that establish a practice. */
+export const FOCUS_PRACTICE_MIN_DAYS = 3;
+
+/** Floor on the user's own typical session, so a one-minute tap is not a standard. */
+export const FOCUS_TYPICAL_MIN_MINUTES = 10;
+
+/** Ceiling on it: the app never asks for more than an hour a day. */
+export const FOCUS_TYPICAL_MAX_MINUTES = 60;
 
 /**
  * Attempts to open a blocked app that count as a fully lost day. Twenty is a
@@ -168,9 +218,10 @@ export const WEIGHTS: Record<FocusScoreComponentId, number> = {
    */
   routineAdherence: 0.4,
   /**
-   * 0.25 — also objective, logged by the player rather than claimed, but it
-   * measures one optional feature rather than the shape of the whole day, so
-   * it sits below adherence.
+   * 0.25 — also objective, logged by the player rather than claimed, and now
+   * measured against the user's own practice. It sits below adherence because
+   * the standard is inferred from behaviour rather than stated outright, and
+   * because it covers one part of the day rather than its shape.
    */
   focusTime: 0.25,
   /**
@@ -222,8 +273,19 @@ export type FocusScoreInputs = {
   scheduledBlocks: number;
   /** Of those scheduled blocks, how many are marked done. */
   completedBlocks: number;
-  /** Focus/soundwave milliseconds logged for the day. 0 is a real zero. */
+  /** Focus/soundwave milliseconds logged for the day. */
   focusMs: number;
+  /**
+   * Whether a soundwave practice exists — at least FOCUS_PRACTICE_MIN_DAYS
+   * session days in the trailing FOCUS_PRACTICE_WINDOW_DAYS. Until it does,
+   * focus time is absent and `focusMs` is not scored at all.
+   */
+  hasFocusPractice: boolean;
+  /**
+   * The median minutes of the user's session days in that window, already
+   * clamped to FOCUS_TYPICAL_MIN/MAX_MINUTES. Null when no practice exists.
+   */
+  typicalFocusMinutes: number | null;
   /** 1–5, or null when the user did not report it. */
   journalFocusRating: number | null;
   /** 0–5, or null when the user did not report it. */
@@ -242,6 +304,11 @@ export type FocusScoreContribution = {
   direction: 'up' | 'down';
   /** The input as measured — minutes, a rating, a count. Null when not known. */
   rawValue: number | null;
+  /**
+   * The standard `rawValue` was judged against, when there is one worth
+   * showing: scheduled blocks, or the user's typical session minutes.
+   */
+  comparedTo?: number;
   /** 0–1 normalised value. Null unless present. */
   subScore: number | null;
   /** Configured weight. */
@@ -256,7 +323,7 @@ export type FocusScoreContribution = {
 
 export type FocusScoreResult = {
   localDate: LocalDate;
-  /** Integer 0–100, warm-up applied. What the user sees. */
+  /** Integer 0–100, hedges applied. What the user sees. */
   score: number;
   /** The weighted mean before any hedging, 0–100. */
   rawValue: number;
@@ -294,38 +361,37 @@ type Candidate = {
   id: FocusScoreComponentId;
   state: ComponentState;
   rawValue: number | null;
+  comparedTo?: number;
   subScore: number | null;
   note?: string;
 };
 
-/**
- * Whether a day gets a score at all. See "DAYS THAT ARE NOT SCORED" above.
- */
-export function isScoredDay(inputs: FocusScoreInputs): boolean {
-  return (
-    inputs.scheduledBlocks > 0 ||
-    inputs.completedBlocks > 0 ||
-    inputs.focusMs > 0 ||
-    inputs.journalFocusRating !== null ||
-    inputs.journalUrgeIntensity !== null ||
-    (BLOCKED_ATTEMPTS_AVAILABLE && inputs.blockedAttempts !== null)
-  );
-}
-
 function candidates(inputs: FocusScoreInputs): Candidate[] {
   const scheduled = Math.max(0, Math.trunc(inputs.scheduledBlocks));
   const completed = Math.max(0, Math.trunc(inputs.completedBlocks));
-  const focusMinutes = Math.max(0, inputs.focusMs) / 60_000;
+  // Clamped: a block ticked and later removed from the routine can leave more
+  // completions than there are scheduled blocks.
+  const adherence = clamp(completed / scheduled, 0, 1);
+
+  const focusMinutes =
+    Math.round((Math.max(0, inputs.focusMs) / 60_000) * 10) / 10;
+  const typical =
+    inputs.typicalFocusMinutes === null
+      ? null
+      : clamp(
+          inputs.typicalFocusMinutes,
+          FOCUS_TYPICAL_MIN_MINUTES,
+          FOCUS_TYPICAL_MAX_MINUTES,
+        );
 
   return [
     scheduled > 0
       ? {
           id: 'routineAdherence',
           state: 'present',
-          // Clamped: a block ticked and later removed from the routine can
-          // leave more completions than there are scheduled blocks.
-          rawValue: clamp(completed / scheduled, 0, 1),
-          subScore: clamp(completed / scheduled, 0, 1),
+          rawValue: completed,
+          comparedTo: scheduled,
+          subScore: adherence,
         }
       : {
           id: 'routineAdherence',
@@ -335,18 +401,28 @@ function candidates(inputs: FocusScoreInputs): Candidate[] {
           note: 'No routine blocks scheduled for this day',
         },
 
-    {
-      id: 'focusTime',
-      state: 'present',
-      rawValue: Math.round(focusMinutes * 10) / 10,
-      subScore: clamp(focusMinutes / FOCUS_MINUTES_FOR_FULL_CREDIT, 0, 1),
-    },
+    inputs.hasFocusPractice && typical !== null
+      ? {
+          id: 'focusTime',
+          state: 'present',
+          rawValue: focusMinutes,
+          comparedTo: typical,
+          subScore: clamp(focusMinutes / typical, 0, 1),
+        }
+      : {
+          id: 'focusTime',
+          state: 'absent',
+          rawValue: focusMinutes > 0 ? focusMinutes : null,
+          subScore: null,
+          note: 'Not enough soundwave sessions yet to have a practice to measure',
+        },
 
     inputs.journalFocusRating !== null
       ? {
           id: 'journalFocus',
           state: 'present',
           rawValue: inputs.journalFocusRating,
+          comparedTo: JOURNAL_FOCUS_MAX,
           subScore: normaliseRating(
             inputs.journalFocusRating,
             JOURNAL_FOCUS_MIN,
@@ -366,6 +442,7 @@ function candidates(inputs: FocusScoreInputs): Candidate[] {
           id: 'journalUrges',
           state: 'present',
           rawValue: inputs.journalUrgeIntensity,
+          comparedTo: JOURNAL_URGES_MAX,
           subScore:
             1 -
             normaliseRating(
@@ -402,6 +479,7 @@ function candidates(inputs: FocusScoreInputs): Candidate[] {
           id: 'blockedAttempts',
           state: 'present',
           rawValue: Math.max(0, Math.trunc(inputs.blockedAttempts)),
+          comparedTo: BLOCKED_ATTEMPTS_FOR_ZERO,
           subScore:
             1 -
             clamp(
@@ -414,21 +492,23 @@ function candidates(inputs: FocusScoreInputs): Candidate[] {
 }
 
 /**
+ * Whether a day gets a score at all: true exactly when some component is
+ * present. See "DAYS THAT ARE NOT SCORED" above.
+ */
+export function isScoredDay(inputs: FocusScoreInputs): boolean {
+  return candidates(inputs).some(part => part.state === 'present');
+}
+
+/**
  * Scores one local day. Returns null for a day that should not be scored,
  * which the caller stores as nothing at all rather than as a low score.
  */
 export function scoreDay(inputs: FocusScoreInputs): FocusScoreResult | null {
-  if (!isScoredDay(inputs)) {
-    return null;
-  }
-
   const parts = candidates(inputs);
   const presentWeight = parts
     .filter(part => part.state === 'present')
     .reduce((total, part) => total + WEIGHTS[part.id], 0);
 
-  // Defensive: isScoredDay guarantees at least one present component today,
-  // but a future weight set could in principle leave this at zero.
   if (presentWeight <= 0) {
     return null;
   }
@@ -443,6 +523,7 @@ export function scoreDay(inputs: FocusScoreInputs): FocusScoreResult | null {
       state: part.state,
       direction: DIRECTIONS[part.id],
       rawValue: part.rawValue,
+      ...(part.comparedTo !== undefined ? { comparedTo: part.comparedTo } : {}),
       subScore: part.subScore,
       weight,
       effectiveWeight,

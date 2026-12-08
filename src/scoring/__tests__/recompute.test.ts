@@ -111,6 +111,7 @@ describe('the Focus Score engine against real SQLite', () => {
 
     it('is idempotent: recomputing the same day replaces, not duplicates', async () => {
       await seedFocus(TODAY, 20);
+      await harness.data.journal.upsert({ focusRating: 4 });
 
       const first = await recomputeFocusScore(harness.data);
       const second = await recomputeFocusScore(harness.data);
@@ -158,21 +159,15 @@ describe('the Focus Score engine against real SQLite', () => {
     });
 
     it('leaves gaps in the series rather than filling them with low scores', async () => {
-      await seedRoutine(1);
-      await seedFocus(back(4), 30);
-      await seedFocus(back(2), 30);
-
-      // Blocks are scheduled every day, so every day in range is scored —
-      // narrow the routine to nothing to isolate the gap behaviour.
-      const [id] = await harness.data.routine.listBlocks();
-      await harness.data.routine.saveBlock({
-        id: id.id,
-        label: id.label,
-        kind: id.kind,
-        startMinute: id.startMinute,
-        endMinute: id.endMinute,
-        daysOfWeek: id.daysOfWeek,
-        isEnabled: false,
+      // Check-ins on two days only. No routine, and two focus days would not
+      // be a practice, so these are the only scorable days in the range.
+      await harness.data.journal.upsert({
+        localDate: back(4),
+        focusRating: 4,
+      });
+      await harness.data.journal.upsert({
+        localDate: back(2),
+        focusRating: 4,
       });
 
       const outcome = await recomputeFocusScores(harness.data, {
@@ -217,6 +212,19 @@ describe('the Focus Score engine against real SQLite', () => {
         endedAtMs: earlyOn16th + 60 * MINUTE,
       });
 
+      // A check-in on each day, so both are scored and the focus minutes the
+      // engine read for each can be inspected. Two session days are not a
+      // practice, so focus time itself stays absent — but the minutes it
+      // measured are still reported, which is what this test is about.
+      await harness.data.journal.upsert({
+        localDate: '2026-06-15',
+        focusRating: 3,
+      });
+      await harness.data.journal.upsert({
+        localDate: '2026-06-16',
+        focusRating: 3,
+      });
+
       harness.time.setNow('2026-06-16T12:00:00Z');
       const outcome = await recomputeFocusScores(harness.data, {
         from: '2026-06-15',
@@ -234,6 +242,7 @@ describe('the Focus Score engine against real SQLite', () => {
 
     it('uses the data layer clock for "today"', async () => {
       await seedFocus(TODAY, 15);
+      await harness.data.journal.upsert({ focusRating: 3 });
       const result = await recomputeFocusScore(harness.data);
 
       expect(result!.localDate).toBe(harness.data.today());
@@ -245,7 +254,10 @@ describe('the Focus Score engine against real SQLite', () => {
       // A block created today must not make last week look like a week of
       // missed commitments.
       await seedRoutine(3, 0);
-      await seedFocus(back(5), 30);
+      await harness.data.journal.upsert({
+        localDate: back(5),
+        focusRating: 4,
+      });
 
       const outcome = await recomputeFocusScores(harness.data, {
         from: back(5),
@@ -280,7 +292,9 @@ describe('the Focus Score engine against real SQLite', () => {
       const ids = await seedRoutine(2);
       await harness.data.routine.setCompletion(ids[0], 'done');
       const before = (await recomputeFocusScore(harness.data))!;
-      expect(before.contributions[0].rawValue).toBeCloseTo(0.5, 10);
+      expect(before.contributions[0].subScore).toBeCloseTo(0.5, 10);
+      expect(before.contributions[0].rawValue).toBe(1);
+      expect(before.contributions[0].comparedTo).toBe(2);
 
       // "Remove" is a soft delete, which is what keeps the completion row.
       const blocks = await harness.data.routine.listBlocks();
@@ -298,8 +312,71 @@ describe('the Focus Score engine against real SQLite', () => {
       const after = (await recomputeFocusScore(harness.data))!;
       // One scheduled block, one done: adherence is now 1, and the earlier
       // completion is still on record.
-      expect(after.contributions[0].rawValue).toBe(1);
+      expect(after.contributions[0].subScore).toBe(1);
+      expect(after.contributions[0].comparedTo).toBe(1);
       expect(await harness.data.routine.getCompletions(TODAY)).toHaveLength(1);
+    });
+  });
+
+  describe('establishing a soundwave practice', () => {
+    it('needs three session days inside the window', async () => {
+      await seedFocus(back(2), 20);
+      await seedFocus(back(1), 20);
+      await harness.data.journal.upsert({ focusRating: 3 });
+
+      const two = (await recomputeFocusScore(harness.data))!;
+      expect(
+        two.contributions.find(part => part.id === 'focusTime')!.state,
+      ).toBe('absent');
+
+      await seedFocus(TODAY, 20);
+      const three = (await recomputeFocusScore(harness.data))!;
+      const focus = three.contributions.find(part => part.id === 'focusTime')!;
+      expect(focus.state).toBe('present');
+      expect(focus.comparedTo).toBe(20);
+      expect(focus.subScore).toBe(1);
+    });
+
+    it('does not count sessions that fell out of the 14-day window', async () => {
+      for (const day of [20, 19, 18]) {
+        await seedFocus(back(day), 30);
+      }
+      await harness.data.journal.upsert({ focusRating: 3 });
+
+      const result = (await recomputeFocusScore(harness.data))!;
+      expect(
+        result.contributions.find(part => part.id === 'focusTime')!.state,
+      ).toBe('absent');
+    });
+
+    it('takes the median, so one long afternoon does not raise the bar', async () => {
+      await seedFocus(back(2), 20);
+      await seedFocus(back(1), 20);
+      await seedFocus(TODAY, 240);
+      await harness.data.journal.upsert({ focusRating: 3 });
+
+      const result = (await recomputeFocusScore(harness.data))!;
+      const focus = result.contributions.find(part => part.id === 'focusTime')!;
+
+      // Median of 20/20/240 is 20, not the 93 the mean would give.
+      expect(focus.comparedTo).toBe(20);
+      expect(focus.rawValue).toBe(240);
+      expect(focus.subScore).toBe(1);
+    });
+
+    it('measures a drop from the established practice', async () => {
+      for (const day of [4, 3, 2, 1]) {
+        await seedFocus(back(day), 40);
+      }
+      await seedFocus(TODAY, 10);
+      await harness.data.journal.upsert({ focusRating: 3 });
+
+      const result = (await recomputeFocusScore(harness.data))!;
+      const focus = result.contributions.find(part => part.id === 'focusTime')!;
+
+      expect(focus.comparedTo).toBe(40);
+      expect(focus.rawValue).toBe(10);
+      expect(focus.subScore).toBe(0.25);
     });
   });
 
@@ -340,7 +417,7 @@ describe('the Focus Score engine against real SQLite', () => {
       for (let day = 70; day >= 60; day -= 1) {
         await seedFocus(back(day), 60);
       }
-      await seedFocus(TODAY, 60);
+      await harness.data.journal.upsert({ focusRating: 4 });
 
       const result = (await recomputeFocusScore(harness.data))!;
       expect(result.daysOfData).toBe(1);
@@ -440,17 +517,16 @@ describe('the Focus Score engine against real SQLite', () => {
       const flawless = await journalEveryDay(5, 0);
 
       expect(flawless.warmUpFactor).toBe(1);
-      // Self-report alone cannot reach the top of the scale: the weight of the
-      // two journal inputs equals the weight of focus time, which is a real
-      // zero for this user, so a perfect check-in lands exactly on neutral.
+      // No routine and no soundwave practice, so the journal is all there is:
+      // the raw value is a full 100, and breadth alone holds it back to 69.
+      expect(flawless.rawValue).toBe(100);
       expect(flawless.isProvisional).toBe(true);
-      expect(flawless.rawValue).toBe(50);
-      expect(flawless.score).toBe(50);
+      expect(flawless.score).toBe(69);
 
-      // But the score is still sensitive — a bad week reads clearly worse.
+      // Still sensitive, and symmetric about the neutral point.
       const struggling = await journalEveryDay(2, 4);
-      expect(struggling.score).toBeLessThan(flawless.score);
-      expect(struggling.score).toBeLessThan(40);
+      expect(struggling.score).toBeLessThan(50);
+      expect(struggling.score).toBe(40);
     });
 
     it('a partial day is scored on what is known, not on what is missing', async () => {

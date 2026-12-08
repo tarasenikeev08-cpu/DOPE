@@ -11,8 +11,11 @@ export {
   BREADTH_FULL_WEIGHT,
   BLOCKED_ATTEMPTS_AVAILABLE,
   BLOCKED_ATTEMPTS_FOR_ZERO,
-  FOCUS_MINUTES_FOR_FULL_CREDIT,
+  FOCUS_PRACTICE_MIN_DAYS,
+  FOCUS_PRACTICE_WINDOW_DAYS,
   FOCUS_SCORE_VERSION,
+  FOCUS_TYPICAL_MAX_MINUTES,
+  FOCUS_TYPICAL_MIN_MINUTES,
   WARM_UP_DAYS,
   WARM_UP_WINDOW_DAYS,
   WEIGHTS,
@@ -28,8 +31,25 @@ export {
 export {
   collectFocusScoreInputs,
   loadActivityWindow,
+  readFocusPractice,
   type ActivityWindow,
 } from './collectInputs';
+
+export {
+  CATCH_UP_MAX_DAYS,
+  catchUpRange,
+  createFocusScoreRefresher,
+  type FocusScoreRefreshReason,
+  type FocusScoreRefreshState,
+  type FocusScoreRefresher,
+} from './focusScoreRefresher';
+
+export {
+  FocusScoreSyncProvider,
+  msUntilNextLocalDay,
+  useFocusScoreSync,
+  type FocusScoreSyncValue,
+} from './FocusScoreSync';
 
 export {
   recomputeFocusScore,
