@@ -26,7 +26,7 @@ import { Card } from '../../components/Card';
 import { Eyebrow } from '../../components/Eyebrow';
 import { useDataLayer } from '../../data/DataProvider';
 import { colors, radius, spacing, typography } from '../../theme';
-import { hp, wp } from '../../utils/proportions';
+import { hp, touchHeight, wp } from '../../utils/proportions';
 import { Routes } from '../../navigation/routes';
 import type { RootStackNavigationProp } from '../../navigation/types';
 import { deleteAllData } from './deleteAllData';
@@ -192,7 +192,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    minHeight: hp(48),
+    minHeight: touchHeight(48),
   },
   consentPressed: {
     opacity: 0.7,

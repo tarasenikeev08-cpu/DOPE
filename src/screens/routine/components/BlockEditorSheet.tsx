@@ -21,7 +21,7 @@ import { Button } from '../../../components/Button';
 import { Eyebrow } from '../../../components/Eyebrow';
 import { SegmentedControl } from '../../../components/SegmentedControl';
 import { colors, radius, spacing, typography } from '../../../theme';
-import { hp, wp } from '../../../utils/proportions';
+import { hp, touchHeight, wp } from '../../../utils/proportions';
 import {
   applyKind,
   DAY_OPTIONS,
@@ -206,7 +206,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: hp(48),
+    minHeight: touchHeight(48),
   },
   title: {
     color: colors.textPrimary,
@@ -225,7 +225,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   kind: {
-    minHeight: hp(44),
+    minHeight: touchHeight(44),
     justifyContent: 'center',
     paddingHorizontal: wp(14),
     backgroundColor: colors.surface,
@@ -249,7 +249,7 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
   },
   input: {
-    minHeight: hp(48),
+    minHeight: touchHeight(48),
     marginTop: spacing.sm,
     backgroundColor: colors.surface,
     borderRadius: radius.md,
@@ -275,6 +275,6 @@ const styles = StyleSheet.create({
     paddingBottom: hp(10),
   },
   actionSpacer: {
-    minHeight: hp(44),
+    minHeight: touchHeight(44),
   },
 });

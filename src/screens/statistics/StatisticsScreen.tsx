@@ -13,7 +13,7 @@
  * between the two analysis cards and the bottom figures.
  */
 import React, { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Screen } from '../../components/layout/Screen';
 import { Card } from '../../components/Card';
 import { Eyebrow } from '../../components/Eyebrow';
@@ -57,127 +57,148 @@ export function StatisticsScreen() {
         </Text>
       ) : null}
 
-      {model === null ? (
-        <>
-          <View style={styles.gap} />
-          <EmptyState
-            title={
-              state.status === 'error' ? 'Couldn’t load statistics' : 'Loading…'
-            }
-          />
-        </>
-      ) : (
-        <>
-          <View style={styles.sections}>
-            {/* ── Focus Score over time: the headline ───────────────────── */}
-            <Card>
-              <View style={styles.cardHead}>
-                <Eyebrow>Focus score</Eyebrow>
-                <Text style={styles.latest}>
-                  {model.focus.latest === null
-                    ? '—'
-                    : String(model.focus.latest)}
-                </Text>
-              </View>
-              <Text style={styles.finding}>{model.focus.finding}</Text>
-
-              {model.focus.state === 'ready' ? (
-                <View style={styles.chartBlock}>
-                  <FocusTrendChart
-                    slots={model.focus.slots}
-                    average={model.focus.average}
-                  />
-                </View>
-              ) : (
-                <View style={styles.chartBlock}>
-                  <EmptyState
-                    minHeight={CHART_EMPTY_HEIGHT}
-                    title={
-                      model.focus.state === 'empty'
-                        ? 'No scores yet'
-                        : 'Not enough data for a trend'
-                    }
-                    message={
-                      model.focus.state === 'empty'
-                        ? 'Your score appears once you’ve used DOPE for a day.'
-                        : 'Two scored days are needed before a trend means anything.'
-                    }
-                  />
-                </View>
-              )}
-
-              <Text style={styles.cardFoot} numberOfLines={1}>
-                {model.focus.state === 'ready'
-                  ? `Average ${Math.round(model.focus.average ?? 0)} · Best ${
-                      model.focus.best ?? 0
-                    } · ${model.focus.coverage}`
-                  : model.focus.coverage}
-              </Text>
-            </Card>
-
-            {/* ── Trigger patterns ──────────────────────────────────────── */}
-            <Card>
-              <View style={styles.cardHead}>
-                <Eyebrow>Triggers</Eyebrow>
-                <Text style={styles.finding} numberOfLines={1}>
-                  {model.triggers.finding}
-                </Text>
-              </View>
-
-              {model.triggers.state === 'ready' ? (
-                <View style={styles.chartBlock}>
-                  <TriggerBreakdown rows={model.triggers.rows} />
-                </View>
-              ) : (
-                <View style={styles.chartBlock}>
-                  <EmptyState
-                    title={
-                      model.triggers.entryCount === 0
-                        ? 'No check-ins yet'
-                        : 'No triggers tagged'
-                    }
-                    message={
-                      model.triggers.entryCount === 0
-                        ? 'Patterns appear once you log a few check-ins.'
-                        : 'Tag what set off an urge in your daily check-in.'
-                    }
-                  />
-                </View>
-              )}
-
-              <Text style={styles.cardFoot} numberOfLines={1}>
-                {model.triggers.entryCount === 0
-                  ? 'No entries in this range'
-                  : `From ${model.triggers.entryCount} ${
-                      model.triggers.entryCount === 1 ? 'check-in' : 'check-ins'
-                    }${
-                      model.triggers.averageUrgeIntensity === null
-                        ? ''
-                        : ` · average urge ${model.triggers.averageUrgeIntensity.toFixed(
-                            1,
-                          )}`
-                    }`}
-              </Text>
-            </Card>
-          </View>
-
-          {/* THE single flex gap */}
-          <View style={styles.gap} />
-
-          <View style={styles.bottom}>
-            <ReclaimedStats
-              focus={model.reclaimedFocus}
-              attempts={model.reclaimedAttempts}
-              rangeDays={model.rangeDays}
+      {/*
+        Header and range selector stay pinned; everything below scrolls. The
+        flexGrow keeps the one-flex-gap rule: the gap still distributes spare
+        room, and only when the cards outgrow the screen — which they do at
+        large Dynamic Type sizes — does this start scrolling instead of
+        pushing the bottom card off the display.
+      */}
+      <ScrollView
+        style={styles.flex}
+        contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
+      >
+        {model === null ? (
+          <>
+            <View style={styles.gap} />
+            <EmptyState
+              title={
+                state.status === 'error'
+                  ? 'Couldn’t load statistics'
+                  : 'Loading…'
+              }
             />
-          </View>
-        </>
-      )}
+          </>
+        ) : (
+          <>
+            <View style={styles.sections}>
+              {/* ── Focus Score over time: the headline ───────────────────── */}
+              <Card>
+                <View style={styles.cardHead}>
+                  <Eyebrow>Focus score</Eyebrow>
+                  <Text style={styles.latest}>
+                    {model.focus.latest === null
+                      ? '—'
+                      : String(model.focus.latest)}
+                  </Text>
+                </View>
+                <Text style={styles.finding}>{model.focus.finding}</Text>
+
+                {model.focus.state === 'ready' ? (
+                  <View style={styles.chartBlock}>
+                    <FocusTrendChart
+                      slots={model.focus.slots}
+                      average={model.focus.average}
+                    />
+                  </View>
+                ) : (
+                  <View style={styles.chartBlock}>
+                    <EmptyState
+                      minHeight={CHART_EMPTY_HEIGHT}
+                      title={
+                        model.focus.state === 'empty'
+                          ? 'No scores yet'
+                          : 'Not enough data for a trend'
+                      }
+                      message={
+                        model.focus.state === 'empty'
+                          ? 'Your score appears once you’ve used DOPE for a day.'
+                          : 'Two scored days are needed before a trend means anything.'
+                      }
+                    />
+                  </View>
+                )}
+
+                <Text style={styles.cardFoot} numberOfLines={1}>
+                  {model.focus.state === 'ready'
+                    ? `Average ${Math.round(model.focus.average ?? 0)} · Best ${
+                        model.focus.best ?? 0
+                      } · ${model.focus.coverage}`
+                    : model.focus.coverage}
+                </Text>
+              </Card>
+
+              {/* ── Trigger patterns ──────────────────────────────────────── */}
+              <Card>
+                <View style={styles.cardHead}>
+                  <Eyebrow>Triggers</Eyebrow>
+                  <Text style={styles.finding}>{model.triggers.finding}</Text>
+                </View>
+
+                {model.triggers.state === 'ready' ? (
+                  <View style={styles.chartBlock}>
+                    <TriggerBreakdown rows={model.triggers.rows} />
+                  </View>
+                ) : (
+                  <View style={styles.chartBlock}>
+                    <EmptyState
+                      title={
+                        model.triggers.entryCount === 0
+                          ? 'No check-ins yet'
+                          : 'No triggers tagged'
+                      }
+                      message={
+                        model.triggers.entryCount === 0
+                          ? 'Patterns appear once you log a few check-ins.'
+                          : 'Tag what set off an urge in your daily check-in.'
+                      }
+                    />
+                  </View>
+                )}
+
+                <Text style={styles.cardFoot} numberOfLines={1}>
+                  {model.triggers.entryCount === 0
+                    ? 'No entries in this range'
+                    : `From ${model.triggers.entryCount} ${
+                        model.triggers.entryCount === 1
+                          ? 'check-in'
+                          : 'check-ins'
+                      }${
+                        model.triggers.averageUrgeIntensity === null
+                          ? ''
+                          : ` · average urge ${model.triggers.averageUrgeIntensity.toFixed(
+                              1,
+                            )}`
+                      }`}
+                </Text>
+              </Card>
+            </View>
+
+            {/* THE single flex gap */}
+            <View style={styles.gap} />
+
+            <View style={styles.bottom}>
+              <ReclaimedStats
+                focus={model.reclaimedFocus}
+                attempts={model.reclaimedAttempts}
+                rangeDays={model.rangeDays}
+              />
+            </View>
+          </>
+        )}
+      </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  flex: {
+    flex: 1,
+  },
+  scroll: {
+    flexGrow: 1,
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'baseline',

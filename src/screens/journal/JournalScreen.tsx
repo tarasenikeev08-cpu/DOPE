@@ -27,6 +27,7 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -195,115 +196,131 @@ export function JournalScreen() {
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={styles.header}>
-          <Text style={styles.date}>{formatLocalDateLabel(localDate)}</Text>
-          <Text
-            style={[styles.status, error ? styles.statusError : null]}
-            numberOfLines={1}
-          >
-            {statusLine}
-          </Text>
-        </View>
-
-        <View style={styles.fields}>
-          <RatingScale
-            label="Mood"
-            value={form.mood}
-            min={1}
-            max={5}
-            anchorLabel="Low → High"
-            onChange={step =>
-              updateForm({ ...form, mood: setRating(form.mood, step) })
-            }
-            disabled={status !== 'ready' || busy}
-          />
-          <RatingScale
-            label="Focus"
-            value={form.focusRating}
-            min={1}
-            max={5}
-            anchorLabel="Scattered → Locked in"
-            onChange={step =>
-              updateForm({
-                ...form,
-                focusRating: setRating(form.focusRating, step),
-              })
-            }
-            disabled={status !== 'ready' || busy}
-          />
-          <RatingScale
-            label="Urges"
-            value={form.urgeIntensity}
-            min={0}
-            max={5}
-            anchorLabel="None → Constant"
-            onChange={step =>
-              updateForm({
-                ...form,
-                urgeIntensity: setRating(form.urgeIntensity, step),
-              })
-            }
-            disabled={status !== 'ready' || busy}
-          />
-          <TriggerTags
-            label="Triggers"
-            options={TRIGGER_OPTIONS}
-            selected={form.triggers}
-            onToggle={tag => updateForm(toggleTrigger(form, tag))}
-            disabled={status !== 'ready' || busy}
-          />
-
-          <View>
-            <View style={styles.noteLabelRow}>
-              <Eyebrow>Note</Eyebrow>
-              <Text style={styles.optional}>Optional</Text>
-            </View>
-            <TextInput
-              value={form.note}
-              onChangeText={note => updateForm({ ...form, note })}
-              editable={status === 'ready' && !busy}
-              placeholder="Anything worth remembering"
-              placeholderTextColor={colors.textMuted}
-              maxLength={NOTE_MAX_LENGTH}
-              returnKeyType="done"
-              accessibilityLabel="Note"
-              style={styles.noteInput}
-            />
+        {/*
+          Scrollable with flexGrow, which keeps the one-flex-gap rule intact:
+          with room to spare the gap expands exactly as before, and when the
+          content is taller than the screen it collapses and this scrolls.
+          Without it the check-in simply ran off the bottom at large Dynamic
+          Type sizes, with no way to reach Save.
+        */}
+        <ScrollView
+          style={styles.flex}
+          contentContainerStyle={styles.scroll}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.header}>
+            <Text style={styles.date}>{formatLocalDateLabel(localDate)}</Text>
+            {/*
+            No numberOfLines: this line carries the save state and any error
+            message, so clamping it to one line hides the thing the user most
+            needs to read at large text sizes.
+          */}
+            <Text style={[styles.status, error ? styles.statusError : null]}>
+              {statusLine}
+            </Text>
           </View>
-        </View>
 
-        {/* THE single flex gap */}
-        <View style={styles.gap} />
+          <View style={styles.fields}>
+            <RatingScale
+              label="Mood"
+              value={form.mood}
+              min={1}
+              max={5}
+              anchorLabel="Low → High"
+              onChange={step =>
+                updateForm({ ...form, mood: setRating(form.mood, step) })
+              }
+              disabled={status !== 'ready' || busy}
+            />
+            <RatingScale
+              label="Focus"
+              value={form.focusRating}
+              min={1}
+              max={5}
+              anchorLabel="Scattered → Locked in"
+              onChange={step =>
+                updateForm({
+                  ...form,
+                  focusRating: setRating(form.focusRating, step),
+                })
+              }
+              disabled={status !== 'ready' || busy}
+            />
+            <RatingScale
+              label="Urges"
+              value={form.urgeIntensity}
+              min={0}
+              max={5}
+              anchorLabel="None → Constant"
+              onChange={step =>
+                updateForm({
+                  ...form,
+                  urgeIntensity: setRating(form.urgeIntensity, step),
+                })
+              }
+              disabled={status !== 'ready' || busy}
+            />
+            <TriggerTags
+              label="Triggers"
+              options={TRIGGER_OPTIONS}
+              selected={form.triggers}
+              onToggle={tag => updateForm(toggleTrigger(form, tag))}
+              disabled={status !== 'ready' || busy}
+            />
 
-        <View style={styles.actions}>
-          <Button
-            label={isEditing ? 'Update check-in' : 'Save check-in'}
-            onPress={() => {
-              handleSave();
-            }}
-            disabled={!canSave}
-          />
-          {isDirty ? (
+            <View>
+              <View style={styles.noteLabelRow}>
+                <Eyebrow>Note</Eyebrow>
+                <Text style={styles.optional}>Optional</Text>
+              </View>
+              <TextInput
+                value={form.note}
+                onChangeText={note => updateForm({ ...form, note })}
+                editable={status === 'ready' && !busy}
+                placeholder="Anything worth remembering"
+                placeholderTextColor={colors.textMuted}
+                maxLength={NOTE_MAX_LENGTH}
+                returnKeyType="done"
+                accessibilityLabel="Note"
+                style={styles.noteInput}
+              />
+            </View>
+          </View>
+
+          {/* THE single flex gap */}
+          <View style={styles.gap} />
+
+          <View style={styles.actions}>
             <Button
-              label="Discard changes"
-              variant="quiet"
-              onPress={() => updateForm(formFromEntry(saved))}
-              disabled={busy}
+              label={isEditing ? 'Update check-in' : 'Save check-in'}
+              onPress={() => {
+                handleSave();
+              }}
+              disabled={!canSave}
             />
-          ) : isEditing ? (
-            <Button
-              label="Delete entry"
-              variant="quiet"
-              destructive
-              onPress={confirmDelete}
-              disabled={busy}
-            />
-          ) : (
-            // Keeps the actions block a stable height, so the single flex gap
-            // does not jump as the secondary action appears and disappears.
-            <View style={styles.actionPlaceholder} />
-          )}
-        </View>
+            {isDirty ? (
+              <Button
+                label="Discard changes"
+                variant="quiet"
+                onPress={() => updateForm(formFromEntry(saved))}
+                disabled={busy}
+              />
+            ) : isEditing ? (
+              <Button
+                label="Delete entry"
+                variant="quiet"
+                destructive
+                onPress={confirmDelete}
+                disabled={busy}
+              />
+            ) : (
+              // Keeps the actions block a stable height, so the single flex gap
+              // does not jump as the secondary action appears and disappears.
+              <View style={styles.actionPlaceholder} />
+            )}
+          </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </Screen>
   );
@@ -312,6 +329,9 @@ export function JournalScreen() {
 const styles = StyleSheet.create({
   flex: {
     flex: 1,
+  },
+  scroll: {
+    flexGrow: 1,
   },
   header: {
     flexDirection: 'row',

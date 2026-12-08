@@ -25,6 +25,33 @@ type TrendSparklineProps = {
   points: SparklinePoint[];
 };
 
+/**
+ * The sparkline's text alternative.
+ *
+ * Deliberately terser than the Statistics chart's: the hero numeral right
+ * above already announces today's score, so repeating it would make VoiceOver
+ * say the number twice. This describes only the shape.
+ *
+ * It also deliberately does NOT start with "Focus score": the hero wraps this
+ * component in its own `accessible` group, which on iOS collapses children
+ * into one element and swallows this label — so where it IS read, it must not
+ * be mistakable for the hero's own announcement.
+ */
+export function describeSparkline(points: SparklinePoint[]): string {
+  const scores = points
+    .map(point => point.score)
+    .filter((score): score is number => score !== null);
+
+  if (scores.length < 2) {
+    return `Score trend, ${points.length} days, not enough scores to show a trend`;
+  }
+  return `Score trend over ${points.length} days, ${
+    scores.length
+  } days scored, lowest ${Math.min(...scores)}, highest ${Math.max(
+    ...scores,
+  )}.`;
+}
+
 export function TrendSparkline({ points }: TrendSparklineProps) {
   const scores = points
     .map(point => point.score)
@@ -38,7 +65,12 @@ export function TrendSparkline({ points }: TrendSparklineProps) {
   const span = max - min;
 
   return (
-    <View style={styles.row}>
+    <View
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={describeSparkline(points)}
+      style={styles.row}
+    >
       {points.map(point => {
         if (point.score === null || !hasShape) {
           return (

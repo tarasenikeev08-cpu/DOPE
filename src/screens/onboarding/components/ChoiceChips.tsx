@@ -9,7 +9,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, typography } from '../../../theme';
-import { hp, wp } from '../../../utils/proportions';
+import { hp, touchHeight, wp } from '../../../utils/proportions';
 
 export type ChoiceOption = {
   id: string;
@@ -53,12 +53,12 @@ export function ChoiceChips({
           >
             <Text
               style={[styles.label, isSelected && styles.labelSelected]}
-              numberOfLines={1}
+              numberOfLines={2}
             >
               {option.label}
             </Text>
             {option.detail ? (
-              <Text style={styles.detail} numberOfLines={1}>
+              <Text style={styles.detail} numberOfLines={2}>
                 {option.detail}
               </Text>
             ) : null}
@@ -76,7 +76,7 @@ const styles = StyleSheet.create({
     gap: wp(8),
   },
   chip: {
-    minHeight: hp(48),
+    minHeight: touchHeight(48),
     justifyContent: 'center',
     paddingHorizontal: wp(16),
     paddingVertical: hp(8),

@@ -11,7 +11,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, typography } from '../theme';
-import { hp, wp } from '../utils/proportions';
+import { touchHeight, wp } from '../utils/proportions';
 
 export type SegmentedOption<T extends string | number> = {
   value: T;
@@ -74,7 +74,7 @@ const styles = StyleSheet.create({
   },
   segment: {
     flex: 1,
-    minHeight: hp(44),
+    minHeight: touchHeight(44),
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: wp(8),

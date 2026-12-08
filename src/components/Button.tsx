@@ -19,7 +19,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { colors, radius, typography } from '../theme';
-import { hp, wp } from '../utils/proportions';
+import { hp, touchHeight, wp } from '../utils/proportions';
 
 export type ButtonVariant = 'primary' | 'ghost' | 'quiet';
 
@@ -85,7 +85,7 @@ export function Button({
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: hp(52),
+    minHeight: touchHeight(52),
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
@@ -104,7 +104,7 @@ const styles = StyleSheet.create({
   },
   quiet: {
     backgroundColor: colors.transparent,
-    minHeight: hp(44),
+    minHeight: touchHeight(44),
   },
   disabled: {
     backgroundColor: colors.surface,

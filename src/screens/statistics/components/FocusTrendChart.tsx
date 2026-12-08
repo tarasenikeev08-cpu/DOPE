@@ -40,6 +40,52 @@ export type FocusTrendChartProps = {
   average: number | null;
 };
 
+/**
+ * What a screen reader gets instead of the bars.
+ *
+ * Bar-by-bar would be unusable at 90 days, so this is the summary a sighted
+ * user takes from the shape: the range covered, how many days actually have a
+ * score, where it started and ended, the extremes, and the average line that
+ * is drawn on the chart.
+ */
+export function describeTrend(
+  slots: TrendSlot[],
+  average: number | null,
+): string {
+  const scored = slots.filter(
+    (slot): slot is TrendSlot & { score: number } => slot.score !== null,
+  );
+
+  if (scored.length === 0) {
+    return `Focus score chart, ${slots.length} days, no scores recorded`;
+  }
+
+  const first = scored[0];
+  const last = scored[scored.length - 1];
+  const values = scored.map(slot => slot.score);
+  const lowest = Math.min(...values);
+  const highest = Math.max(...values);
+
+  const parts = [
+    `Focus score chart, ${slots.length} days`,
+    `${scored.length} ${scored.length === 1 ? 'day' : 'days'} scored`,
+    scored.length === 1
+      ? `${first.score} on ${formatLocalDateShort(first.localDate)}`
+      : `from ${first.score} on ${formatLocalDateShort(first.localDate)} to ${
+          last.score
+        } on ${formatLocalDateShort(last.localDate)}`,
+  ];
+
+  if (scored.length > 1) {
+    parts.push(`lowest ${lowest}, highest ${highest}`);
+  }
+  if (average !== null) {
+    parts.push(`average ${Math.round(average)}`);
+  }
+
+  return `${parts.join(', ')}.`;
+}
+
 export function FocusTrendChart({ slots, average }: FocusTrendChartProps) {
   const gap = gapFor(slots.length);
   const first = slots[0];
@@ -47,7 +93,16 @@ export function FocusTrendChart({ slots, average }: FocusTrendChartProps) {
 
   return (
     <View>
-      <View style={[styles.plot, { height: CHART_HEIGHT }]}>
+      {/*
+        One accessible element for the whole plot: the bars are decorative
+        Views with no text in them, so without this the chart is silent.
+      */}
+      <View
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={describeTrend(slots, average)}
+        style={[styles.plot, { height: CHART_HEIGHT }]}
+      >
         <View style={[styles.bars, { gap }]}>
           {slots.map(slot => {
             if (slot.score === null) {

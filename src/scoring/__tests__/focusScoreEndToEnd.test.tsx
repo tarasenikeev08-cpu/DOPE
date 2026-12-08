@@ -75,23 +75,39 @@ function textOf(root: Instance): string {
     .join(' | ');
 }
 
-/** The hero's accessible label, which carries the score as a number. */
+/**
+ * The hero's accessible label, which carries the score as a number.
+ *
+ * Matched on the exact hero wordings rather than a "Focus score" prefix, and
+ * asserted unique: a prefix match also caught the sparkline nested inside the
+ * hero, and taking the last match hid that rather than failing.
+ */
 function heroLabel(root: Instance): string {
-  const match = root
-    .findAll(
-      node =>
-        typeof (node.props as { accessibilityLabel?: string })
-          .accessibilityLabel === 'string' &&
-        (
-          node.props as { accessibilityLabel: string }
-        ).accessibilityLabel.startsWith('Focus score'),
-      { deep: true },
-    )
-    .at(-1);
-  if (!match) {
+  const matches = root.findAll(
+    node => {
+      const label = (node.props as { accessibilityLabel?: unknown })
+        .accessibilityLabel;
+      return (
+        typeof label === 'string' &&
+        (label === 'Focus score not calculated yet' ||
+          /^Focus score \d+ out of 100/.test(label))
+      );
+    },
+    { deep: true },
+  );
+
+  const labels = new Set(
+    matches.map(
+      node => (node.props as { accessibilityLabel: string }).accessibilityLabel,
+    ),
+  );
+  if (labels.size === 0) {
     throw new Error('no focus score hero found');
   }
-  return (match.props as { accessibilityLabel: string }).accessibilityLabel;
+  if (labels.size > 1) {
+    throw new Error(`ambiguous hero labels: ${[...labels].join(' / ')}`);
+  }
+  return [...labels][0];
 }
 
 /**

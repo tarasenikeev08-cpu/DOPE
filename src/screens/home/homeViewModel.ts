@@ -58,6 +58,14 @@ export type HomeFocusScore = {
   /** False below two scored days: one point is a number, not a trend. */
   hasTrend: boolean;
   rangeLabel: string;
+  /**
+   * The latest score is still hedged by the engine's warm-up, so it is pulled
+   * toward 50 and understates the inputs. Shown as a caption rather than left
+   * implicit: 57 on day one looks like a settled reading otherwise.
+   */
+  isWarmingUp: boolean;
+  /** Days of data behind the latest score; null when the engine did not say. */
+  daysOfData: number | null;
 };
 
 /**
@@ -145,8 +153,18 @@ function deriveFocusScore(
   const latest = scored.length ? scored[scored.length - 1] : null;
   const previous = scored.length > 1 ? scored[scored.length - 2] : null;
 
+  // A score still inside the engine's warm-up is deliberately pulled toward
+  // 50, and the pull weakens each day. Two such days therefore differ even
+  // when the behaviour behind them was identical — day one to day two reads
+  // "up 7" for a user who did exactly the same thing. Claiming that as a trend
+  // would be inventing improvement out of the formula, so no trend is shown
+  // until both compared days are reported at full strength. Same conservatism
+  // as the attempts comparison on Statistics.
+  const isHedged = (record: FocusScoreRecord) =>
+    (record.breakdown.warmUpFactor ?? 1) < 1;
+
   let trend: ScoreTrend | null = null;
-  if (latest && previous) {
+  if (latest && previous && !isHedged(latest) && !isHedged(previous)) {
     const delta = latest.score - previous.score;
     // Only call it "yesterday" when it actually is: with sparse data the
     // previous scored day can be a week back.
@@ -169,18 +187,36 @@ function deriveFocusScore(
     }),
   );
 
-  const hasTrend = scored.length >= 2;
+  const hasTrend = trend !== null;
+  const isWarmingUp = latest !== null && isHedged(latest);
+  const daysOfData = latest?.breakdown.daysOfData ?? null;
+
+  const rangeLabel = (() => {
+    if (scored.length === 0) {
+      return 'No score yet';
+    }
+    if (isWarmingUp) {
+      // Says why the number is cautious, in the user's terms.
+      return daysOfData === null
+        ? 'Still settling — early days'
+        : `Still settling — ${daysOfData} ${
+            daysOfData === 1 ? 'day' : 'days'
+          } of data`;
+    }
+    if (scored.length === 1) {
+      return 'One day scored — a trend needs two';
+    }
+    return `${scored.length} of last ${sparkline.length} days`;
+  })();
 
   return {
     score: latest?.score ?? null,
     trend,
     sparkline,
     hasTrend,
-    rangeLabel: hasTrend
-      ? `${scored.length} of last ${sparkline.length} days`
-      : scored.length === 1
-      ? 'One day scored — a trend needs two'
-      : 'No score yet',
+    rangeLabel,
+    isWarmingUp,
+    daysOfData,
   };
 }
 

@@ -34,7 +34,7 @@ type FocusScoreHeroProps = {
 };
 
 export function FocusScoreHero({ focus }: FocusScoreHeroProps) {
-  const { score, trend, sparkline, rangeLabel } = focus;
+  const { score, trend, sparkline, rangeLabel, isWarmingUp } = focus;
 
   return (
     <View
@@ -43,6 +43,8 @@ export function FocusScoreHero({ focus }: FocusScoreHeroProps) {
         score === null
           ? 'Focus score not calculated yet'
           : `Focus score ${score} out of 100${
+              isWarmingUp ? ', still settling' : ''
+            }${
               trend
                 ? `, ${
                     trend.direction === 'flat'
@@ -50,7 +52,7 @@ export function FocusScoreHero({ focus }: FocusScoreHeroProps) {
                       : `${trend.direction} ${trend.delta}`
                   } ${trend.comparisonLabel}`
                 : ''
-            }`
+            }. ${rangeLabel}.`
       }
     >
       <View style={styles.labelRow}>

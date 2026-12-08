@@ -39,6 +39,27 @@ export const wp = (designPx: number) => scaleW(designPx, initial.width);
 /** Height-proportional size: `designPx` measured on an 844-tall screen. */
 export const hp = (designPx: number) => scaleH(designPx, initial.height);
 
+/**
+ * The minimum size of anything you tap: 44pt, per WCAG 2.5.5 and Apple's HIG.
+ *
+ * It is an ABSOLUTE floor, not a proportional one. A finger is the same size on
+ * every phone, so a target that scales with the screen is the one thing in this
+ * file that must not: `hp(44)` is 34.8pt on a 667-tall iPhone SE and 42.3pt on
+ * an 812-tall mini, both of which miss the minimum.
+ */
+export const MIN_TOUCH_TARGET = 44;
+
+/**
+ * Height for something tappable: proportional, but never below the 44pt floor.
+ * Use in place of `hp()` for any minHeight/height on a Pressable.
+ */
+export const touchHeight = (designPx: number) =>
+  Math.max(MIN_TOUCH_TARGET, hp(designPx));
+
+/** Width for something tappable. Same floor, applied across. */
+export const touchWidth = (designPx: number) =>
+  Math.max(MIN_TOUCH_TARGET, wp(designPx));
+
 /** Raw percentage of the real screen width. */
 export const wpct = (percent: number) => (percent / 100) * initial.width;
 
@@ -55,5 +76,9 @@ export function useProportions() {
     hp: (designPx: number) => scaleH(designPx, height),
     wpct: (percent: number) => (percent / 100) * width,
     hpct: (percent: number) => (percent / 100) * height,
+    touchHeight: (designPx: number) =>
+      Math.max(MIN_TOUCH_TARGET, scaleH(designPx, height)),
+    touchWidth: (designPx: number) =>
+      Math.max(MIN_TOUCH_TARGET, scaleW(designPx, width)),
   };
 }

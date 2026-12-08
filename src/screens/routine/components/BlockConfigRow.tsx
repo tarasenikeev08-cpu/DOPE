@@ -8,7 +8,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing, typography } from '../../../theme';
-import { hp, wp } from '../../../utils/proportions';
+import { hp, touchHeight, touchWidth, wp } from '../../../utils/proportions';
 import { formatTimeWindow } from '../../../utils/formatTime';
 import { EVERY_DAY, type RoutineBlock } from '../../../data/models';
 
@@ -43,10 +43,10 @@ export function BlockConfigRow({
         accessibilityLabel={`Edit ${block.label}, ${window}, ${days}`}
         style={({ pressed }) => [styles.main, pressed && styles.mainPressed]}
       >
-        <Text style={styles.label} numberOfLines={1}>
+        <Text style={styles.label} numberOfLines={2}>
           {block.label}
         </Text>
-        <Text style={styles.meta} numberOfLines={1}>
+        <Text style={styles.meta} numberOfLines={2}>
           {`${window} · ${days}`}
         </Text>
       </Pressable>
@@ -94,7 +94,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    minHeight: hp(60),
+    minHeight: touchHeight(60),
   },
   main: {
     flex: 1,
@@ -121,8 +121,8 @@ const styles = StyleSheet.create({
     gap: wp(4),
   },
   arrow: {
-    width: wp(40),
-    height: hp(44),
+    minWidth: touchWidth(40),
+    minHeight: touchHeight(44),
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radius.md,

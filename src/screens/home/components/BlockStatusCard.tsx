@@ -57,7 +57,8 @@ export function BlockStatusCard({ blocker, onPress }: BlockStatusCardProps) {
         <Text style={styles.chevron}>›</Text>
       </View>
 
-      <Text style={styles.headline} numberOfLines={1}>
+      {/* Unclamped: this line IS the status, so it must stay readable. */}
+      <Text style={styles.headline}>
         {isEnforcing ? 'Blocking active' : 'Not set up yet'}
       </Text>
 

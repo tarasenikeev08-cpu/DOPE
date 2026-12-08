@@ -43,7 +43,7 @@ function Tile({ label, caption, captionHighlighted, onPress }: TileProps) {
           styles.caption,
           captionHighlighted && styles.captionHighlighted,
         ]}
-        numberOfLines={1}
+        numberOfLines={2}
       >
         {caption}
       </Text>

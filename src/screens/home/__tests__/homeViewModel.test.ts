@@ -35,6 +35,18 @@ const score = (localDate: string, value: number): FocusScoreRecord => ({
   computedAtMs: 0,
 });
 
+/** A score the engine was still warming up on, as it is actually stored. */
+const warmingScore = (
+  localDate: string,
+  value: number,
+  daysOfData: number,
+): FocusScoreRecord => ({
+  localDate,
+  score: value,
+  breakdown: { warmUpFactor: daysOfData / 7, daysOfData },
+  computedAtMs: 0,
+});
+
 const block = (over: Partial<RoutineBlock> = {}): RoutineBlock => ({
   id: 'rb_1',
   label: 'Morning',
@@ -293,5 +305,82 @@ describe('quick entries', () => {
       deriveHomeViewModel({ ...EMPTY, focusTodayMs: 400 }).quick
         .soundwavesCaption,
     ).toBe('Nothing played yet');
+  });
+});
+
+describe('the Focus Score warm-up', () => {
+  it('says the score is still settling, and how much data it rests on', () => {
+    const { focus } = deriveHomeViewModel({
+      ...EMPTY,
+      scoreSeries: [warmingScore(TODAY, 57, 1)],
+    });
+
+    expect(focus.score).toBe(57);
+    expect(focus.isWarmingUp).toBe(true);
+    expect(focus.daysOfData).toBe(1);
+    expect(focus.rangeLabel).toBe('Still settling — 1 day of data');
+  });
+
+  it('pluralises the day count', () => {
+    const { focus } = deriveHomeViewModel({
+      ...EMPTY,
+      scoreSeries: [warmingScore(TODAY, 71, 3)],
+    });
+
+    expect(focus.rangeLabel).toBe('Still settling — 3 days of data');
+  });
+
+  it('claims no trend between two warming-up days', () => {
+    // Identical behaviour on both days still moves the number, because the
+    // warm-up pull weakens. Reporting that as "up 7" would be inventing
+    // improvement out of the formula.
+    const { focus } = deriveHomeViewModel({
+      ...EMPTY,
+      scoreSeries: [
+        warmingScore('2026-06-14', 57, 1),
+        warmingScore(TODAY, 64, 2),
+      ],
+    });
+
+    expect(focus.trend).toBeNull();
+    expect(focus.hasTrend).toBe(false);
+    expect(focus.isWarmingUp).toBe(true);
+  });
+
+  it('claims no trend when only the older day was still warming up', () => {
+    const { focus } = deriveHomeViewModel({
+      ...EMPTY,
+      scoreSeries: [warmingScore('2026-06-14', 86, 6), score(TODAY, 90)],
+    });
+
+    expect(focus.trend).toBeNull();
+  });
+
+  it('reports a trend once both days are at full strength', () => {
+    const { focus } = deriveHomeViewModel({
+      ...EMPTY,
+      scoreSeries: [score('2026-06-14', 80), score(TODAY, 90)],
+    });
+
+    expect(focus.isWarmingUp).toBe(false);
+    expect(focus.trend).toEqual({
+      direction: 'up',
+      delta: 10,
+      comparisonLabel: 'vs yesterday',
+    });
+    expect(focus.rangeLabel).toBe('2 of last 14 days');
+  });
+
+  it('treats a score with no warm-up data as settled, not as warming up', () => {
+    // Scores written before the engine recorded a warm-up factor, and any
+    // future score that omits it, must not all read as provisional.
+    const { focus } = deriveHomeViewModel({
+      ...EMPTY,
+      scoreSeries: [score(TODAY, 62)],
+    });
+
+    expect(focus.isWarmingUp).toBe(false);
+    expect(focus.daysOfData).toBeNull();
+    expect(focus.rangeLabel).toBe('One day scored — a trend needs two');
   });
 });

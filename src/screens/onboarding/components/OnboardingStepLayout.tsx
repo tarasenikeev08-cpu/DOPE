@@ -51,7 +51,10 @@ export function OnboardingStepLayout({
   footnote,
 }: OnboardingStepLayoutProps) {
   return (
-    <Screen edges={['top', 'left', 'right']}>
+    // 'bottom' included, unlike the tab screens: onboarding is a full-screen
+    // flow with no tab bar beneath it, so without the bottom inset the primary
+    // action — the only way forward — sits in the home-indicator region.
+    <Screen edges={['top', 'left', 'right', 'bottom']}>
       <View style={styles.header}>
         {onBack ? (
           <Pressable
@@ -178,7 +181,8 @@ const styles = StyleSheet.create({
   },
   actions: {
     gap: spacing.sm,
-    paddingBottom: hp(10),
+    // Small, on top of the safe-area bottom inset the Screen now applies.
+    paddingBottom: spacing.sm,
   },
   footnote: {
     color: colors.textMuted,

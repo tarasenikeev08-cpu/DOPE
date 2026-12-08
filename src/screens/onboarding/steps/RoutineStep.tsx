@@ -16,7 +16,7 @@ import { applyStarterRoutine } from '../applyStarterRoutine';
 import { OnboardingRoutes } from '../../../navigation/routes';
 import type { OnboardingNavigationProp } from '../../../navigation/types';
 import { colors, radius, spacing, typography } from '../../../theme';
-import { hp, wp } from '../../../utils/proportions';
+import { hp, touchHeight, wp } from '../../../utils/proportions';
 import { formatTimeWindow } from '../../../utils/formatTime';
 
 export function RoutineStep() {
@@ -113,10 +113,10 @@ export function RoutineStep() {
                   {isSelected ? <Text style={styles.check}>✓</Text> : null}
                 </View>
                 <View style={styles.text}>
-                  <Text style={styles.label} numberOfLines={1}>
+                  <Text style={styles.label} numberOfLines={2}>
                     {block.input.label}
                   </Text>
-                  <Text style={styles.meta} numberOfLines={1}>
+                  <Text style={styles.meta} numberOfLines={2}>
                     {`${formatTimeWindow(
                       block.input.startMinute,
                       block.input.endMinute,
@@ -147,7 +147,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    minHeight: hp(64),
+    minHeight: touchHeight(64),
     paddingVertical: hp(8),
   },
   rowPressed: {

@@ -8,7 +8,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing, typography } from '../../../theme';
-import { hp, wp } from '../../../utils/proportions';
+import { hp, touchHeight, wp } from '../../../utils/proportions';
 import type { SoundwaveTrack } from '../../../audio/soundwaveLibrary';
 
 export type TrackRowProps = {
@@ -45,7 +45,7 @@ export function TrackRow({
         <View style={styles.titleRow}>
           <Text
             style={[styles.title, isActive && styles.titleActive]}
-            numberOfLines={1}
+            numberOfLines={2}
           >
             {track.title}
           </Text>
@@ -55,7 +55,7 @@ export function TrackRow({
             </View>
           ) : null}
         </View>
-        <Text style={styles.description} numberOfLines={1}>
+        <Text style={styles.description} numberOfLines={2}>
           {track.description}
         </Text>
       </View>
@@ -72,7 +72,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    minHeight: hp(62),
+    minHeight: touchHeight(62),
     paddingVertical: hp(8),
   },
   rowPressed: {

@@ -10,7 +10,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { Screen } from './layout/Screen';
 import { colors, radius, spacing, typography } from '../theme';
-import { hp } from '../utils/proportions';
+import { hp, touchHeight } from '../utils/proportions';
 
 export type PlaceholderAction = {
   label: string;
@@ -66,6 +66,10 @@ function Button({ label, onPress, variant = 'primary' }: PlaceholderAction) {
   return (
     <Pressable
       onPress={onPress}
+      // Without these it announces as plain text: the label is a child Text,
+      // which VoiceOver reads, but nothing tells it this is a button.
+      accessibilityRole="button"
+      accessibilityLabel={label}
       style={({ pressed }) => [
         styles.button,
         isPrimary ? styles.buttonPrimary : styles.buttonGhost,
@@ -128,7 +132,8 @@ const styles = StyleSheet.create({
     paddingBottom: hp(8),
   },
   button: {
-    height: hp(52),
+    // minHeight, not height: the label must be able to grow with Dynamic Type.
+    minHeight: touchHeight(52),
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',

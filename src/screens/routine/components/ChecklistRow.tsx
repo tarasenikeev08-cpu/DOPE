@@ -7,7 +7,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing, typography } from '../../../theme';
-import { hp, wp } from '../../../utils/proportions';
+import { hp, touchHeight, wp } from '../../../utils/proportions';
 import { formatTimeWindow } from '../../../utils/formatTime';
 import type { ChecklistItem } from '../routineViewModel';
 
@@ -37,7 +37,7 @@ export function ChecklistRow({ item, onToggle, disabled }: ChecklistRowProps) {
       <View style={styles.text}>
         <Text
           style={[styles.label, isDone && styles.labelDone]}
-          numberOfLines={1}
+          numberOfLines={2}
         >
           {block.label}
         </Text>
@@ -52,7 +52,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    minHeight: hp(60),
+    minHeight: touchHeight(60),
     paddingVertical: hp(8),
   },
   rowPressed: {

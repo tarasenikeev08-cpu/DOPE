@@ -9,7 +9,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, spacing, typography } from '../theme';
-import { hp, wp } from '../utils/proportions';
+import { hp, touchHeight, wp } from '../utils/proportions';
 
 export type SettingsRowProps = {
   label: string;
@@ -39,7 +39,7 @@ export function SettingsRow({
             destructive && styles.labelDestructive,
             disabled && styles.labelDisabled,
           ]}
-          numberOfLines={1}
+          numberOfLines={2}
         >
           {label}
         </Text>
@@ -51,7 +51,7 @@ export function SettingsRow({
       </View>
 
       {value ? (
-        <Text style={styles.value} numberOfLines={1}>
+        <Text style={styles.value} numberOfLines={2}>
           {value}
         </Text>
       ) : null}
@@ -77,7 +77,7 @@ export function SettingsRow({
 
 const styles = StyleSheet.create({
   row: {
-    minHeight: hp(56),
+    minHeight: touchHeight(56),
     justifyContent: 'center',
     paddingVertical: hp(8),
   },

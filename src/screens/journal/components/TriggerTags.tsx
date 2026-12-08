@@ -6,7 +6,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Eyebrow } from '../../../components/Eyebrow';
 import { colors, radius, spacing, typography } from '../../../theme';
-import { hp, wp } from '../../../utils/proportions';
+import { touchHeight, wp } from '../../../utils/proportions';
 
 export type TriggerTagsProps = {
   label: string;
@@ -77,7 +77,7 @@ const styles = StyleSheet.create({
     gap: wp(8),
   },
   tag: {
-    minHeight: hp(44),
+    minHeight: touchHeight(44),
     justifyContent: 'center',
     paddingHorizontal: wp(14),
     backgroundColor: colors.surface,

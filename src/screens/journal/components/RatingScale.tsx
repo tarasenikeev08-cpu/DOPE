@@ -13,7 +13,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Eyebrow } from '../../../components/Eyebrow';
 import { colors, radius, spacing, typography } from '../../../theme';
-import { hp, wp } from '../../../utils/proportions';
+import { touchHeight, wp } from '../../../utils/proportions';
 
 export type RatingScaleProps = {
   label: string;
@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
   },
   segment: {
     flex: 1,
-    minHeight: hp(48),
+    minHeight: touchHeight(48),
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.surface,

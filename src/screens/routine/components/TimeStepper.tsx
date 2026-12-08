@@ -9,7 +9,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Eyebrow } from '../../../components/Eyebrow';
 import { colors, radius, typography } from '../../../theme';
-import { hp, wp } from '../../../utils/proportions';
+import { touchHeight, touchWidth, wp } from '../../../utils/proportions';
 import { formatMinuteOfDay } from '../../../utils/formatTime';
 
 export type TimeStepperProps = {
@@ -69,8 +69,8 @@ const styles = StyleSheet.create({
     gap: wp(8),
   },
   step: {
-    width: wp(44),
-    height: hp(44),
+    minWidth: touchWidth(44),
+    minHeight: touchHeight(44),
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.surface,
