@@ -317,6 +317,8 @@ export function JournalScreen() {
               activityActions.dismiss(activityId);
             }}
             onBrowse={() => navigation.navigate(Routes.ActivityLibrary)}
+            onReview={() => navigation.navigate(Routes.PracticeReview)}
+            canReview={activities.snapshot.adoptedIds.length > 0}
           />
 
           {/* THE single flex gap */}

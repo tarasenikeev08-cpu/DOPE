@@ -19,6 +19,7 @@ import { TermsScreen } from '../screens/settings/legal/TermsScreen';
 import { DisclaimerScreen } from '../screens/settings/legal/DisclaimerScreen';
 import { DeleteDataScreen } from '../screens/settings/DeleteDataScreen';
 import { ActivityLibraryScreen } from '../screens/activities/ActivityLibraryScreen';
+import { PracticeReviewScreen } from '../screens/practiceReview/PracticeReviewScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -86,6 +87,11 @@ export function RootNavigator({ initialRouteName }: RootNavigatorProps) {
         name={Routes.ActivityLibrary}
         component={ActivityLibraryScreen}
         options={{ title: 'Practices' }}
+      />
+      <Stack.Screen
+        name={Routes.PracticeReview}
+        component={PracticeReviewScreen}
+        options={{ title: 'Practice review' }}
       />
     </Stack.Navigator>
   );

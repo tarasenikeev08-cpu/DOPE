@@ -48,6 +48,10 @@ import {
   createActivityRepository,
   type ActivityRepository,
 } from './repositories/activityRepository';
+import {
+  createActivityAnalysisRepository,
+  type ActivityAnalysisRepository,
+} from './repositories/activityAnalysisRepository';
 
 export type DataLayer = {
   readonly journal: JournalRepository;
@@ -57,6 +61,8 @@ export type DataLayer = {
   readonly focusScores: FocusScoreRepository;
   readonly settings: SettingsRepository;
   readonly activities: ActivityRepository;
+  /** Read-only joins of activity logs against focus scores. */
+  readonly activityAnalysis: ActivityAnalysisRepository;
 
   /**
    * The zone local days are resolved in; undefined means the device zone.
@@ -149,6 +155,7 @@ export async function createDataLayer({
     focusScores: createFocusScoreRepository(deps),
     settings: createSettingsRepository(deps),
     activities: createActivityRepository(deps),
+    activityAnalysis: createActivityAnalysisRepository(deps),
 
     migration,
     schemaVersion: () => getSchemaVersion(driver),

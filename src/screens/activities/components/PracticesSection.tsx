@@ -55,6 +55,9 @@ export type PracticesSectionProps = {
   onAdopt: (activity: ActivityDefinition) => void;
   onDismiss: (activityId: string) => void;
   onBrowse: () => void;
+  onReview: () => void;
+  /** Hidden until there is something logged to review. */
+  canReview: boolean;
 };
 
 export function PracticesSection({
@@ -67,6 +70,8 @@ export function PracticesSection({
   onAdopt,
   onDismiss,
   onBrowse,
+  onReview,
+  canReview,
 }: PracticesSectionProps) {
   const blockCopy = BLOCK_COPY[blockedBy];
 
@@ -108,12 +113,29 @@ export function PracticesSection({
         <Text style={styles.blocked}>{blockCopy}</Text>
       ) : null}
 
-      <Button
-        label="Browse practices"
-        variant="ghost"
-        onPress={onBrowse}
-        disabled={busy}
-      />
+      <View style={styles.links}>
+        <Button
+          label="Browse practices"
+          variant="ghost"
+          onPress={onBrowse}
+          disabled={busy}
+          style={styles.link}
+        />
+        {/*
+          Only once something has been logged. Before that the review screen
+          has nothing to say, and offering it would promise a payoff the data
+          cannot give yet.
+        */}
+        {canReview ? (
+          <Button
+            label="See your days"
+            variant="ghost"
+            onPress={onReview}
+            disabled={busy}
+            style={styles.link}
+          />
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -137,6 +159,13 @@ const styles = StyleSheet.create({
     fontSize: wp(typography.fontSize.micro),
     fontWeight: typography.fontWeight.medium,
     letterSpacing: typography.letterSpacing.wide,
+  },
+  links: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  link: {
+    flex: 1,
   },
   blocked: {
     color: colors.textMuted,
