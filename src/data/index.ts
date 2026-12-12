@@ -44,6 +44,10 @@ import {
   createSettingsRepository,
   type SettingsRepository,
 } from './repositories/settingsRepository';
+import {
+  createActivityRepository,
+  type ActivityRepository,
+} from './repositories/activityRepository';
 
 export type DataLayer = {
   readonly journal: JournalRepository;
@@ -52,6 +56,7 @@ export type DataLayer = {
   readonly blockAttempts: BlockAttemptRepository;
   readonly focusScores: FocusScoreRepository;
   readonly settings: SettingsRepository;
+  readonly activities: ActivityRepository;
 
   /**
    * The zone local days are resolved in; undefined means the device zone.
@@ -82,6 +87,9 @@ export type DataLayer = {
 
 /** Every data table, newest-dependency-first so cascades never fight us. */
 const DATA_TABLES = [
+  'activity_logs',
+  'activity_adoptions',
+  'activity_dismissals',
   'routine_completions',
   'routine_blocks',
   'journal_entries',
@@ -140,6 +148,7 @@ export async function createDataLayer({
     blockAttempts: createBlockAttemptRepository(deps),
     focusScores: createFocusScoreRepository(deps),
     settings: createSettingsRepository(deps),
+    activities: createActivityRepository(deps),
 
     migration,
     schemaVersion: () => getSchemaVersion(driver),

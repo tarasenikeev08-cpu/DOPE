@@ -18,6 +18,7 @@ import { PrivacyScreen } from '../screens/settings/legal/PrivacyScreen';
 import { TermsScreen } from '../screens/settings/legal/TermsScreen';
 import { DisclaimerScreen } from '../screens/settings/legal/DisclaimerScreen';
 import { DeleteDataScreen } from '../screens/settings/DeleteDataScreen';
+import { ActivityLibraryScreen } from '../screens/activities/ActivityLibraryScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -80,6 +81,11 @@ export function RootNavigator({ initialRouteName }: RootNavigatorProps) {
         name={Routes.DeleteData}
         component={DeleteDataScreen}
         options={{ title: 'Delete my data' }}
+      />
+      <Stack.Screen
+        name={Routes.ActivityLibrary}
+        component={ActivityLibraryScreen}
+        options={{ title: 'Practices' }}
       />
     </Stack.Navigator>
   );

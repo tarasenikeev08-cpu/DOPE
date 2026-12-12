@@ -33,12 +33,16 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Screen } from '../../components/layout/Screen';
 import { Button } from '../../components/Button';
 import { Eyebrow } from '../../components/Eyebrow';
 import { useDataLayer } from '../../data/DataProvider';
 import { useFocusScoreSync } from '../../scoring/FocusScoreSync';
+import { Routes } from '../../navigation/routes';
+import type { RootStackNavigationProp } from '../../navigation/types';
+import { PracticesSection } from '../activities/components/PracticesSection';
+import { useActivities } from '../activities/useActivities';
 import type { JournalEntry } from '../../data/models';
 import { toLocalDate } from '../../data/time/localDay';
 import { colors, radius, spacing, typography } from '../../theme';
@@ -73,7 +77,9 @@ const INITIAL_STATE: ScreenState = {
 
 export function JournalScreen() {
   const data = useDataLayer();
+  const navigation = useNavigation<RootStackNavigationProp>();
   const { refresh: refreshFocusScore } = useFocusScoreSync();
+  const [activities, activityActions] = useActivities();
   const [state, setState] = useState<ScreenState>(INITIAL_STATE);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -287,6 +293,31 @@ export function JournalScreen() {
               />
             </View>
           </View>
+
+          {/*
+            Practices live here rather than on Home. See the header of
+            PracticesSection for the reasoning: Home reports, the Journal
+            records, and the practice log belongs beside the check-in.
+          */}
+          <PracticesSection
+            today={activities.snapshot.today}
+            suggestion={activities.snapshot.suggestion}
+            blockedBy={activities.snapshot.blockedBy}
+            busy={activities.busy || busy}
+            onSet={(adoptionId, dayStatus) => {
+              activityActions.logDay(adoptionId, dayStatus);
+            }}
+            onClear={adoptionId => {
+              activityActions.clearDay(adoptionId);
+            }}
+            onAdopt={activity => {
+              activityActions.adopt(activity);
+            }}
+            onDismiss={activityId => {
+              activityActions.dismiss(activityId);
+            }}
+            onBrowse={() => navigation.navigate(Routes.ActivityLibrary)}
+          />
 
           {/* THE single flex gap */}
           <View style={styles.gap} />

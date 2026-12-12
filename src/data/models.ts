@@ -259,6 +259,103 @@ export type FocusScoreRecord = {
   computedAtMs: number;
 };
 
+// ─── Activity library (v1.1) ────────────────────────────────────────────────
+/**
+ * How much a practice asks of the user. The rotation rules key off this, and
+ * `isHighEffort` in src/activities/library.ts derives "a real commitment"
+ * from it rather than storing a second flag that could disagree.
+ */
+export type ActivityTier = 'two_minute' | 'one_day' | 'multi_day';
+
+/** A library item. Content only — nothing here is per-user state. */
+export type ActivityDefinition = {
+  /** Stable key, stored on adoptions. Never renumber or reuse one. */
+  id: string;
+  tier: ActivityTier;
+  name: string;
+  description: string;
+  /** Days a multi-day practice runs for. Absent on single-day tiers. */
+  defaultDays?: number;
+  /**
+   * What the user should brace for, where not knowing would read as something
+   * going wrong. REQUIRED on anything that cuts caffeine — see the standing
+   * safety rule at the top of src/activities/library.ts.
+   */
+  whatToExpect?: string;
+  /**
+   * Whether the practice REMOVES caffeine, as opposed to merely mentioning
+   * it. Stated outright rather than inferred from the wording: "a litre of
+   * water before your coffee" mentions coffee and takes none away, while a
+   * future item might cut it without using the word. Any item whose text
+   * mentions caffeine must set this either way, and setting it true requires
+   * a `whatToExpect` covering the first-days headache.
+   */
+  cutsCaffeine?: boolean;
+};
+
+/**
+ * An adoption's lifecycle.
+ *
+ * `abandoned` rather than deleted: a practice someone gave up on is a real
+ * finding, and the effect analysis in part 2 needs to be able to see that the
+ * days after it stopped are not days it was running. Adoptions are never
+ * removed from the database.
+ */
+export type ActivityAdoptionStatus = 'active' | 'completed' | 'abandoned';
+
+/**
+ * A commitment the user made. The SPAN lives here; whether each day was kept
+ * lives in ActivityDayLog, because a multi-day practice is a start, an end,
+ * and a series of days that went one way or the other — not a flag.
+ */
+export type ActivityAdoption = {
+  id: string;
+  activityId: string;
+  tier: ActivityTier;
+  startedOn: LocalDate;
+  /** Inclusive final day. Null for single-day tiers, which have no span. */
+  endsOn: LocalDate | null;
+  status: ActivityAdoptionStatus;
+  createdAtMs: number;
+  updatedAtMs: number;
+};
+
+export type ActivityAdoptionInput = {
+  activityId: string;
+  tier: ActivityTier;
+  /** Defaults to today. */
+  startedOn?: LocalDate;
+  /** Required for multi_day, rejected for the single-day tiers. */
+  endsOn?: LocalDate;
+};
+
+/** Whether one day of a practice went the way it was meant to. */
+export type ActivityDayStatus = 'kept' | 'missed';
+
+/**
+ * One day of one adoption.
+ *
+ * The ABSENCE of a row means "not recorded", which is deliberately different
+ * from `missed`. Part 2 must be able to tell a day the user said they slipped
+ * from a day they never opened the app.
+ */
+export type ActivityDayLog = {
+  adoptionId: string;
+  /** Carried alongside so analysis never needs a second query. */
+  activityId: string;
+  tier: ActivityTier;
+  localDate: LocalDate;
+  status: ActivityDayStatus;
+  loggedAtMs: number;
+  updatedAtMs: number;
+};
+
+/** A library item the user turned down. Never suggested again. */
+export type ActivityDismissal = {
+  activityId: string;
+  dismissedAtMs: number;
+};
+
 // ─── Settings + onboarding ──────────────────────────────────────────────────
 export type AppSettings = {
   onboardingCompleted: boolean;
@@ -279,6 +376,12 @@ export type AppSettings = {
   dailyCheckInReminderMinute: number | null;
   /** Last zone we saw, so the app can notice travel. */
   lastKnownTimeZone: string | null;
+  /**
+   * The library item most recently put in front of the user. Lets the rotation
+   * alternate tiers and avoid showing the same card twice running, without
+   * needing a table for one value.
+   */
+  lastSuggestedActivityId: string | null;
   /** Schema version of the settings blob itself, for future reshaping. */
   settingsRevision: number;
 };
@@ -293,6 +396,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   notificationsEnabled: false,
   dailyCheckInReminderMinute: null,
   lastKnownTimeZone: null,
+  lastSuggestedActivityId: null,
   settingsRevision: 1,
 };
 
@@ -328,6 +432,7 @@ export const SETTING_KINDS: Record<SettingsKey, SettingValueKind> = {
   notificationsEnabled: 'boolean',
   dailyCheckInReminderMinute: 'nullable-number',
   lastKnownTimeZone: 'nullable-string',
+  lastSuggestedActivityId: 'nullable-string',
   settingsRevision: 'number',
 };
 

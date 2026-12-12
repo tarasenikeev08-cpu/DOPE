@@ -42,6 +42,7 @@ export type RootStackParamList = {
   Terms: undefined;
   Disclaimer: undefined;
   DeleteData: undefined;
+  ActivityLibrary: undefined;
 };
 
 // Make useNavigation()/<Link> etc. type-aware app-wide.

@@ -9,8 +9,12 @@
  */
 import type { Migration } from './types';
 import { migration001InitialSchema } from './001_initialSchema';
+import { migration002Activities } from './002_activities';
 
-export const MIGRATIONS: readonly Migration[] = [migration001InitialSchema];
+export const MIGRATIONS: readonly Migration[] = [
+  migration001InitialSchema,
+  migration002Activities,
+];
 
 /** Highest schema version this build understands. */
 export const LATEST_SCHEMA_VERSION: number = MIGRATIONS.reduce(

@@ -20,7 +20,7 @@ import {
   type TestDataLayer,
 } from '../../../data/testing/createTestDataLayer';
 import { createDataLayer } from '../../../data/index';
-import { toLocalDate } from '../../../data/time/localDay';
+import { addLocalDays, toLocalDate } from '../../../data/time/localDay';
 import {
   createPlaybackController,
   setPlaybackControllerForTesting,
@@ -58,6 +58,16 @@ describe('deleteAllData', () => {
 
     await data.blockAttempts.record({ count: 3 });
     await data.focusScores.save({ score: 71 });
+
+    // Activities: an adoption, a logged day and a dismissal, so all three of
+    // the v1.1 tables are covered by the "every table empty" assertion.
+    const adoption = await data.activities.adopt({
+      activityId: 'three_days_water_only',
+      tier: 'multi_day',
+      endsOn: addLocalDays(today, 2),
+    });
+    await data.activities.logDay(adoption.id, 'kept');
+    await data.activities.dismiss('fifty_push_ups');
 
     await data.settings.completeOnboarding();
     await data.settings.update({

@@ -12,6 +12,7 @@ export const Routes = {
   Terms: 'Terms',
   Disclaimer: 'Disclaimer',
   DeleteData: 'DeleteData',
+  ActivityLibrary: 'ActivityLibrary',
 
   // Main tabs
   Home: 'Home',

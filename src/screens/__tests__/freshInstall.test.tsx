@@ -31,6 +31,7 @@ import { StatisticsScreen } from '../statistics/StatisticsScreen';
 import { RoutineScreen } from '../routine/RoutineScreen';
 import { SoundwavesScreen } from '../soundwaves/SoundwavesScreen';
 import { SettingsScreen } from '../settings/SettingsScreen';
+import { ActivityLibraryScreen } from '../activities/ActivityLibraryScreen';
 import { HookStep } from '../onboarding/steps/HookStep';
 import { ResetStep } from '../onboarding/steps/ResetStep';
 import { BlockerStep } from '../onboarding/steps/BlockerStep';
@@ -52,6 +53,7 @@ const SCREENS: Array<[string, React.ComponentType]> = [
   ['Routine', RoutineScreen],
   ['Soundwaves', SoundwavesScreen],
   ['Settings', SettingsScreen],
+  ['Activity library', ActivityLibraryScreen],
   // Every onboarding step, not just the flow's first screen.
   ['Onboarding / hook', HookStep],
   ['Onboarding / reset', ResetStep],
