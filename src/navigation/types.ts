@@ -4,7 +4,7 @@
  * Structure:
  *   RootStack
  *     ├─ Onboarding      (full-screen flow — initial route in the scaffold)
- *     ├─ Main            (bottom tabs: Home / Routine / Soundwaves / Journal / Statistics)
+ *     ├─ Main            (bottom tabs: Home / Routine / Soundwaves / Journal)
  *     ├─ BlockerSetup    (pushed — native Screen Time module lands here later)
  *     └─ Settings        (pushed — legal, delete data, manage blocks/routine)
  *
@@ -22,7 +22,6 @@ export type MainTabParamList = {
   Routine: undefined;
   Soundwaves: undefined;
   Journal: undefined;
-  Statistics: undefined;
 };
 
 export type OnboardingParamList = {

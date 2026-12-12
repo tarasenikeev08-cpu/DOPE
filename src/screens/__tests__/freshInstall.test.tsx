@@ -27,7 +27,7 @@ import {
 import { createSilentAudioEngine } from '../../audio/silentAudioEngine';
 import { HomeScreen } from '../home/HomeScreen';
 import { JournalScreen } from '../journal/JournalScreen';
-import { StatisticsScreen } from '../statistics/StatisticsScreen';
+import { TrendsSection } from '../statistics/TrendsSection';
 import { RoutineScreen } from '../routine/RoutineScreen';
 import { SoundwavesScreen } from '../soundwaves/SoundwavesScreen';
 import { SettingsScreen } from '../settings/SettingsScreen';
@@ -50,7 +50,7 @@ type Instance = ReactTestRenderer.ReactTestInstance;
 const SCREENS: Array<[string, React.ComponentType]> = [
   ['Home', HomeScreen],
   ['Journal', JournalScreen],
-  ['Statistics', StatisticsScreen],
+  ['Trends section', TrendsSection],
   ['Routine', RoutineScreen],
   ['Soundwaves', SoundwavesScreen],
   ['Settings', SettingsScreen],

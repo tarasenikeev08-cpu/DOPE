@@ -6,7 +6,7 @@
  * a chart built from one point, or a completed routine that does not exist.
  */
 import React from 'react';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -55,6 +55,40 @@ function textOf(root: Instance): string {
     .findAllByType(Text)
     .map(node => flatten((node.props as { children?: unknown }).children))
     .join(' | ');
+}
+
+/**
+ * The hero's accessible label, which carries the score as a number.
+ *
+ * Matched on the exact hero wordings rather than a "Focus score" prefix: the
+ * sparkline inside it and the trends card below are both labelled too.
+ */
+function heroLabel(root: Instance): string {
+  const matches = root.findAll(
+    node => {
+      const label = (node.props as { accessibilityLabel?: unknown })
+        .accessibilityLabel;
+      return (
+        typeof label === 'string' &&
+        (label === 'Focus score not calculated yet' ||
+          /^Focus score \d+ out of 100/.test(label))
+      );
+    },
+    { deep: true },
+  );
+
+  const labels = new Set(
+    matches.map(
+      node => (node.props as { accessibilityLabel: string }).accessibilityLabel,
+    ),
+  );
+  if (labels.size === 0) {
+    throw new Error('no focus score hero found');
+  }
+  if (labels.size > 1) {
+    throw new Error(`ambiguous hero labels: ${[...labels].join(' / ')}`);
+  }
+  return [...labels][0];
 }
 
 describe('HomeScreen (wired to the real persistence layer)', () => {
@@ -175,9 +209,11 @@ describe('HomeScreen (wired to the real persistence layer)', () => {
         score: 90,
       });
 
-      const text = textOf(await mount());
-      expect(text).toContain('No score yet');
-      expect(text).not.toContain('90');
+      const root = await mount();
+      expect(textOf(root)).toContain('No score yet');
+      // Asserted on the hero specifically: a bare "not 90" now trips on the
+      // trends range selector's "90 days" button, which is unrelated.
+      expect(heroLabel(root)).toBe('Focus score not calculated yet');
     });
   });
 
@@ -292,10 +328,62 @@ describe('HomeScreen (wired to the real persistence layer)', () => {
     });
   });
 
-  it('uses exactly one flex spacer (the one-flex-gap rule)', async () => {
-    await mount();
-    const json = JSON.stringify(tree.toJSON());
-    const spacers = json.match(/"flex":1,"minHeight":\d+(\.\d+)?/g) ?? [];
+  it('uses exactly one flex spacer in the first pane (the one-flex-gap rule)', async () => {
+    // Scoped to the pane, because that is where the rule now applies: below
+    // the fold the trends stack on ordinary spacing and have no fixed height
+    // to distribute. Counting flattened styles rather than matching the
+    // serialised tree, which picked up unrelated views once Home grew.
+    const root = await mount();
+    const pane = root.findByProps({ testID: 'home-today-pane' });
+
+    // A SPACER, not just any flex child: `flex: 1` is used all over the
+    // place for layout inside cards and rows. The gap is the one view that
+    // is empty and exists only to distribute leftover height, which is
+    // exactly `{ flex: 1, minHeight }` with no children.
+    const spacers = pane.findAll(
+      node => {
+        if (typeof node.type !== 'string') {
+          return false;
+        }
+        const props = node.props as { style?: unknown; children?: unknown };
+        const style = StyleSheet.flatten(props.style as never) as
+          | { flex?: number; minHeight?: number }
+          | undefined;
+        const empty =
+          props.children === undefined ||
+          (Array.isArray(props.children) && props.children.length === 0);
+        return (
+          style?.flex === 1 && typeof style?.minHeight === 'number' && empty
+        );
+      },
+      { deep: true },
+    );
+
     expect(spacers).toHaveLength(1);
+  });
+
+  it('fills at least one screenful before the trends begin', async () => {
+    const root = await mount();
+    const pane = root.findByProps({ testID: 'home-today-pane' });
+    const style = StyleSheet.flatten(
+      (pane.props as { style?: unknown }).style as never,
+    ) as { minHeight?: number };
+
+    // minHeight, not height: large Dynamic Type must be able to push it
+    // taller and scroll rather than clip.
+    expect(style.minHeight).toBeGreaterThan(0);
+    expect(pane.props as { style?: unknown } as object).not.toHaveProperty(
+      'height',
+    );
+  });
+
+  it('shows the trends section below, on the same screen', async () => {
+    const text = textOf(await mount());
+
+    expect(text).toContain('Trends');
+    expect(text).toContain('How the last weeks have gone.');
+    // The full trends content, not a cut-down version.
+    expect(text).toContain('Triggers');
+    expect(text).toContain('Focus time');
   });
 });

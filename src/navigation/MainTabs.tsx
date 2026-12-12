@@ -1,5 +1,10 @@
 /**
- * Main bottom-tab navigator — the 5 core in-app destinations.
+ * Main bottom-tab navigator — the 4 core in-app destinations.
+ *
+ * Statistics was the fifth. It is now the lower half of Home, reached by
+ * scrolling rather than by a tab: it was a secondary, read-only surface, and
+ * splitting "today" from "how today compares" across two tabs made the user
+ * navigate to answer one question. Nothing that was a primary action moved.
  *
  * Tab icons are intentionally a minimal abstract dot (no icon library yet —
  * that's a later decision). Styling pulls from theme tokens only.
@@ -14,7 +19,6 @@ import { HomeScreen } from '../screens/home/HomeScreen';
 import { RoutineScreen } from '../screens/routine/RoutineScreen';
 import { SoundwavesScreen } from '../screens/soundwaves/SoundwavesScreen';
 import { JournalScreen } from '../screens/journal/JournalScreen';
-import { StatisticsScreen } from '../screens/statistics/StatisticsScreen';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
@@ -56,11 +60,6 @@ export function MainTabs() {
         name={Routes.Journal}
         component={JournalScreen}
         options={{ title: 'Journal' }}
-      />
-      <Tab.Screen
-        name={Routes.Statistics}
-        component={StatisticsScreen}
-        options={{ title: 'Stats' }}
       />
     </Tab.Navigator>
   );

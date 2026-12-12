@@ -16,7 +16,7 @@ import {
   type TestDataLayer,
 } from '../../../data/testing/createTestDataLayer';
 import { addLocalDays, toLocalDate } from '../../../data/time/localDay';
-import { StatisticsScreen } from '../StatisticsScreen';
+import { TrendsSection } from '../TrendsSection';
 
 const Stack = createNativeStackNavigator();
 const METRICS = {
@@ -42,7 +42,7 @@ function textOf(root: Instance): string {
     .join(' | ');
 }
 
-describe('StatisticsScreen (wired to the real persistence layer)', () => {
+describe('TrendsSection (wired to the real persistence layer)', () => {
   let harness: TestDataLayer;
   let tree: ReactTestRenderer.ReactTestRenderer;
 
@@ -55,7 +55,7 @@ describe('StatisticsScreen (wired to the real persistence layer)', () => {
               <Stack.Navigator>
                 <Stack.Screen
                   name="Statistics"
-                  component={StatisticsScreen}
+                  component={TrendsSection}
                   options={{ headerShown: false }}
                 />
               </Stack.Navigator>
@@ -102,7 +102,8 @@ describe('StatisticsScreen (wired to the real persistence layer)', () => {
       const root = await mount();
       const text = textOf(root);
 
-      expect(text).toContain('Statistics');
+      // No title of its own: Home's seam heads this section with "Trends".
+      expect(text).toContain('Focus score');
       expect(text).toContain('No scores yet');
       expect(text).toContain('0 of 30 days scored');
       expect(text).toContain('No check-ins yet');

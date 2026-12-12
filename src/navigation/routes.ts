@@ -20,7 +20,6 @@ export const Routes = {
   Routine: 'Routine',
   Soundwaves: 'Soundwaves',
   Journal: 'Journal',
-  Statistics: 'Statistics',
 } as const;
 
 /**

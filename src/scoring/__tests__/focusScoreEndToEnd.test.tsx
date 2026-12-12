@@ -2,7 +2,7 @@
  * @format
  *
  * The whole loop, through the real app: input written -> engine triggered at
- * launch -> score stored in SQLite -> Home and Statistics render it.
+ * launch -> score stored in SQLite -> Home renders it, top and bottom.
  *
  * This is the test that would have caught the engine never being called. It
  * renders App itself, not a screen in isolation, so the trigger wiring in
@@ -35,7 +35,7 @@ import {
 type Instance = ReactTestRenderer.ReactTestInstance;
 
 /**
- * The REAL local day, and the real device zone. Home and Statistics resolve
+ * The REAL local day, and the real device zone. Home and its trends resolve
  * "today" from the device (`todayLocal()`), exactly as production does, so a
  * harness pinned to a fictional date would store scores under a day the
  * screens never query — which is precisely the bug this test exists to catch.
@@ -272,7 +272,9 @@ describe('Focus Score, end to end through the app', () => {
     expect(heroLabel(root)).not.toBe('Focus score not calculated yet');
   });
 
-  it('shows the computed trend on Statistics too', async () => {
+  it('shows the computed trend further down the same screen', async () => {
+    // The Stats tab is gone: trends are the lower half of Home now, so this
+    // needs no navigation at all — the content is already mounted.
     await completeOnboarding();
 
     for (let day = 6; day >= 0; day -= 1) {
@@ -285,18 +287,27 @@ describe('Focus Score, end to end through the app', () => {
 
     const root = await launch();
 
-    await ReactTestRenderer.act(async () => {
-      pressableByText(root, 'Stats').props.onPress();
-    });
-    await flush();
-
     const average = await harness.data.focusScores.averageInRange(
       back(6),
       TODAY,
     );
     expect(average).not.toBeNull();
-    expect(textOf(root)).not.toContain('No scores recorded yet');
-    expect(textOf(root)).toContain(String(Math.round(average!)));
+
+    const text = textOf(root);
+    expect(text).toContain('Trends');
+    expect(text).not.toContain('No scores recorded yet');
+    expect(text).toContain(String(Math.round(average!)));
+  });
+
+  it('no longer offers a Stats tab', async () => {
+    await completeOnboarding();
+    const root = await launch();
+
+    expect(() => pressableByText(root, 'Stats')).toThrow();
+    // The four that remain.
+    for (const tab of ['Home', 'Routine', 'Sound', 'Journal']) {
+      expect(() => pressableByText(root, tab)).not.toThrow();
+    }
   });
 
   it('recomputes when a check-in is saved, without a relaunch', async () => {
