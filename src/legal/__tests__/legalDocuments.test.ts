@@ -122,14 +122,61 @@ describe('privacy policy matches what the code actually does', () => {
     expect(driver).toContain('open(');
   });
 
-  it('declares no iOS permission strings, matching the "no access" claim', () => {
+  it('declares only the permissions dictation actually needs', () => {
+    // This was "no permission strings at all" until dictation arrived. It is
+    // now an ALLOWLIST rather than a ban: a declared usage description with
+    // no code behind it still contradicts the policy and still invites App
+    // Store questions, so anything beyond these two must be deliberate and
+    // must come with a policy change.
     const plist = fs.readFileSync(
       path.join(ROOT, 'ios/DOPE/Info.plist'),
       'utf8',
     );
-    // A declared usage description with no code behind it contradicts the
-    // policy and invites App Store questions.
-    expect(plist).not.toContain('UsageDescription');
+    const declared = [...plist.matchAll(/<key>(\w*UsageDescription)<\/key>/g)]
+      .map(match => match[1])
+      .sort();
+
+    expect(declared).toEqual([
+      'NSMicrophoneUsageDescription',
+      'NSSpeechRecognitionUsageDescription',
+    ]);
+  });
+
+  it('gives each permission a specific reason, not a placeholder', () => {
+    // These strings ARE the system permission prompt. A vague one is a worse
+    // prompt and a review risk.
+    const plist = fs.readFileSync(
+      path.join(ROOT, 'ios/DOPE/Info.plist'),
+      'utf8',
+    );
+
+    for (const key of [
+      'NSMicrophoneUsageDescription',
+      'NSSpeechRecognitionUsageDescription',
+    ]) {
+      const value = plist.match(
+        new RegExp(`<key>${key}</key>\\s*<string>([^<]*)</string>`),
+      )?.[1];
+
+      expect({ key, value }).toEqual({ key, value: expect.any(String) });
+      expect(value!.length).toBeGreaterThan(40);
+      expect(value!.toLowerCase()).toContain('dictat');
+    }
+  });
+
+  it('the policy covers dictation, accurately', () => {
+    const body = PRIVACY_POLICY.sections
+      .flatMap(section => [...section.paragraphs, ...(section.bullets ?? [])])
+      .join(' ');
+
+    // The microphone is now used, so the old blanket denial must be gone.
+    expect(body).not.toContain(
+      'No access to your contacts, photos, microphone, camera or location.',
+    );
+    expect(body).toMatch(/on-device|on your device/i);
+    expect(body).toMatch(/never (saved|written)/i);
+    // And the refusal, not a fallback, must be stated.
+    expect(body).toMatch(/switches dictation off|disabled rather than sent/i);
   });
 
   it('explains that Apple’s blocking tokens are unreadable by the app', () => {

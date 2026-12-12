@@ -43,6 +43,8 @@ import { Routes } from '../../navigation/routes';
 import type { RootStackNavigationProp } from '../../navigation/types';
 import { PracticesSection } from '../activities/components/PracticesSection';
 import { useActivities } from '../activities/useActivities';
+import { useDictation } from '../../dictation';
+import { DictationControl } from './components/DictationControl';
 import type { JournalEntry } from '../../data/models';
 import { toLocalDate } from '../../data/time/localDay';
 import { colors, radius, spacing, typography } from '../../theme';
@@ -80,6 +82,7 @@ export function JournalScreen() {
   const navigation = useNavigation<RootStackNavigationProp>();
   const { refresh: refreshFocusScore } = useFocusScoreSync();
   const [activities, activityActions] = useActivities();
+  const [dictation, dictationActions] = useDictation();
   const [state, setState] = useState<ScreenState>(INITIAL_STATE);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -290,6 +293,39 @@ export function JournalScreen() {
                 returnKeyType="done"
                 accessibilityLabel="Note"
                 style={styles.noteInput}
+              />
+
+              {/*
+                Dictation writes INTO the note field and nowhere else: the
+                transcript becomes ordinary editable text that the user reads
+                and corrects before anything is saved. Nothing is stored
+                until Save, exactly as when typing.
+              */}
+              <DictationControl
+                state={dictation}
+                disabled={status !== 'ready' || busy}
+                onBegin={() => {
+                  dictationActions.begin();
+                }}
+                onFinish={() => {
+                  dictationActions.finish().then(transcript => {
+                    const trimmed = transcript.trim();
+                    if (trimmed === '') {
+                      return;
+                    }
+                    // Appended, not replaced: a user who typed a line and
+                    // then dictated meant to add to it.
+                    updateForm({
+                      ...form,
+                      note: form.note.trim()
+                        ? `${form.note.trim()} ${trimmed}`
+                        : trimmed,
+                    });
+                  });
+                }}
+                onAbandon={() => {
+                  dictationActions.abandon();
+                }}
               />
             </View>
           </View>

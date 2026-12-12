@@ -8,7 +8,10 @@ import type { LegalDocument } from './types';
  *  - no analytics, crash-reporting, advertising or attribution dependency
  *  - op-sqlite is opened with `open()` (a local file), never `openRemote`
  *  - soundwave audio is bundled via `require()`, with no remote URLs
- *  - no Linking, Share, Clipboard, or permission requests in src/
+ *  - no Linking, Share, Clipboard or network permission requests in src/
+ *  - the ONLY permissions the app declares are the microphone and speech
+ *    recognition used by dictation, which is forced on-device and keeps no
+ *    audio — see ios/DOPE/DictationEngine.swift
  *
  * Re-audit before publishing, and again whenever a dependency is added.
  */
@@ -56,7 +59,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         'No account, sign-in, email address or identifier of any kind.',
         'No cloud sync and no backup to us. We do not operate a server that your app talks to.',
         'No analytics, telemetry, usage statistics, crash reporting or advertising SDKs.',
-        'No access to your contacts, photos, microphone, camera or location.',
+        'No access to your contacts, photos, camera or location. The microphone is used only while you are dictating a journal entry, and only then — see “Dictation” below.',
         'No selling or sharing of personal data, because we do not receive any.',
       ],
     },
@@ -66,6 +69,21 @@ export const PRIVACY_POLICY: LegalDocument = {
         'App blocking is not available in this version of DOPE. When it arrives it will be built on Apple’s Screen Time APIs, and it is worth being clear about how that works.',
         'When you choose apps or categories to block, Apple’s own picker handles the selection and hands DOPE an opaque token. DOPE can store that token and ask the system to apply it, but it cannot read it: the app genuinely cannot tell which apps you chose. That restriction is enforced by Apple, not promised by us.',
         'Separately, the broad categories you pick inside DOPE’s own screens — "Social", "Games" and so on — are stored on your device as your stated intent, so your choices survive between launches.',
+      ],
+    },
+    {
+      heading: 'Dictation',
+      paragraphs: [
+        'You can speak a journal entry instead of typing it. When you do, DOPE uses the microphone and Apple’s speech recognition to turn what you say into text.',
+        'Apple’s speech recognition can work in two ways: on your device, or by sending the audio to Apple’s servers. DOPE forces the on-device path and nothing else. Your voice is not sent to Apple, to us, or to anyone.',
+        'On-device recognition is not available for every language or on every device. Where it is not available, DOPE switches dictation off and tells you so. It does not quietly fall back to sending the audio away — that is the whole reason the setting is forced rather than preferred.',
+        'The recording itself is never written down. Audio goes from the microphone straight into the recogniser and is gone; there is no file, no buffer kept afterwards, and nothing to delete. Only the text reaches the journal, and only after you have read it and tapped save — you can edit or clear it first, and if you say nothing is kept at all.',
+      ],
+      bullets: [
+        'Microphone: used only while the Listening panel is open, never in the background.',
+        'Speech recognition: forced to on-device; dictation is disabled rather than sent off the device.',
+        'Audio: never saved, not even temporarily.',
+        'Text: becomes an ordinary, editable part of your journal entry, stored on this device like anything else you type.',
       ],
     },
     {

@@ -28,12 +28,15 @@
 	<true/>
 	<key>NSAppTransportSecurity</key>
 	<dict>
-	  <!-- Do not change NSAllowsArbitraryLoads to true, or you will risk app rejection! -->
 		<key>NSAllowsArbitraryLoads</key>
 		<false/>
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>DOPE uses the microphone only while you are dictating a journal entry, so you can speak instead of type. The recording is never saved and never leaves your device.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Speech recognition turns your spoken journal entry into text. DOPE forces this to happen on your device — your voice is never sent to Apple or to anyone else. If your device cannot recognise speech offline, dictation is switched off rather than sent away.</string>
 	<key>RCTNewArchEnabled</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
