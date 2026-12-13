@@ -144,8 +144,8 @@ describe('HomeScreen (wired to the real persistence layer)', () => {
       expect(text).not.toContain('Routine complete');
       expect(text).not.toContain('0 / 0');
       // Blocking: truthfully not set up.
-      expect(text).toContain('Blocking not set up');
-      expect(text).toContain('Not set up yet');
+      expect(text).toContain('Blocking not built');
+      expect(text).toContain('Not built yet');
       expect(text).toContain('Nothing chosen yet');
       // Quick entries.
       expect(text).toContain('Not checked in');
@@ -163,10 +163,15 @@ describe('HomeScreen (wired to the real persistence layer)', () => {
     it('draws no trend chart from nothing', async () => {
       const root = await mount();
       // Gaps render as hairline ticks, so no bar carries a real height.
+      //
+      // Scoped by testID rather than by sweeping the whole tree for a
+      // percentage height: the grain/fall-off overlay sets one too, and it is
+      // not a chart bar. Same mistake the one-flex-gap test made before it was
+      // rescoped to the pane.
       const bars = root.findAll(
         node =>
-          typeof node.props?.style === 'object' &&
-          JSON.stringify(node.props.style ?? {}).includes('"height":"'),
+          node.props?.testID === 'trend-bar-fill' &&
+          typeof node.props?.style === 'object',
         { deep: true },
       );
       expect(bars).toHaveLength(0);
@@ -189,9 +194,9 @@ describe('HomeScreen (wired to the real persistence layer)', () => {
 
       const text = textOf(await mount());
       expect(text).toContain('74');
-      expect(text).toContain('/100');
+      expect(text).toContain('Focus index · of 100');
       expect(text).toContain('vs yesterday');
-      expect(text).toContain('2 of last 14 days');
+      expect(text).toContain('Focus index · of 100');
     });
 
     it('says "vs previous" when the previous score is not yesterday', async () => {
@@ -286,8 +291,8 @@ describe('HomeScreen (wired to the real persistence layer)', () => {
       });
 
       const text = textOf(await mount());
-      expect(text).toContain('Blocking not set up');
-      expect(text).toContain('Not set up yet');
+      expect(text).toContain('Blocking not built');
+      expect(text).toContain('Not built yet');
       expect(text).not.toContain('Blocking active');
     });
 

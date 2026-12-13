@@ -8,7 +8,7 @@
  */
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Eyebrow } from '../../components/Eyebrow';
+import { SectionHeading } from '../../components/SectionHeading';
 import { Screen } from '../../components/layout/Screen';
 import { ACTIVITY_TIERS, activitiesByTier } from '../../activities/library';
 import { TIER_LABELS } from '../../activities/library';
@@ -53,8 +53,9 @@ export function ActivityLibraryScreen() {
 
           {ACTIVITY_TIERS.map(tier => (
             <View key={tier} style={styles.section}>
-              <Eyebrow>{TIER_LABELS[tier]}</Eyebrow>
-              <Text style={styles.blurb}>{TIER_BLURBS[tier]}</Text>
+              <SectionHeading blurb={TIER_BLURBS[tier]}>
+                {TIER_LABELS[tier]}
+              </SectionHeading>
 
               {activitiesByTier(tier).map(activity => {
                 const isRunning = running.has(activity.id);
@@ -118,11 +119,5 @@ const styles = StyleSheet.create({
   },
   section: {
     gap: spacing.sm,
-  },
-  blurb: {
-    color: colors.textMuted,
-    fontSize: wp(typography.fontSize.micro),
-    lineHeight: wp(typography.fontSize.micro) * typography.lineHeight.normal,
-    marginBottom: hp(2),
   },
 });

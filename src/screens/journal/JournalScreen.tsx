@@ -35,6 +35,7 @@ import {
 } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Screen } from '../../components/layout/Screen';
+import { ScreenHeader } from '../../components/layout/ScreenHeader';
 import { Button } from '../../components/Button';
 import { Eyebrow } from '../../components/Eyebrow';
 import { useDataLayer } from '../../data/DataProvider';
@@ -218,17 +219,19 @@ export function JournalScreen() {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={styles.header}>
-            <Text style={styles.date}>{formatLocalDateLabel(localDate)}</Text>
-            {/*
-            No numberOfLines: this line carries the save state and any error
-            message, so clamping it to one line hides the thing the user most
-            needs to read at large text sizes.
-          */}
-            <Text style={[styles.status, error ? styles.statusError : null]}>
-              {statusLine}
-            </Text>
-          </View>
+          <ScreenHeader
+            title={formatLocalDateLabel(localDate)}
+            subtitle={
+              /*
+                No numberOfLines: this line carries the save state and any
+                error message, so clamping it to one line hides the thing the
+                user most needs to read at large text sizes.
+              */
+              <Text style={[styles.status, error ? styles.statusError : null]}>
+                {statusLine}
+              </Text>
+            }
+          />
 
           <View style={styles.fields}>
             <RatingScale
@@ -401,20 +404,6 @@ const styles = StyleSheet.create({
   },
   scroll: {
     flexGrow: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    minHeight: hp(40),
-    gap: spacing.md,
-  },
-  date: {
-    color: colors.textPrimary,
-    fontSize: wp(typography.fontSize.h3),
-    fontWeight: typography.fontWeight.semibold,
-    letterSpacing: typography.letterSpacing.tight,
-    flexShrink: 1,
   },
   status: {
     color: colors.textMuted,

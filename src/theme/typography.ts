@@ -1,13 +1,23 @@
 /**
  * DOPE — Typography tokens
  *
- * TONE: SETTLED — grounded, calm, serious, premium. The type does the work:
- * a very large, tightly-tracked numeral for the Focus Score, small wide-tracked
- * uppercase eyebrows for labels, and nothing in between competing with them.
- * Two or three sizes per view, never more.
+ * TONE: SETTLED. The type does the work — one very large numeral, small
+ * wide-tracked uppercase for state and labels, and almost nothing in between.
  *
- * Sizes are expressed at the 390×844 reference and scaled at use site with
- * `wp()` from utils/proportions, so type grows with the device.
+ * ══════════════════════════════════════════════════════════════════════════
+ * THIN IS FOR THE HERO AND NOTHING ELSE
+ * ══════════════════════════════════════════════════════════════════════════
+ * `fontWeight.thin` ('100') exists for the score numeral alone, where it is
+ * 98px tall. At any smaller size a hairline stroke stops being refined and
+ * starts being hard to read, and iOS renders it thinner still on a dark
+ * background. Nothing below the hero uses it.
+ *
+ * Sizes are at the 390x844 reference and scaled at the use site with `wp()`,
+ * so type grows with the device.
+ *
+ * Tracking is written in points, converted from the spec's em values at the
+ * size each token is used at: 0.16em at 11px is 1.76pt, 0.14em at 11px is
+ * 1.54pt, 0.08em at 9px is 0.72pt.
  */
 import { Platform } from 'react-native';
 
@@ -18,19 +28,29 @@ export const fontFamily = {
 } as const;
 
 export const fontSize = {
-  hero: 104, // the Focus Score numeral — the spine of the app
-  heroUnit: 20, // the "/100" beside it
-  display: 44,
+  /** The Focus Score numeral. The spine of the app. */
+  hero: 98,
+  /** Each number of the settling range. Two must fit with a dash between. */
+  heroRange: 56,
+  /** HOLDING / SETTLING, beneath the numeral. */
+  state: 11,
   h1: 30,
   h2: 24,
   h3: 20,
   body: 16,
+  /** Row values — Routine, Focus time, Check-in, Blocking. */
+  value: 13,
   label: 14,
   caption: 12,
+  /** Row labels, eyebrows, meta. */
   micro: 11,
+  /** Tab labels only. Capped at 1.6x; see MainTabs. */
+  tab: 9,
 } as const;
 
 export const fontWeight = {
+  /** HERO ONLY. See the note at the top of this file. */
+  thin: '100',
   regular: '400',
   medium: '500',
   semibold: '600',
@@ -44,16 +64,28 @@ export const lineHeight = {
 } as const;
 
 export const letterSpacing = {
-  hero: -5, // large numerals need real negative tracking to look set, not stretched
-  display: -1.2,
+  /**
+   * +0.01em at 98px. Positive, not negative: at weight 100 the counters are
+   * already fragile, and pulling the glyphs together closes them up. The old
+   * -5 belonged to a bold numeral.
+   */
+  hero: 0.98,
+  /** 0.16em at 11px — the state word. */
+  state: 1.76,
+  /** 0.14em at 11px — row labels and eyebrows. */
+  label: 1.54,
+  /** 0.08em at 9px — tab labels. */
+  tab: 0.72,
   tight: -0.4,
   normal: 0,
-  wide: 1.4, // eyebrows / overlines
+  /** Retained alias for existing eyebrows. */
+  wide: 1.54,
 } as const;
 
 /**
  * Monospaced digits. Applied to every number that can change (score, counts,
- * times) so the layout does not twitch as values update.
+ * times) so the layout does not twitch as values update — and so the two
+ * numbers of a settling range stay the same width as it narrows.
  */
 export const tabularNums = { fontVariant: ['tabular-nums' as const] } as const;
 

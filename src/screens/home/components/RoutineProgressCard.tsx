@@ -16,31 +16,34 @@ import type {
   RoutineSegmentStatus,
 } from '../homeViewModel';
 
-// Every state clears the 3:1 non-text contrast floor against the card surface.
-// `active` was accentPressed (2.62:1) and skipped/missed were borderStrong
-// (1.75:1); pending was barely visible at 1.13:1, which made "1 of 4"
-// unreadable from the bar alone.
+// Every state clears the 3:1 non-text contrast floor against the base.
+// `pending` was #3A3632 in the spec, which measured 1.56:1 — the user could
+// not see how many blocks were left, which is the one thing this bar is for.
+// Lifted to #676058 (3.02:1), keeping the hue.
 const SEGMENT_COLOR: Record<RoutineSegmentStatus, string> = {
-  done: colors.progressFill,
-  active: colors.accentBright, // in progress — brighter than done reads as "live"
+  done: colors.progressFill, // ochre
+  active: colors.progressFill, // ochre — see SEGMENT_SHAPE for what sets it apart
   pending: colors.progressTrack,
   skipped: colors.progressTrackRecorded,
   missed: colors.progressTrackRecorded,
 };
 
 /**
- * A SECOND CHANNEL, because colour alone was not enough.
+ * FOUR SILHOUETTES, READABLE WITH NO COLOUR VISION AT ALL.
  *
- * Measured in greyscale, `done` (#4C7BE8) and `skipped` (#868D99) sit at
- * 1.18:1 — indistinguishable to anyone who cannot separate the hues, which
- * is the one comparison this bar exists to make. Height now carries the
- * meaning as well as colour:
+ * Shape is the primary signal and hue is reinforcement, never the reverse.
+ * `done` and `active` used to differ only in brightness — ochre against a
+ * brighter ochre — which is exactly the colour-only signal the rest of this
+ * bar was fixed to avoid, and it failed for the state a user most needs to
+ * find: where am I now.
  *
- *   done, active   full-height solid  — it happened
- *   pending        full-height hollow — not yet; outlined, not filled
- *   skipped/missed a thin rule        — recorded, did not happen
+ *   done            full-height solid              — it happened
+ *   active          full-height solid + underline  — it is happening now
+ *   pending         full-height hollow             — not yet; outlined
+ *   skipped/missed  a thin rule                    — recorded, did not happen
  *
- * Three silhouettes, legible with no colour vision at all.
+ * The underline is the same idiom the sparkline and the trend chart use to
+ * mark today: position, not hue. One mark means one thing across the app.
  */
 export const SEGMENT_SHAPE: Record<
   RoutineSegmentStatus,
@@ -51,6 +54,15 @@ export const SEGMENT_SHAPE: Record<
   pending: 'hollow',
   skipped: 'thin',
   missed: 'thin',
+};
+
+/** Which state carries the "you are here" underline. */
+export const SEGMENT_MARKED: Record<RoutineSegmentStatus, boolean> = {
+  done: false,
+  active: true,
+  pending: false,
+  skipped: false,
+  missed: false,
 };
 
 type RoutineProgressCardProps = {
@@ -105,6 +117,9 @@ export function RoutineProgressCard({
                     : { backgroundColor: SEGMENT_COLOR[segment.status] },
                 ]}
               />
+              {SEGMENT_MARKED[segment.status] ? (
+                <View style={styles.segmentMark} />
+              ) : null}
             </View>
           ))
         ) : (
@@ -148,11 +163,22 @@ const styles = StyleSheet.create({
     gap: wp(5),
     marginTop: hp(12),
   },
-  /** Fixed-height row so a thin segment does not shift its neighbours. */
+  /**
+   * Fixed-height row so a thin segment does not shift its neighbours, with
+   * room beneath for the active underline so marked and unmarked slots align.
+   */
   segmentSlot: {
     flex: 1,
-    height: hp(6),
-    justifyContent: 'center',
+    height: hp(12),
+    justifyContent: 'flex-start',
+    paddingTop: hp(3),
+  },
+  /** "You are here." Same mark the sparkline uses for today. */
+  segmentMark: {
+    height: hp(2),
+    marginTop: hp(2),
+    borderRadius: radius.pill,
+    backgroundColor: colors.progressFill,
   },
   segment: {
     height: hp(6),
@@ -163,6 +189,7 @@ const styles = StyleSheet.create({
   },
   segmentThin: {
     height: hp(2),
+    marginTop: hp(2),
   },
   segmentEmpty: {
     backgroundColor: colors.transparent,

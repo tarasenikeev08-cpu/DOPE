@@ -2,8 +2,10 @@
  * BlockStatusCard — whether blocking is actually running.
  *
  * It is not, and cannot be, in this build: the blocker is a native Screen Time
- * module that arrives in a later phase. So this card reports "not set up yet"
- * rather than inferring an active block from the routine.
+ * module that arrives in a later phase. So this card reports "Not built yet"
+ * rather than inferring an active block from the routine. Every word comes
+ * from features/blocking/blockingStatus, which explains why it is not
+ * "Not set up" and not "Awaiting approval".
  *
  * That distinction matters more than it looks. An earlier version derived
  * "BLOCKING ACTIVE" from whether a routine window covered the current minute —
@@ -20,6 +22,7 @@ import { Card } from '../../../components/Card';
 import { Eyebrow } from '../../../components/Eyebrow';
 import { colors, spacing, typography } from '../../../theme';
 import { hp, wp } from '../../../utils/proportions';
+import { blockingCopy } from '../../../features/blocking/blockingStatus';
 import type { HomeBlockerStatus } from '../homeViewModel';
 
 type BlockStatusCardProps = {
@@ -28,9 +31,12 @@ type BlockStatusCardProps = {
 };
 
 export function BlockStatusCard({ blocker, onPress }: BlockStatusCardProps) {
-  const { isEnforcing, intentCount } = blocker;
+  const { isEnforcing, phase, intentCount } = blocker;
+  const copy = blockingCopy(phase, isEnforcing);
 
-  const statusColor = isEnforcing ? colors.statusActive : colors.statusIdle;
+  // Terracotta is the attention hue, from a different family to ochre so a
+  // state that wants looking at can never be read as a good one.
+  const statusColor = isEnforcing ? colors.statusActive : colors.blockingText;
   const intentLabel =
     intentCount === 0
       ? 'Nothing chosen yet'
@@ -41,30 +47,22 @@ export function BlockStatusCard({ blocker, onPress }: BlockStatusCardProps) {
   return (
     <Card
       onPress={onPress}
-      accessibilityLabel={
-        isEnforcing
-          ? 'Blocking active. Open blocker setup.'
-          : `Blocking not set up. ${intentLabel}. Open blocker setup.`
-      }
+      accessibilityLabel={`${copy.eyebrow}. ${copy.detail}. ${intentLabel}. Open blocker setup.`}
     >
       <View style={styles.topRow}>
         <View style={styles.statusGroup}>
           <View style={[styles.dot, { backgroundColor: statusColor }]} />
-          <Eyebrow color={statusColor}>
-            {isEnforcing ? 'Blocking active' : 'Blocking not set up'}
-          </Eyebrow>
+          <Eyebrow color={statusColor}>{copy.eyebrow}</Eyebrow>
         </View>
         <Text style={styles.chevron}>›</Text>
       </View>
 
       {/* Unclamped: this line IS the status, so it must stay readable. */}
-      <Text style={styles.headline}>
-        {isEnforcing ? 'Blocking active' : 'Not set up yet'}
-      </Text>
+      <Text style={styles.headline}>{copy.headline}</Text>
 
       <View style={styles.footRow}>
         <Text style={styles.foot} numberOfLines={1}>
-          Needs setting up on your device
+          {copy.detail}
         </Text>
         <Text style={styles.foot} numberOfLines={1}>
           {intentLabel}
@@ -96,7 +94,7 @@ const styles = StyleSheet.create({
     lineHeight: wp(typography.fontSize.h3),
   },
   headline: {
-    color: colors.textPrimary,
+    color: colors.blockingText,
     fontSize: wp(typography.fontSize.h3),
     fontWeight: typography.fontWeight.semibold,
     letterSpacing: typography.letterSpacing.tight,

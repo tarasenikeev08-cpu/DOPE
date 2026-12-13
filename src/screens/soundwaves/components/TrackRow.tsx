@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   titleActive: {
-    color: colors.accentBright,
+    color: colors.accentText,
   },
   badge: {
     paddingHorizontal: wp(6),

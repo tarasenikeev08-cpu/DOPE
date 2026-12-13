@@ -23,6 +23,7 @@ import { hp, wp } from '../../utils/proportions';
 import { Routes } from '../../navigation/routes';
 import type { RootStackNavigationProp } from '../../navigation/types';
 import { useSettingsOverview } from './useSettingsOverview';
+import { blockingCopy } from '../../features/blocking/blockingStatus';
 
 export function SettingsScreen() {
   const navigation = useNavigation<RootStackNavigationProp>();
@@ -58,8 +59,8 @@ export function SettingsScreen() {
           <Section label="Blocking">
             <SettingsRow
               label="Manage blocks"
-              detail="Not available yet. App blocking needs Apple's Screen Time, which is set up on the device in a later update."
-              value="Not set up"
+              detail="Not built yet. App blocking needs a native Screen Time module that does not exist in this build, and the Apple permission it depends on has not been applied for. Nothing for you to switch on."
+              value={blockingCopy().short}
               disabled
             />
             <SettingsRow

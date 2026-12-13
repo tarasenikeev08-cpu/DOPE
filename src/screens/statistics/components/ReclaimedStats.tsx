@@ -101,7 +101,7 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     fontSize: wp(typography.fontSize.h2),
     fontWeight: typography.fontWeight.bold,
-    letterSpacing: typography.letterSpacing.display,
+    letterSpacing: typography.letterSpacing.tight,
     marginTop: hp(6),
     ...typography.tabularNums,
   },

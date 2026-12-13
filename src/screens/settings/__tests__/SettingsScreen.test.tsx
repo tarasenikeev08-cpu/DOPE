@@ -121,8 +121,8 @@ describe('SettingsScreen (wired to the real persistence layer)', () => {
   it('states plainly that blocking is not set up, and is not tappable', async () => {
     const root = await mount();
 
-    expect(textOf(root)).toContain('Not set up');
-    expect(textOf(root)).toContain("Apple's Screen Time");
+    expect(textOf(root)).toContain('Not built yet');
+    expect(textOf(root)).toContain("native Screen Time module");
     // The row must not pretend to lead anywhere.
     expect(pressableLabels(root).join(' | ')).not.toContain('Manage blocks');
   });

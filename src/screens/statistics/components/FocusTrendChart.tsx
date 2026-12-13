@@ -120,6 +120,7 @@ export function FocusTrendChart({ slots, average }: FocusTrendChartProps) {
             return (
               <View key={slot.localDate} style={styles.slot}>
                 <View
+                  testID="trend-bar-fill"
                   style={[
                     styles.bar,
                     {

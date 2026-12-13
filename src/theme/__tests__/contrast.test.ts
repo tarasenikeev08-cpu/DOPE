@@ -92,7 +92,7 @@ describe('non-text contrast (WCAG 1.4.11, 3:1)', () => {
     // Includes the unfilled state: "1 of 4" has to be readable from the bar.
     for (const token of [
       colors.progressFill,
-      colors.accentBright,
+      colors.accentText,
       colors.progressTrack,
       colors.progressTrackRecorded,
     ]) {
@@ -158,10 +158,12 @@ describe('functional colours used as text', () => {
     }
   });
 
-  it('danger is NOT used as text on the sunken fill, where it fails', () => {
-    // Documents the trap rather than the fix: if someone puts danger text on
-    // surfaceSunken again, this number is why it must not happen.
-    expect(contrastRatio(colors.danger, colors.surfaceSunken)).toBeLessThan(
+  it('danger ink clears the text floor on every surface', () => {
+    // This used to be the trap: danger ink on a lifted sunken panel measured
+    // 4.27:1. The revised direction has no lifted panels at all — every
+    // surface token resolves to the flat base — so the pair now passes, and
+    // the guard is that it KEEPS passing wherever it is used.
+    expect(contrastRatio(colors.danger, colors.surfaceSunken)).toBeGreaterThanOrEqual(
       TEXT_MIN,
     );
   });
@@ -207,6 +209,7 @@ describe('the widget uses the same colours as the app', () => {
       textMuted: colors.textMuted,
       accent: colors.accent,
       border: colors.border,
+      settlingText: colors.settlingText,
     };
 
     for (const [name, appValue] of Object.entries(app)) {
@@ -223,5 +226,113 @@ describe('the widget uses the same colours as the app', () => {
       const ratio = contrastRatio(widget[name], widget.background);
       expect({ name, pass: ratio >= TEXT_MIN }).toEqual({ name, pass: true });
     }
+  });
+});
+
+/**
+ * The revised direction, measured. Every number here was computed before the
+ * palette was written down, not after — four of the spec's values failed and
+ * were lifted by the minimum needed.
+ */
+describe('the revised palette', () => {
+  const BASE = colors.background;
+
+  it('base is the warm charcoal the spec names, not pure black', () => {
+    expect(BASE.toUpperCase()).toBe('#141211');
+  });
+
+  it('every ink in the ramp clears the text floor on the base', () => {
+    const ramp: [string, string][] = [
+      ['textPrimary', colors.textPrimary],
+      ['textValue', colors.textValue],
+      ['textBody', colors.textBody],
+      ['textLabel', colors.textLabel],
+      ['textMuted', colors.textMuted],
+      ['tabInactive', colors.tabInactive],
+    ];
+    for (const [name, value] of ramp) {
+      const ratio = contrastRatio(value, BASE);
+      expect({ name, pass: ratio >= TEXT_MIN }).toEqual({ name, pass: true });
+    }
+  });
+
+  it('holds the four values that were lifted off the spec', () => {
+    // If someone "corrects" these back to the spec sheet, this fails and says
+    // what the spec value measured.
+    expect(colors.textMuted.toUpperCase()).toBe('#847B74'); // was #6F6862, 3.41
+    expect(colors.tabInactive.toUpperCase()).toBe('#847C72'); // was #5F5952, 2.70
+    expect(colors.progressTrack.toUpperCase()).toBe('#676058'); // was #3A3632, 1.56
+    expect(colors.settlingDashText.toUpperCase()).toBe('#5A6266'); // was #565E62, 2.82
+  });
+
+  it('reads both state inks as text, and as small text', () => {
+    // The state word is 11px, so these have to clear 4.5 and not just 3.
+    expect(contrastRatio(colors.accentText, BASE)).toBeGreaterThanOrEqual(
+      TEXT_MIN,
+    );
+    expect(contrastRatio(colors.settlingText, BASE)).toBeGreaterThanOrEqual(
+      TEXT_MIN,
+    );
+    expect(contrastRatio(colors.blockingText, BASE)).toBeGreaterThanOrEqual(
+      TEXT_MIN,
+    );
+  });
+
+  it('keeps the range dash perceivable as a graphic', () => {
+    // A joining glyph, not a numeral: 3:1 is the floor it has to clear.
+    expect(
+      contrastRatio(colors.settlingDashText, BASE),
+    ).toBeGreaterThanOrEqual(NON_TEXT_MIN);
+  });
+
+  describe('the ochre split', () => {
+    it('never puts white on an ochre fill', () => {
+      // 2.30:1. This is the pairing the accent/accentFill split exists to
+      // prevent, and the reason the fill ships with its label colour beside it.
+      expect(contrastRatio('#FFFFFF', colors.accentFill)).toBeLessThan(
+        NON_TEXT_MIN,
+      );
+      expect(colors.onAccentFill).not.toBe('#FFFFFF');
+    });
+
+    it('labels an ochre fill with the base, which passes', () => {
+      expect(colors.onAccentFill.toUpperCase()).toBe('#141211');
+      expect(
+        contrastRatio(colors.onAccentFill, colors.accentFill),
+      ).toBeGreaterThanOrEqual(TEXT_MIN);
+    });
+
+    it('does the same for the terracotta fill', () => {
+      expect(contrastRatio('#FFFFFF', colors.blockingFill)).toBeLessThan(
+        TEXT_MIN,
+      );
+      expect(
+        contrastRatio(colors.onBlockingFill, colors.blockingFill),
+      ).toBeGreaterThanOrEqual(TEXT_MIN);
+    });
+  });
+
+  it('records that ochre and terracotta do NOT separate without colour', () => {
+    // MEASURED, AND IT IS A LIMITATION, NOT A PASS.
+    //
+    // The spec says terracotta is "a separate hue family from ochre so
+    // good-state and attention-state can't be confused". Against each other
+    // they measure 1.45:1, and in greyscale they are 169 and 139 out of 255 —
+    // two warm browns differing mainly in the green channel, which is exactly
+    // the channel a red-green deficiency compresses. Anyone who cannot
+    // separate the hues cannot separate these two states by colour.
+    //
+    // It is not a defect in the shipped UI: the two never appear as two states
+    // of one control. Ochre is the score numeral, HOLDING, and filled routine
+    // marks; terracotta is the blocking row. Every place either carries
+    // meaning, a WORD carries the same meaning beside it.
+    //
+    // This test exists so that stops being an accident. If a future control
+    // uses these as its only two states, the fix is a second channel — shape,
+    // position or a word — not a recolour, because lifting either hue far
+    // enough to separate them would break the palette the spec is built on.
+    expect(contrastRatio(colors.accentText, colors.blockingText)).toBeLessThan(
+      NON_TEXT_MIN,
+    );
   });
 });

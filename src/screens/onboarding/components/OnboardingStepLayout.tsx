@@ -164,7 +164,7 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     fontSize: wp(typography.fontSize.h1),
     fontWeight: typography.fontWeight.bold,
-    letterSpacing: typography.letterSpacing.display,
+    letterSpacing: typography.letterSpacing.tight,
   },
   subtitle: {
     color: colors.textSecondary,

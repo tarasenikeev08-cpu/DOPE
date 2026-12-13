@@ -13,6 +13,7 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Screen } from '../../components/layout/Screen';
+import { ScreenHeader } from '../../components/layout/ScreenHeader';
 import { Card } from '../../components/Card';
 import { Eyebrow } from '../../components/Eyebrow';
 import { colors, spacing, typography } from '../../theme';
@@ -49,10 +50,7 @@ export function SoundwavesScreen() {
 
   return (
     <Screen edges={['top', 'left', 'right']}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Soundwaves</Text>
-        <Text style={styles.subtitle}>Plays in the background</Text>
-      </View>
+      <ScreenHeader title="Soundwaves" subtitle="Plays in the background" />
 
       {/* THE single flex region */}
       <View style={styles.body}>
@@ -116,23 +114,6 @@ export function SoundwavesScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    minHeight: hp(40),
-    gap: spacing.md,
-  },
-  title: {
-    color: colors.textPrimary,
-    fontSize: wp(typography.fontSize.h3),
-    fontWeight: typography.fontWeight.semibold,
-    letterSpacing: typography.letterSpacing.tight,
-  },
-  subtitle: {
-    color: colors.textMuted,
-    fontSize: wp(typography.fontSize.micro),
-  },
   body: {
     flex: 1,
     minHeight: hp(12),

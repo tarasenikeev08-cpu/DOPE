@@ -134,7 +134,8 @@ describe('focus score', () => {
     expect(focus.score).toBe(61);
     expect(focus.trend).toBeNull();
     expect(focus.hasTrend).toBe(false);
-    expect(focus.rangeLabel).toBe('One day scored — a trend needs two');
+    expect(focus.rangeLabel).toBe('Focus index · of 100');
+    expect(focus.footnote).toBe('One day scored — a trend needs two.');
   });
 
   it('reads the latest score and the change from the one before it', () => {
@@ -149,7 +150,8 @@ describe('focus score', () => {
       delta: 4,
       comparisonLabel: 'vs yesterday',
     });
-    expect(focus.rangeLabel).toBe('2 of last 14 days');
+    expect(focus.rangeLabel).toBe('Focus index · of 100');
+    expect(focus.footnote).toBeNull();
   });
 
   it('does not claim "yesterday" when the previous score is older', () => {
@@ -318,7 +320,7 @@ describe('the Focus Score warm-up', () => {
     expect(focus.score).toBe(57);
     expect(focus.isWarmingUp).toBe(true);
     expect(focus.daysOfData).toBe(1);
-    expect(focus.rangeLabel).toBe('Still settling — 1 day of data');
+    expect(focus.rangeLabel).toBe('1 day of data');
   });
 
   it('pluralises the day count', () => {
@@ -327,7 +329,7 @@ describe('the Focus Score warm-up', () => {
       scoreSeries: [warmingScore(TODAY, 71, 3)],
     });
 
-    expect(focus.rangeLabel).toBe('Still settling — 3 days of data');
+    expect(focus.rangeLabel).toBe('3 days of data');
   });
 
   it('claims no trend between two warming-up days', () => {
@@ -368,7 +370,8 @@ describe('the Focus Score warm-up', () => {
       delta: 10,
       comparisonLabel: 'vs yesterday',
     });
-    expect(focus.rangeLabel).toBe('2 of last 14 days');
+    expect(focus.rangeLabel).toBe('Focus index · of 100');
+    expect(focus.footnote).toBeNull();
   });
 
   it('treats a score with no warm-up data as settled, not as warming up', () => {
@@ -381,6 +384,111 @@ describe('the Focus Score warm-up', () => {
 
     expect(focus.isWarmingUp).toBe(false);
     expect(focus.daysOfData).toBeNull();
-    expect(focus.rangeLabel).toBe('One day scored — a trend needs two');
+    expect(focus.rangeLabel).toBe('Focus index · of 100');
+    expect(focus.footnote).toBe('One day scored — a trend needs two.');
+  });
+});
+
+/**
+ * THE SETTLING RANGE.
+ *
+ * The range is derived from the warm-up arithmetic, not from a fixed spread.
+ * These cases pin the derivation and the collapse; the formula that produces
+ * the displayed score is tested in the engine's own suite.
+ */
+describe('the settling range', () => {
+  const WARM_UP_DAYS = 7;
+
+  /** Exactly what the engine does, so these records are not hand-waved. */
+  const displayed = (raw: number, daysOfData: number, breadth = 1) =>
+    Math.round(50 + (raw - 50) * Math.min(1, daysOfData / WARM_UP_DAYS) * breadth);
+
+  const settling = (
+    raw: number,
+    daysOfData: number,
+    breadth = 1,
+  ): FocusScoreRecord => ({
+    localDate: TODAY,
+    score: displayed(raw, daysOfData, breadth),
+    breakdown: {
+      warmUpFactor: Math.min(1, daysOfData / WARM_UP_DAYS),
+      breadthFactor: breadth,
+      rawValue: raw,
+      daysOfData,
+    },
+    computedAtMs: 0,
+  });
+
+  const rangeFor = (record: FocusScoreRecord) =>
+    deriveHomeViewModel({ ...EMPTY, scoreSeries: [record] }).focus.scoreRange;
+
+  it('reads these on day one, for the designer', () => {
+    // The spec illustrated the range as "43-57". That is the span of every
+    // possible DISPLAYED value on day one, not one user's range, so it is not
+    // preserved. These are the real day-one readings.
+    const dayOne: [number, [number, number]][] = [
+      [100, [57, 100]],
+      [90, [56, 90]],
+      [81, [54, 81]],
+      [75, [54, 75]],
+      [60, [51, 60]],
+      [40, [40, 49]],
+      [34, [34, 48]],
+      [20, [20, 46]],
+      [0, [0, 43]],
+    ];
+    for (const [raw, [low, high]] of dayOne) {
+      expect({ raw, range: rangeFor(settling(raw, 1)) }).toEqual({
+        raw,
+        range: { low, high },
+      });
+    }
+  });
+
+  it('narrows every day rather than widening', () => {
+    const widths = [1, 2, 3, 4, 5, 6].map(day => {
+      const range = rangeFor(settling(81, day));
+      return range === null ? -1 : range.high - range.low;
+    });
+    // Strictly decreasing: a range that grows as data accumulates would be
+    // backwards, which is why this and not the other candidate shipped.
+    for (let i = 1; i < widths.length; i += 1) {
+      expect(widths[i]).toBeLessThan(widths[i - 1]);
+    }
+  });
+
+  it('collapses to nothing on day seven, by arithmetic and not by staging', () => {
+    const { focus } = deriveHomeViewModel({
+      ...EMPTY,
+      scoreSeries: [settling(81, 7)],
+    });
+    expect(focus.isWarmingUp).toBe(false);
+    expect(focus.scoreRange).toBeNull();
+    expect(focus.score).toBe(81);
+  });
+
+  it('holds a raw value of exactly 50 at a single number from day one', () => {
+    // Nothing to resolve: there is no spread between 50 and 50. The state word
+    // still says SETTLING, because the certainty claim has not changed.
+    const { focus } = deriveHomeViewModel({
+      ...EMPTY,
+      scoreSeries: [settling(50, 1)],
+    });
+    expect(focus.isWarmingUp).toBe(true);
+    expect(focus.scoreRange).toEqual({ low: 50, high: 50 });
+  });
+
+  it('narrows the range when breadth is partial, without closing it early', () => {
+    // Breadth is a property of today's inputs, not of elapsed time, so it is
+    // held fixed: the range spans what TIME could still change, nothing more.
+    const range = rangeFor(settling(90, 1, 0.5));
+    expect(range).not.toBeNull();
+    // settledEquivalent = 50 + 40 x 0.5 = 70, displayed = round(50 + 40 x
+    // (1/7) x 0.5) = 53.
+    expect(range).toEqual({ low: 53, high: 70 });
+  });
+
+  it('shows no range at all once the engine reports no raw value', () => {
+    expect(rangeFor(warmingScore(TODAY, 57, 1))).toBeNull();
   });
 });

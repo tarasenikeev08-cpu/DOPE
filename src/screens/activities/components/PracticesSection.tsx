@@ -25,6 +25,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '../../../components/Button';
 import { Card } from '../../../components/Card';
 import { Eyebrow } from '../../../components/Eyebrow';
+import { SectionHeading } from '../../../components/SectionHeading';
 import type {
   ActivityDayStatus,
   ActivityDefinition,
@@ -77,7 +78,7 @@ export function PracticesSection({
 
   return (
     <View style={styles.section}>
-      <Eyebrow>Practices</Eyebrow>
+      <SectionHeading>Practices</SectionHeading>
 
       {today.length > 0 ? (
         <Card style={styles.logCard}>
@@ -97,9 +98,9 @@ export function PracticesSection({
 
       {suggestion ? (
         <View style={styles.suggestion}>
-          <Text style={styles.suggestionLead}>
+          <Eyebrow asHeading style={styles.suggestionLead}>
             {today.length > 0 ? 'Also worth trying' : 'Worth trying'}
-          </Text>
+          </Eyebrow>
           <ActivityCard
             activity={suggestion}
             disabled={busy}

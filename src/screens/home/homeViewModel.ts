@@ -36,6 +36,12 @@ export const formatDuration = formatDurationMinutes;
 
 export type TrendDirection = 'up' | 'down' | 'flat';
 
+import {
+  BLOCKING_PHASE,
+  canEnforce,
+  type BlockingPhase,
+} from '../../features/blocking/blockingStatus';
+
 export type ScoreTrend = {
   direction: TrendDirection;
   /** Absolute change against the previous scored day. */
@@ -59,6 +65,12 @@ export type HomeFocusScore = {
   hasTrend: boolean;
   rangeLabel: string;
   /**
+   * A second line under the meta, when there is something true to add that
+   * the spec's fixed copy cannot carry — why there is no trend yet, or that
+   * a settling number resolves after about a week. null when there is not.
+   */
+  footnote: string | null;
+  /**
    * The latest score is still hedged by the engine's warm-up, so it is pulled
    * toward 50 and understates the inputs. Shown as a caption rather than left
    * implicit: 57 on day one looks like a settled reading otherwise.
@@ -66,6 +78,27 @@ export type HomeFocusScore = {
   isWarmingUp: boolean;
   /** Days of data behind the latest score; null when the engine did not say. */
   daysOfData: number | null;
+  /**
+   * While warming up, the band the settled score could land in given today's
+   * data — NOT a fixed +/- spread.
+   *
+   * The engine pulls the score toward 50 by `warmUpFactor`, which is purely a
+   * function of elapsed days. Hold the other hedge (`breadthFactor`, a property
+   * of today's inputs rather than of time) fixed and remove the time hedge, and
+   * you get the reading the same behaviour would produce at full confidence:
+   *
+   *     settledEquivalent = 50 + (rawValue - 50) x breadthFactor
+   *
+   * The honest claim today is that the number sits between what is shown and
+   * that value. The band narrows every day as `warmUpFactor` climbs, and
+   * closes exactly when it reaches 1 on day seven, because the two endpoints
+   * become the same number. The collapse is arithmetic, not a staged reveal.
+   *
+   * null once settled, when there is no score, or when the engine gave no raw
+   * value to work from. `low === high` is possible and legitimate: a user whose
+   * raw value is exactly 50 has nothing to resolve.
+   */
+  scoreRange: { low: number; high: number } | null;
 };
 
 /**
@@ -79,6 +112,8 @@ export type HomeFocusScore = {
  */
 export type HomeBlockerStatus = {
   isEnforcing: boolean;
+  /** Which of the three honest states blocking is in. See blockingStatus.ts. */
+  phase: BlockingPhase;
   /** How many categories the user chose during onboarding. */
   intentCount: number;
 };
@@ -191,22 +226,50 @@ function deriveFocusScore(
   const isWarmingUp = latest !== null && isHedged(latest);
   const daysOfData = latest?.breakdown.daysOfData ?? null;
 
+  const scoreRange = (() => {
+    if (!latest || !isWarmingUp) {
+      return null;
+    }
+    const { rawValue, breadthFactor } = latest.breakdown;
+    if (rawValue === null || rawValue === undefined) {
+      return null;
+    }
+    const settledEquivalent = Math.round(
+      50 + (rawValue - 50) * (breadthFactor ?? 1),
+    );
+    return {
+      low: Math.min(latest.score, settledEquivalent),
+      high: Math.max(latest.score, settledEquivalent),
+    };
+  })();
+
+  // The line under the state word. The spec fixes both readings: the settled
+  // state names the measure, the settling state names how much data it rests
+  // on. Neither frames warm-up as a task with a completion percentage.
   const rangeLabel = (() => {
     if (scored.length === 0) {
       return 'No score yet';
     }
     if (isWarmingUp) {
-      // Says why the number is cautious, in the user's terms.
       return daysOfData === null
-        ? 'Still settling — early days'
-        : `Still settling — ${daysOfData} ${
-            daysOfData === 1 ? 'day' : 'days'
-          } of data`;
+        ? 'Early days'
+        : `${daysOfData} ${daysOfData === 1 ? 'day' : 'days'} of data`;
+    }
+    return 'Focus index \u00B7 of 100';
+  })();
+
+  // The spec's settled line names the measure and nothing else, which is right
+  // until the absence of a trend needs explaining. One scored day is a number,
+  // not a trend, and saying so is better than leaving a user to wonder why the
+  // comparison is missing.
+  const footnote = (() => {
+    if (isWarmingUp) {
+      return 'Reads as one number after about a week.';
     }
     if (scored.length === 1) {
-      return 'One day scored — a trend needs two';
+      return 'One day scored — a trend needs two.';
     }
-    return `${scored.length} of last ${sparkline.length} days`;
+    return null;
   })();
 
   return {
@@ -215,16 +278,19 @@ function deriveFocusScore(
     sparkline,
     hasTrend,
     rangeLabel,
+    footnote,
     isWarmingUp,
     daysOfData,
+    scoreRange,
   };
 }
 
 function deriveBlockerStatus(intentCount: number): HomeBlockerStatus {
   return {
-    // Hardcoded false, not inferred: nothing in this build can block an app,
-    // so there is no state in which this could truthfully be true.
-    isEnforcing: false,
+    // Not inferred: nothing in this build can block an app, so there is no
+    // state in which this could truthfully be true. `canEnforce` is the gate.
+    isEnforcing: canEnforce() && false,
+    phase: BLOCKING_PHASE,
     intentCount,
   };
 }

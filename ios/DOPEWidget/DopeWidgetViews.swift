@@ -17,12 +17,14 @@ import WidgetKit
 // captions in it. A test now parses this block and compares every value to
 // the app token of the same name, so the two cannot diverge again.
 private enum Tokens {
-  static let background = Color(red: 0x0B / 255, green: 0x0C / 255, blue: 0x0E / 255)
-  static let textPrimary = Color(red: 0xE8 / 255, green: 0xEB / 255, blue: 0xEF / 255)
-  static let textSecondary = Color(red: 0x98 / 255, green: 0xA1 / 255, blue: 0xAE / 255)
-  static let textMuted = Color(red: 0x86 / 255, green: 0x8D / 255, blue: 0x99 / 255)
-  static let accent = Color(red: 0x4C / 255, green: 0x7B / 255, blue: 0xE8 / 255)
-  static let border = Color(red: 0x27 / 255, green: 0x2C / 255, blue: 0x33 / 255)
+  static let background = Color(red: 0x14 / 255, green: 0x12 / 255, blue: 0x11 / 255)
+  static let textPrimary = Color(red: 0xE6 / 255, green: 0xDE / 255, blue: 0xD6 / 255)
+  static let textSecondary = Color(red: 0xC4 / 255, green: 0xBC / 255, blue: 0xB4 / 255)
+  static let textMuted = Color(red: 0x84 / 255, green: 0x7B / 255, blue: 0x74 / 255)
+  static let accent = Color(red: 0xD9 / 255, green: 0xA0 / 255, blue: 0x5B / 255)
+  static let border = Color(red: 0x2A / 255, green: 0x27 / 255, blue: 0x24 / 255)
+  /// Slate — the settling state, matching the app's `settlingText`.
+  static let settlingText = Color(red: 0x94 / 255, green: 0xA5 / 255, blue: 0xAC / 255)
 }
 
 /// Widget background, across both background APIs.
@@ -74,7 +76,10 @@ private struct ScoreNumeral: View {
     HStack(alignment: .firstTextBaseline, spacing: 2) {
       Text(numeral)
         .font(.system(size: size, weight: .semibold, design: .default))
-        .foregroundStyle(Tokens.textPrimary)
+        // Ochre when holding, slate when settling — the same two state hues
+        // the app's hero uses. Weight stays semibold: the app's hairline
+        // numeral is 98pt, and a widget numeral is a third of that.
+        .foregroundStyle(isSettling ? Tokens.settlingText : Tokens.accent)
         // Lets the numeral shrink rather than clip when Dynamic Type is large.
         .minimumScaleFactor(0.6)
         .lineLimit(1)
@@ -84,6 +89,18 @@ private struct ScoreNumeral: View {
           .foregroundStyle(Tokens.textMuted)
       }
     }
+  }
+
+  /// Settling only counts when a score is actually being shown.
+  private var isSettling: Bool {
+    guard let snapshot = entry.snapshot,
+          let freshness = entry.freshness,
+          freshness.showsScore,
+          snapshot.score != nil
+    else {
+      return false
+    }
+    return snapshot.isProvisional
   }
 
   private var numeral: String {
@@ -121,7 +138,7 @@ private struct ScoreCaption: View {
       return "As of \(Self.relativeDay(daysOld))"
     case .today:
       if snapshot.score == nil { return "No score yet" }
-      return snapshot.isProvisional ? "Still settling" : "Today"
+      return snapshot.isProvisional ? "Settling" : "Holding"
     }
   }
 

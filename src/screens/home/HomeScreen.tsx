@@ -16,6 +16,7 @@ import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Screen } from '../../components/layout/Screen';
+import { ScreenHeader } from '../../components/layout/ScreenHeader';
 import { TrendsSection } from '../statistics/TrendsSection';
 import { useFirstPaneHeight } from './useFirstPaneHeight';
 import { Eyebrow } from '../../components/Eyebrow';
@@ -41,7 +42,7 @@ export function HomeScreen() {
 
   return (
     // The tab bar owns the bottom inset, so this screen does not pad it again.
-    <Screen edges={['top', 'left', 'right']}>
+    <Screen edges={['top', 'left', 'right']} falloff>
       <ScrollView
         style={styles.flex}
         contentContainerStyle={styles.scroll}
@@ -60,26 +61,28 @@ export function HomeScreen() {
           testID="home-today-pane"
           style={[styles.pane, { minHeight: paneHeight }]}
         >
-          <View style={styles.header}>
-            <Text style={styles.date}>{model.dateLabel}</Text>
-            <Pressable
-              onPress={() => navigation.navigate(Routes.Settings)}
-              accessibilityRole="button"
-              accessibilityLabel="Open settings"
-              // The label is ~13pt tall, so spacing.md (12) gave a ~37pt target.
-              // 16 top/bottom takes it past the 44pt minimum without moving the
-              // layout, which padding would.
-              hitSlop={{ top: 16, bottom: 16, left: 12, right: 12 }}
-            >
-              {({ pressed }) => (
-                <Eyebrow
-                  color={pressed ? colors.textSecondary : colors.textMuted}
-                >
-                  Settings
-                </Eyebrow>
-              )}
-            </Pressable>
-          </View>
+          <ScreenHeader
+            title={model.dateLabel}
+            trailing={
+              <Pressable
+                onPress={() => navigation.navigate(Routes.Settings)}
+                accessibilityRole="button"
+                accessibilityLabel="Open settings"
+                // The label is ~13pt tall, so spacing.md (12) gave a ~37pt
+                // target. 16 top/bottom takes it past the 44pt minimum
+                // without moving the layout, which padding would.
+                hitSlop={{ top: 16, bottom: 16, left: 12, right: 12 }}
+              >
+                {({ pressed }) => (
+                  <Eyebrow
+                    color={pressed ? colors.textSecondary : colors.textMuted}
+                  >
+                    Settings
+                  </Eyebrow>
+                )}
+              </Pressable>
+            }
+          />
 
           <FocusScoreHero focus={model.focus} />
 
@@ -164,20 +167,6 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: wp(typography.fontSize.micro),
     lineHeight: wp(typography.fontSize.micro) * typography.lineHeight.normal,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    // minHeight, not height: the date must be able to grow with Dynamic Type
-    // instead of being clipped to a fixed box.
-    minHeight: hp(40),
-  },
-  date: {
-    color: colors.textSecondary,
-    fontSize: wp(typography.fontSize.label),
-    fontWeight: typography.fontWeight.medium,
-    letterSpacing: typography.letterSpacing.tight,
   },
   gap: {
     flex: 1,

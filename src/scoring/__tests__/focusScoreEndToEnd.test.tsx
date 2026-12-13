@@ -90,7 +90,11 @@ function heroLabel(root: Instance): string {
       return (
         typeof label === 'string' &&
         (label === 'Focus score not calculated yet' ||
-          /^Focus score \d+ out of 100/.test(label))
+          // The hero has two states now: a settled number, or a settling
+          // range. Both start "Focus score" and name a value out of 100.
+          /^Focus score (holding at \d+|settling, (between \d+ and \d+|\d+)) out of 100/.test(
+            label,
+          ))
       );
     },
     { deep: true },
@@ -267,7 +271,10 @@ describe('Focus Score, end to end through the app', () => {
 
     // And Home is showing it rather than the empty state.
     const todayScore = stored[stored.length - 1].score;
-    expect(heroLabel(root)).toContain(`Focus score ${todayScore} out of 100`);
+    // Settled or settling, the hero must be naming the stored score.
+    expect(heroLabel(root)).toMatch(
+      new RegExp(`\\b${todayScore}\\b`),
+    );
     expect(textOf(root)).toContain(String(todayScore));
     expect(heroLabel(root)).not.toBe('Focus score not calculated yet');
   });

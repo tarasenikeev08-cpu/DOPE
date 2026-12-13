@@ -1,15 +1,21 @@
 /**
  * Screen — base layout wrapper for every screen.
  *
- * Owns: dark background, safe-area insets, and the horizontal gutter
- * (proportional to the 390-wide reference). Screens place their content inside
- * and use ONE `{ flex: 1 }` spacer to distribute vertical space.
+ * Owns: dark background, safe-area insets, the horizontal gutter
+ * (proportional to the 390-wide reference), and the grain overlay. Screens
+ * place their content inside and use ONE `{ flex: 1 }` spacer to distribute
+ * vertical space.
+ *
+ * The texture layers mount OUTSIDE any scrolling subtree and above the
+ * content, so scrolling never touches them. See ScreenTexture for why that is
+ * the whole performance story.
  */
 import React from 'react';
 import { StyleSheet, View, ViewStyle } from 'react-native';
 import { SafeAreaView, Edge } from 'react-native-safe-area-context';
 import { colors } from '../../theme';
 import { wp } from '../../utils/proportions';
+import { ScreenTexture } from './ScreenTexture';
 
 type ScreenProps = {
   children: React.ReactNode;
@@ -17,6 +23,8 @@ type ScreenProps = {
   edges?: readonly Edge[];
   /** Remove the horizontal gutter (for full-bleed content). */
   noGutter?: boolean;
+  /** Add the vertical value fall-off behind the hero. Home only. */
+  falloff?: boolean;
   style?: ViewStyle;
 };
 
@@ -26,6 +34,7 @@ export function Screen({
   children,
   edges = ['top', 'left', 'right', 'bottom'],
   noGutter = false,
+  falloff = false,
   style,
 }: ScreenProps) {
   return (
@@ -33,6 +42,7 @@ export function Screen({
       <View style={[styles.body, !noGutter && styles.gutter, style]}>
         {children}
       </View>
+      <ScreenTexture falloff={falloff} />
     </SafeAreaView>
   );
 }
