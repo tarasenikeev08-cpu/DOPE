@@ -9,6 +9,8 @@
  * Thresholds: 4.5:1 for normal text (1.4.3), 3:1 for non-text UI and
  * meaningful graphics (1.4.11).
  */
+import fs from 'fs';
+import path from 'path';
 import { colors } from '../colors';
 
 function relativeLuminance(hexColor: string): number {
@@ -115,5 +117,111 @@ describe('non-text contrast (WCAG 1.4.11, 3:1)', () => {
     expect(
       contrastRatio(colors.statusActive, colors.surface),
     ).toBeGreaterThanOrEqual(NON_TEXT_MIN);
+  });
+});
+
+// ── Added by the final colour pass ─────────────────────────────────────────
+
+describe('accent fills carry white text (1.4.3)', () => {
+  it('white on accentFill clears 4.5:1', () => {
+    // Measured 3.96:1 on the old single accent token, which was every
+    // primary button in the app. accentFill exists for exactly this.
+    expect(
+      contrastRatio(colors.textOnAccent, colors.accentFill),
+    ).toBeGreaterThanOrEqual(TEXT_MIN);
+  });
+
+  it('accent itself still reads as text, which is why it was not darkened', () => {
+    // The brand blue is unchanged where it is visible as a mark or a word.
+    for (const bg of [colors.background, colors.surface]) {
+      expect(contrastRatio(colors.accent, bg)).toBeGreaterThanOrEqual(TEXT_MIN);
+    }
+  });
+
+  it('accentFill is still visible as a surface', () => {
+    expect(
+      contrastRatio(colors.accentFill, colors.surface),
+    ).toBeGreaterThanOrEqual(NON_TEXT_MIN);
+  });
+});
+
+describe('functional colours used as text', () => {
+  // danger measured 4.27:1 on surfaceSunken, which is why the dictation
+  // panel sits on `surface` instead.
+  it.each([
+    ['danger', colors.danger],
+    ['warning', colors.warning],
+    ['success', colors.success],
+  ])('%s passes on the surfaces it is actually used on', (_name, token) => {
+    for (const bg of [colors.background, colors.surface]) {
+      expect(contrastRatio(token, bg)).toBeGreaterThanOrEqual(TEXT_MIN);
+    }
+  });
+
+  it('danger is NOT used as text on the sunken fill, where it fails', () => {
+    // Documents the trap rather than the fix: if someone puts danger text on
+    // surfaceSunken again, this number is why it must not happen.
+    expect(contrastRatio(colors.danger, colors.surfaceSunken)).toBeLessThan(
+      TEXT_MIN,
+    );
+  });
+});
+
+describe('the widget uses the same colours as the app', () => {
+  /** Parses the hand-written Swift token block. */
+  function widgetTokens(): Record<string, string> {
+    const source = fs.readFileSync(
+      path.join(
+        __dirname,
+        '..',
+        '..',
+        '..',
+        'ios/DOPEWidget/DopeWidgetViews.swift',
+      ),
+      'utf8',
+    );
+    const tokens: Record<string, string> = {};
+    const pattern =
+      /static let (\w+) = Color\(red: 0x([0-9A-Fa-f]{2}) \/ 255, green: 0x([0-9A-Fa-f]{2}) \/ 255, blue: 0x([0-9A-Fa-f]{2}) \/ 255\)/g;
+
+    for (const match of source.matchAll(pattern)) {
+      tokens[match[1]] = `#${match[2]}${match[3]}${match[4]}`.toUpperCase();
+    }
+    return tokens;
+  }
+
+  it('parses the Swift tokens at all', () => {
+    // Guards the guard: a rename that breaks the regex must fail loudly
+    // rather than silently checking nothing.
+    expect(Object.keys(widgetTokens()).length).toBeGreaterThanOrEqual(5);
+  });
+
+  it('matches the app token of the same name, value for value', () => {
+    // These drifted once: the widget's "textMuted" held neutral500, a MARK
+    // colour, and was rendering captions at 3.39:1.
+    const widget = widgetTokens();
+    const app: Record<string, string> = {
+      background: colors.background,
+      textPrimary: colors.textPrimary,
+      textSecondary: colors.textSecondary,
+      textMuted: colors.textMuted,
+      accent: colors.accent,
+      border: colors.border,
+    };
+
+    for (const [name, appValue] of Object.entries(app)) {
+      expect({ name, value: widget[name] }).toEqual({
+        name,
+        value: appValue.toUpperCase(),
+      });
+    }
+  });
+
+  it('every widget text colour clears 4.5:1 on the widget background', () => {
+    const widget = widgetTokens();
+    for (const name of ['textPrimary', 'textSecondary', 'textMuted']) {
+      const ratio = contrastRatio(widget[name], widget.background);
+      expect({ name, pass: ratio >= TEXT_MIN }).toEqual({ name, pass: true });
+    }
   });
 });

@@ -115,8 +115,8 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   segmentSelected: {
-    backgroundColor: colors.accent,
-    borderColor: colors.accent,
+    backgroundColor: colors.accentFill,
+    borderColor: colors.accentFill,
   },
   segmentPressed: {
     backgroundColor: colors.surfaceElevated,

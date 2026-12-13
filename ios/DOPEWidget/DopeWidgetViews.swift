@@ -10,15 +10,19 @@
 import SwiftUI
 import WidgetKit
 
-// Lifted from src/theme/colors.ts. Duplicated rather than generated: three
-// values are not worth a build step, and they are commented at both ends.
+// Lifted from src/theme/colors.ts, and NAMED THE SAME. They drifted once:
+// this enum's "textSecondary" held the app's textMuted, and its "textMuted"
+// held neutral500 — a MARK colour the app deliberately keeps away from text
+// because it measures 3.39:1 on the background. The widget was rendering its
+// captions in it. A test now parses this block and compares every value to
+// the app token of the same name, so the two cannot diverge again.
 private enum Tokens {
   static let background = Color(red: 0x0B / 255, green: 0x0C / 255, blue: 0x0E / 255)
   static let textPrimary = Color(red: 0xE8 / 255, green: 0xEB / 255, blue: 0xEF / 255)
-  static let textSecondary = Color(red: 0x86 / 255, green: 0x8D / 255, blue: 0x99 / 255)
-  static let textMuted = Color(red: 0x61 / 255, green: 0x66 / 255, blue: 0x70 / 255)
+  static let textSecondary = Color(red: 0x98 / 255, green: 0xA1 / 255, blue: 0xAE / 255)
+  static let textMuted = Color(red: 0x86 / 255, green: 0x8D / 255, blue: 0x99 / 255)
   static let accent = Color(red: 0x4C / 255, green: 0x7B / 255, blue: 0xE8 / 255)
-  static let hairline = Color(red: 0x27 / 255, green: 0x2C / 255, blue: 0x33 / 255)
+  static let border = Color(red: 0x27 / 255, green: 0x2C / 255, blue: 0x33 / 255)
 }
 
 /// Widget background, across both background APIs.
@@ -168,7 +172,7 @@ private struct ProgressBar: View {
   var body: some View {
     GeometryReader { geometry in
       ZStack(alignment: .leading) {
-        Capsule().fill(Tokens.hairline)
+        Capsule().fill(Tokens.border)
         Capsule()
           .fill(Tokens.accent)
           .frame(width: geometry.size.width * min(1, max(0, fraction)))
@@ -240,7 +244,7 @@ private struct MediumView: View {
       }
       .frame(maxWidth: .infinity, alignment: .leading)
 
-      Divider().overlay(Tokens.hairline)
+      Divider().overlay(Tokens.border)
 
       VStack(alignment: .leading, spacing: 10) {
         if let snapshot = entry.snapshot {

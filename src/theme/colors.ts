@@ -36,6 +36,12 @@ const palette = {
 
   // The single accent: a measured steel blue. Signals focus, not excitement.
   accent600: '#2F55AC',
+  // Accent SURFACES that carry white text. One step deeper than accent500,
+  // because white on accent500 measures 3.96:1 and fails 1.4.3 — which is
+  // every primary button in the app. White on this is 4.92:1. The visible
+  // brand blue is unchanged: accent500 still draws every mark and every
+  // accent-coloured word; only filled controls sit on this.
+  accent550: '#3F6BD4',
   accent500: '#4C7BE8',
   accent400: '#7CA0F2',
 
@@ -59,7 +65,16 @@ export const colors = {
   textMuted: palette.neutral400,
   textOnAccent: palette.white,
 
+  /** Marks, graphics and accent-coloured TEXT. 4.62:1 on a card. */
   accent: palette.accent500,
+  /**
+   * Accent used as a FILLED SURFACE behind white text — buttons, selected
+   * segments, checked boxes. A separate token because a fill and a label
+   * have opposite contrast requirements and one value cannot satisfy both:
+   * light enough to read as text ON the dark UI, dark enough for white text
+   * to read on IT. See the measured numbers in contrast.test.ts.
+   */
+  accentFill: palette.accent550,
   accentPressed: palette.accent600,
   accentBright: palette.accent400,
   info: palette.accent500,

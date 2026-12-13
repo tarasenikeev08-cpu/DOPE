@@ -163,7 +163,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   boxChecked: {
-    backgroundColor: colors.accent,
+    backgroundColor: colors.accentFill,
     borderColor: colors.accent,
   },
   check: {

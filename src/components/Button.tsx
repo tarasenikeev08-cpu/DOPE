@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
     paddingVertical: hp(4),
   },
   primary: {
-    backgroundColor: colors.accent,
+    backgroundColor: colors.accentFill,
   },
   ghost: {
     backgroundColor: colors.transparent,

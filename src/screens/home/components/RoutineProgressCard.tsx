@@ -28,6 +28,31 @@ const SEGMENT_COLOR: Record<RoutineSegmentStatus, string> = {
   missed: colors.progressTrackRecorded,
 };
 
+/**
+ * A SECOND CHANNEL, because colour alone was not enough.
+ *
+ * Measured in greyscale, `done` (#4C7BE8) and `skipped` (#868D99) sit at
+ * 1.18:1 — indistinguishable to anyone who cannot separate the hues, which
+ * is the one comparison this bar exists to make. Height now carries the
+ * meaning as well as colour:
+ *
+ *   done, active   full-height solid  — it happened
+ *   pending        full-height hollow — not yet; outlined, not filled
+ *   skipped/missed a thin rule        — recorded, did not happen
+ *
+ * Three silhouettes, legible with no colour vision at all.
+ */
+export const SEGMENT_SHAPE: Record<
+  RoutineSegmentStatus,
+  'solid' | 'hollow' | 'thin'
+> = {
+  done: 'solid',
+  active: 'solid',
+  pending: 'hollow',
+  skipped: 'thin',
+  missed: 'thin',
+};
+
 type RoutineProgressCardProps = {
   routine: HomeRoutineProgress;
   onPress: () => void;
@@ -66,18 +91,28 @@ export function RoutineProgressCard({
       <View style={styles.segments}>
         {hasRoutine ? (
           segments.map(segment => (
-            <View
-              key={segment.id}
-              style={[
-                styles.segment,
-                { backgroundColor: SEGMENT_COLOR[segment.status] },
-              ]}
-            />
+            <View key={segment.id} style={styles.segmentSlot}>
+              <View
+                style={[
+                  styles.segment,
+                  SEGMENT_SHAPE[segment.status] === 'thin' &&
+                    styles.segmentThin,
+                  SEGMENT_SHAPE[segment.status] === 'hollow'
+                    ? {
+                        backgroundColor: colors.transparent,
+                        borderColor: SEGMENT_COLOR[segment.status],
+                      }
+                    : { backgroundColor: SEGMENT_COLOR[segment.status] },
+                ]}
+              />
+            </View>
           ))
         ) : (
           // One empty track, so the card keeps its height instead of
           // collapsing when there is nothing to show.
-          <View style={styles.segment} />
+          <View style={styles.segmentSlot}>
+            <View style={[styles.segment, styles.segmentEmpty]} />
+          </View>
         )}
       </View>
 
@@ -113,11 +148,25 @@ const styles = StyleSheet.create({
     gap: wp(5),
     marginTop: hp(12),
   },
-  segment: {
+  /** Fixed-height row so a thin segment does not shift its neighbours. */
+  segmentSlot: {
     flex: 1,
     height: hp(6),
+    justifyContent: 'center',
+  },
+  segment: {
+    height: hp(6),
     borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.transparent,
     backgroundColor: colors.progressTrack,
+  },
+  segmentThin: {
+    height: hp(2),
+  },
+  segmentEmpty: {
+    backgroundColor: colors.transparent,
+    borderColor: colors.progressTrack,
   },
   foot: {
     color: colors.textMuted,

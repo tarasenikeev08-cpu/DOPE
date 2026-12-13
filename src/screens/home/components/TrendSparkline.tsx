@@ -94,6 +94,13 @@ export function TrendSparkline({ points }: TrendSparklineProps) {
                 },
               ]}
             />
+            {/*
+              A SECOND CHANNEL for "today". Hue alone separated the current
+              bar from the rest by 1.46:1 in greyscale — visible, but not
+              reliably so at this width. The underline is a position cue and
+              needs no colour vision at all.
+            */}
+            {point.isCurrent ? <View style={styles.currentMark} /> : null}
           </View>
         );
       })}
@@ -102,6 +109,12 @@ export function TrendSparkline({ points }: TrendSparklineProps) {
 }
 
 const styles = StyleSheet.create({
+  currentMark: {
+    height: hp(2),
+    marginTop: hp(2),
+    borderRadius: radius.pill,
+    backgroundColor: colors.trendBarCurrent,
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'flex-end',

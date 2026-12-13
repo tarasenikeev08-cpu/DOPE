@@ -128,7 +128,11 @@ const styles = StyleSheet.create({
     // It is paired with the word "Listening", so it never carries the
     // meaning alone.
     borderColor: colors.danger,
-    backgroundColor: colors.surfaceSunken,
+    // surface, not surfaceSunken: the "Listening" label is danger-coloured
+    // and measured 4.27:1 on sunken — under the 4.5 floor. On surface it is
+    // 4.52:1. A live panel reading as raised rather than inset is also the
+    // more truthful depth for something that is happening right now.
+    backgroundColor: colors.surface,
   },
   panelHead: {
     flexDirection: 'row',

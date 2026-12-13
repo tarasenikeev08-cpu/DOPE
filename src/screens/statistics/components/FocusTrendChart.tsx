@@ -130,6 +130,12 @@ export function FocusTrendChart({ slots, average }: FocusTrendChartProps) {
                     },
                   ]}
                 />
+                {/*
+                  Same second channel as the Home sparkline: hue separated
+                  the latest bar from the rest by only 1.46:1 in greyscale.
+                  The underline marks it by position instead.
+                */}
+                {slot.isLatest ? <View style={styles.latestMark} /> : null}
               </View>
             );
           })}
@@ -161,6 +167,12 @@ export function FocusTrendChart({ slots, average }: FocusTrendChartProps) {
 }
 
 const styles = StyleSheet.create({
+  latestMark: {
+    height: hp(2),
+    marginTop: hp(2),
+    borderRadius: radius.pill,
+    backgroundColor: colors.trendBarCurrent,
+  },
   plot: {
     justifyContent: 'flex-end',
   },

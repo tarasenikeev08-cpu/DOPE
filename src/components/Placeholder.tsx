@@ -139,7 +139,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   buttonPrimary: {
-    backgroundColor: colors.accent,
+    backgroundColor: colors.accentFill,
   },
   buttonGhost: {
     backgroundColor: colors.transparent,
