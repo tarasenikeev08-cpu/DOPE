@@ -60,11 +60,16 @@ export function BlockStatusCard({ blocker, onPress }: BlockStatusCardProps) {
       {/* Unclamped: this line IS the status, so it must stay readable. */}
       <Text style={styles.headline}>{copy.headline}</Text>
 
+      {/*
+        Two lines each, not one: these share the card's width, so each gets
+        about 27 characters on a line — less than either string needs, and
+        less still at any Dynamic Type above the default.
+      */}
       <View style={styles.footRow}>
-        <Text style={styles.foot} numberOfLines={1}>
+        <Text style={styles.foot} numberOfLines={2}>
           {copy.detail}
         </Text>
-        <Text style={styles.foot} numberOfLines={1}>
+        <Text style={[styles.foot, styles.footEnd]} numberOfLines={2}>
           {intentLabel}
         </Text>
       </View>
@@ -102,7 +107,7 @@ const styles = StyleSheet.create({
   },
   footRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
     marginTop: hp(6),
     gap: spacing.md,
@@ -110,6 +115,10 @@ const styles = StyleSheet.create({
   foot: {
     color: colors.textMuted,
     fontSize: wp(typography.fontSize.micro),
+    lineHeight: wp(typography.fontSize.micro) * typography.lineHeight.snug,
     flexShrink: 1,
+  },
+  footEnd: {
+    textAlign: 'right',
   },
 });

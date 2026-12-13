@@ -10,7 +10,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { Screen } from './layout/Screen';
 import { colors, radius, spacing, typography } from '../theme';
-import { hp, touchHeight } from '../utils/proportions';
+import { hp, touchHeight, wp } from '../utils/proportions';
 
 export type PlaceholderAction = {
   label: string;
@@ -90,21 +90,21 @@ const styles = StyleSheet.create({
   },
   eyebrow: {
     color: colors.accent,
-    fontSize: typography.fontSize.caption,
+    fontSize: wp(typography.fontSize.caption),
     fontWeight: typography.fontWeight.semibold,
     letterSpacing: typography.letterSpacing.wide,
     textTransform: 'uppercase',
   },
   title: {
     color: colors.textPrimary,
-    fontSize: typography.fontSize.h1,
+    fontSize: wp(typography.fontSize.h1),
     fontWeight: typography.fontWeight.bold,
     letterSpacing: typography.letterSpacing.tight,
   },
   description: {
     color: colors.textSecondary,
-    fontSize: typography.fontSize.body,
-    lineHeight: typography.fontSize.body * typography.lineHeight.normal,
+    fontSize: wp(typography.fontSize.body),
+    lineHeight: wp(typography.fontSize.body) * typography.lineHeight.normal,
   },
   gap: {
     flex: 1,
@@ -123,7 +123,7 @@ const styles = StyleSheet.create({
   } as ViewStyle,
   stubLabel: {
     color: colors.textMuted,
-    fontSize: typography.fontSize.label,
+    fontSize: wp(typography.fontSize.label),
     letterSpacing: typography.letterSpacing.wide,
     textTransform: 'uppercase',
   },
@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
   },
   buttonLabel: {
     color: colors.textOnAccent,
-    fontSize: typography.fontSize.body,
+    fontSize: wp(typography.fontSize.body),
     fontWeight: typography.fontWeight.semibold,
   },
   buttonLabelGhost: {

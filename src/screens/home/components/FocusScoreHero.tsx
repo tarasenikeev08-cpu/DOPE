@@ -75,8 +75,7 @@ type FocusScoreHeroProps = {
 };
 
 function describeState(focus: HomeFocusScore): string {
-  const { score, scoreRange, isWarmingUp, rangeLabel, footnote, trend } =
-    focus;
+  const { score, scoreRange, isWarmingUp, rangeLabel, footnote, trend } = focus;
   if (score === null) {
     return 'Focus score not calculated yet';
   }
@@ -96,11 +95,9 @@ function describeState(focus: HomeFocusScore): string {
     );
   }
   if (isWarmingUp) {
-    return (
-      `Focus score settling, ${score} out of 100. ${rangeLabel}. ${
-        footnote ?? ''
-      }`.trim()
-    );
+    return `Focus score settling, ${score} out of 100. ${rangeLabel}. ${
+      footnote ?? ''
+    }`.trim();
   }
   return `Focus score holding at ${score} out of 100${trendClause}. ${rangeLabel}.${
     footnote ? ` ${footnote}` : ''
@@ -190,31 +187,43 @@ export function FocusScoreHero({ focus }: FocusScoreHeroProps) {
         screen off the bottom. The value is also in the group's
         accessibilityLabel, so it is never size-dependent.
       */}
-      {showRange && scoreRange ? (
-        <View style={styles.rangeRow} testID="hero-range">
-          <Text style={styles.rangeNumeral} maxFontSizeMultiplier={1.3}>
-            {String(scoreRange.low)}
-          </Text>
-          <Text style={styles.rangeDash} maxFontSizeMultiplier={1.3}>
-            –
-          </Text>
-          <Text style={styles.rangeNumeral} maxFontSizeMultiplier={1.3}>
-            {String(scoreRange.high)}
-          </Text>
-        </View>
-      ) : (
-        <Animated.View style={collapseStyle} testID="hero-numeral">
-          <Text
-            style={[
-              styles.numeral,
-              isWarmingUp ? styles.numeralSettling : null,
-            ]}
-            maxFontSizeMultiplier={1.3}
-          >
-            {score === null ? '--' : String(score)}
-          </Text>
-        </Animated.View>
-      )}
+      {/*
+        ONE SLOT, BOTH STATES. The settled numeral is 98pt and the settling
+        range is 56pt, so letting each size its own box moved everything below
+        the hero by about 19pt at the reference size — a jolt of the whole
+        lower stack at the exact moment the collapse animates. The slot
+        reserves the taller of the two and bottom-aligns its contents, so the
+        numeral's baseline, the state word and every card below it stay put.
+
+        minHeight, not height: large Dynamic Type must be able to grow it.
+      */}
+      <View style={styles.numeralSlot}>
+        {showRange && scoreRange ? (
+          <View style={styles.rangeRow} testID="hero-range">
+            <Text style={styles.rangeNumeral} maxFontSizeMultiplier={1.3}>
+              {String(scoreRange.low)}
+            </Text>
+            <Text style={styles.rangeDash} maxFontSizeMultiplier={1.3}>
+              –
+            </Text>
+            <Text style={styles.rangeNumeral} maxFontSizeMultiplier={1.3}>
+              {String(scoreRange.high)}
+            </Text>
+          </View>
+        ) : (
+          <Animated.View style={collapseStyle} testID="hero-numeral">
+            <Text
+              style={[
+                styles.numeral,
+                isWarmingUp ? styles.numeralSettling : null,
+              ]}
+              maxFontSizeMultiplier={1.3}
+            >
+              {score === null ? '--' : String(score)}
+            </Text>
+          </Animated.View>
+        )}
+      </View>
 
       <Text
         style={[styles.state, isWarmingUp ? styles.stateSettling : null]}
@@ -262,6 +271,12 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: wp(typography.fontSize.micro),
   },
+  /** Reserves the settled numeral's height for both states. */
+  numeralSlot: {
+    minHeight: wp(typography.fontSize.hero) * 1.02,
+    justifyContent: 'flex-end',
+    marginTop: hp(2),
+  },
   numeral: {
     color: colors.accentText,
     fontSize: wp(typography.fontSize.hero),
@@ -270,7 +285,6 @@ const styles = StyleSheet.create({
     lineHeight: wp(typography.fontSize.hero) * 1.02,
     fontWeight: typography.fontWeight.thin,
     letterSpacing: typography.letterSpacing.hero,
-    marginTop: hp(2),
     ...typography.tabularNums,
   },
   /** A settled-looking single number that is still settling (raw value ≈ 50). */
@@ -280,7 +294,6 @@ const styles = StyleSheet.create({
   rangeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: hp(2),
   },
   rangeNumeral: {
     color: colors.settlingText,

@@ -56,7 +56,13 @@ declare module 'fs' {
 
 declare module 'path' {
   export function join(...parts: string[]): string;
+  export function relative(from: string, to: string): string;
+  export const sep: string;
 
-  const path: { join: typeof join };
+  const path: {
+    join: typeof join;
+    relative: typeof relative;
+    sep: typeof sep;
+  };
   export default path;
 }

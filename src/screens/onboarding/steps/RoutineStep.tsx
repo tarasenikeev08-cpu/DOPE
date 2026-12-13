@@ -170,7 +170,7 @@ const styles = StyleSheet.create({
     color: colors.textOnAccent,
     fontSize: wp(15),
     fontWeight: typography.fontWeight.bold,
-    lineHeight: wp(17),
+    lineHeight: wp(15) * typography.lineHeight.tight,
   },
   text: {
     flex: 1,

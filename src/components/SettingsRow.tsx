@@ -44,7 +44,11 @@ export function SettingsRow({
           {label}
         </Text>
         {detail ? (
-          <Text style={styles.detail} numberOfLines={2}>
+          // Three lines, not two: at 11px in this column two lines hold about
+          // 82 characters, and the rows that explain WHY something is
+          // unavailable do not fit in that. The row is minHeight-based, so it
+          // grows rather than clipping.
+          <Text style={styles.detail} numberOfLines={3}>
             {detail}
           </Text>
         ) : null}

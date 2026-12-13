@@ -59,7 +59,7 @@ export function SettingsScreen() {
           <Section label="Blocking">
             <SettingsRow
               label="Manage blocks"
-              detail="Not built yet. App blocking needs a native Screen Time module that does not exist in this build, and the Apple permission it depends on has not been applied for. Nothing for you to switch on."
+              detail="Not built yet. The native Screen Time module does not exist, and the Apple permission has not been applied for."
               value={blockingCopy().short}
               disabled
             />

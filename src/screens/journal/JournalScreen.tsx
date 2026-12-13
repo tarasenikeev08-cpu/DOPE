@@ -408,7 +408,11 @@ const styles = StyleSheet.create({
   status: {
     color: colors.textMuted,
     fontSize: wp(typography.fontSize.micro),
+    lineHeight: wp(typography.fontSize.micro) * typography.lineHeight.snug,
+    // Sits in the header row's right-hand slot: shrinks before the date does,
+    // and wraps toward the title rather than away from it.
     flexShrink: 1,
+    textAlign: 'right',
   },
   statusError: {
     color: colors.danger,
