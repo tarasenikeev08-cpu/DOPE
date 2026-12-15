@@ -159,7 +159,7 @@ describe('TrendsSection (wired to the real persistence layer)', () => {
       });
       await harness.data.journal.upsert({
         localDate: daysAgo(1),
-        urgeIntensity: 0,
+        urgeIntensity: 1,
         triggers: ['Stress', 'Boredom'],
       });
 
@@ -168,7 +168,7 @@ describe('TrendsSection (wired to the real persistence layer)', () => {
 
       expect(text).toContain('Stress comes up most');
       expect(text).toContain('From 3 check-ins');
-      expect(text).toContain('average urge 2.0'); // (4 + 2 + 0) / 3
+      expect(text).toContain('average urge 2.3'); // (4 + 2 + 1) / 3, 1 being none
       expect(text).toContain('Stress');
       expect(text).toContain('Tired');
     });

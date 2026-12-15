@@ -1,0 +1,361 @@
+/**
+ * The rating slider: continuous to the finger, whole numbers to the database.
+ *
+ * The pure mapping is tested directly; the component is tested through the
+ * handlers it actually installs, because react-test-renderer has no layout and
+ * cannot deliver a real gesture.
+ */
+import React from 'react';
+import ReactTestRenderer, { act } from 'react-test-renderer';
+import {
+  RATING_MAX,
+  RATING_MIN,
+  RatingSlider,
+  fractionForValue,
+  valueForFraction,
+} from '../components/RatingSlider';
+import { MIN_TOUCH_TARGET } from '../../../utils/proportions';
+
+type Instance = ReactTestRenderer.ReactTestInstance;
+
+const flatten = (style: unknown): Record<string, unknown> =>
+  Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
+
+function render(
+  props: Partial<React.ComponentProps<typeof RatingSlider>> = {},
+) {
+  const onChange = jest.fn();
+  const onClear = jest.fn();
+  let tree!: ReactTestRenderer.ReactTestRenderer;
+  act(() => {
+    tree = ReactTestRenderer.create(
+      <RatingSlider
+        label="Focus"
+        value={null}
+        anchorLabel="Scattered → Locked in"
+        onChange={onChange}
+        onClear={onClear}
+        {...props}
+      />,
+    );
+  });
+  return { tree, onChange, onClear };
+}
+
+function track(tree: ReactTestRenderer.ReactTestRenderer): Instance {
+  return tree.root.findAll(
+    node => node.props?.accessibilityRole === 'adjustable',
+    { deep: true },
+  )[0];
+}
+
+/**
+ * A synthetic touch PanResponder will accept.
+ *
+ * PanResponder reads the responder system's touch history to compute its
+ * centroid, so an event with only `locationX` on it throws on `touchBank`.
+ * The track's own handlers take their position from `locationX` and `pageX`,
+ * but the history still has to be well-formed for the wrapper to run.
+ */
+function touchEvent(x: number, timeStamp = 0) {
+  const touch = {
+    touchActive: true,
+    startPageX: x,
+    startPageY: 0,
+    currentPageX: x,
+    currentPageY: 0,
+    previousPageX: x,
+    previousPageY: 0,
+    startTimeStamp: timeStamp,
+    currentTimeStamp: timeStamp,
+    previousTimeStamp: timeStamp,
+  };
+  return {
+    nativeEvent: {
+      locationX: x,
+      locationY: 0,
+      pageX: x,
+      pageY: 0,
+      identifier: 1,
+      timestamp: timeStamp,
+      touches: [
+        { identifier: 1, pageX: x, pageY: 0, locationX: x, locationY: 0 },
+      ],
+      changedTouches: [],
+      target: 1,
+    },
+    touchHistory: {
+      touchBank: [undefined, touch],
+      numberActiveTouches: 1,
+      indexOfSingleActiveTouch: 1,
+      mostRecentTimeStamp: timeStamp,
+    },
+  };
+}
+
+/** Lays the track out and delivers a touch at `x` within it. */
+async function touchAt(
+  tree: ReactTestRenderer.ReactTestRenderer,
+  x: number,
+  width = 300,
+) {
+  const node = track(tree);
+  await act(async () => {
+    node.props.onLayout({ nativeEvent: { layout: { width } } });
+  });
+  await act(async () => {
+    node.props.onStartShouldSetResponder?.(touchEvent(x));
+    node.props.onResponderGrant?.(touchEvent(x));
+  });
+}
+
+describe('the value mapping', () => {
+  it('puts the floor at the left edge and the ceiling at the right', () => {
+    expect(fractionForValue(RATING_MIN)).toBe(0);
+    expect(fractionForValue(RATING_MAX)).toBe(1);
+  });
+
+  it('round-trips every whole number on the scale', () => {
+    for (let rating = RATING_MIN; rating <= RATING_MAX; rating += 1) {
+      expect(valueForFraction(fractionForValue(rating))).toBe(rating);
+    }
+  });
+
+  it('rounds a continuous position to the nearest whole number', () => {
+    // The thumb can sit anywhere; the value cannot. Half of one step either
+    // side of 5's position still reads 5.
+    const fifth = fractionForValue(5);
+    const halfStep = 0.5 / (RATING_MAX - RATING_MIN);
+    expect(valueForFraction(fifth)).toBe(5);
+    expect(valueForFraction(fifth + halfStep * 0.9)).toBe(5);
+    expect(valueForFraction(fifth - halfStep * 0.9)).toBe(5);
+    // Past the halfway mark it becomes the next number up.
+    expect(valueForFraction(fifth + halfStep * 1.1)).toBe(6);
+  });
+
+  it('never leaves the scale, whatever position it is given', () => {
+    for (const fraction of [-5, -0.0001, 1.0001, 99, Number.MAX_SAFE_INTEGER]) {
+      const value = valueForFraction(fraction);
+      expect(value).toBeGreaterThanOrEqual(RATING_MIN);
+      expect(value).toBeLessThanOrEqual(RATING_MAX);
+    }
+  });
+
+  it('only ever yields whole numbers', () => {
+    for (let i = 0; i <= 200; i += 1) {
+      expect(Number.isInteger(valueForFraction(i / 200))).toBe(true);
+    }
+  });
+});
+
+describe('unset is a real state', () => {
+  it('reports "Not rated" rather than parking on a default', () => {
+    const { tree } = render({ value: null });
+    const value = track(tree).props.accessibilityValue;
+    expect(value.text).toBe('Not rated');
+    expect(value.now).toBeUndefined();
+  });
+
+  it('shows no thumb until there is a value', () => {
+    const unset = render({ value: null });
+    expect(
+      unset.tree.root.findAllByProps({ testID: 'rating-thumb-focus' }),
+    ).toHaveLength(0);
+
+    const set = render({ value: 4 });
+    expect(
+      set.tree.root.findAllByProps({ testID: 'rating-thumb-focus' }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('offers Clear only once there is something to clear', () => {
+    const unset = render({ value: null });
+    expect(
+      unset.tree.root.findAll(
+        node => node.props?.accessibilityLabel === 'Clear focus rating',
+        { deep: true },
+      ),
+    ).toHaveLength(0);
+
+    const set = render({ value: 4 });
+    const clear = set.tree.root.findAll(
+      node => node.props?.accessibilityLabel === 'Clear focus rating',
+      { deep: true },
+    );
+    expect(clear.length).toBeGreaterThan(0);
+    act(() => clear[0].props.onPress());
+    expect(set.onClear).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a touch on the track', () => {
+  it('sets a value from unset in ONE gesture, as a tap used to', () => {
+    // The check-in has to stay fast: setting a rating must not cost more than
+    // the single tap the old boxes needed.
+    const { tree, onChange } = render({ value: null });
+    return touchAt(tree, 0, 300).then(() => {
+      expect(onChange).toHaveBeenCalledWith(RATING_MIN);
+      expect(onChange).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('maps the far end of the track to the top of the scale', async () => {
+    const { tree, onChange } = render({ value: null });
+    await touchAt(tree, 300, 300);
+    expect(onChange).toHaveBeenCalledWith(RATING_MAX);
+  });
+
+  it('reports a whole number, never the raw position', async () => {
+    const { tree, onChange } = render({ value: null });
+    // Deliberately between two steps.
+    await touchAt(tree, 147, 300);
+    const reported = onChange.mock.calls.map(call => call[0]);
+    expect(reported.every(Number.isInteger)).toBe(true);
+  });
+
+  it('says nothing while the finger stays inside one step', async () => {
+    // This is what stops the control feeling notched AND stops it writing to
+    // the form on every frame.
+    const { tree, onChange } = render({ value: 6 });
+    const node = track(tree);
+    await act(async () => {
+      node.props.onLayout({ nativeEvent: { layout: { width: 300 } } });
+    });
+    const atSix = fractionForValue(6) * 300;
+    await act(async () => {
+      node.props.onResponderGrant?.(touchEvent(atSix));
+    });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('ignores a touch before the track has been laid out', async () => {
+    // Width 0 would divide by zero and report NaN into the form.
+    const { tree, onChange } = render({ value: null });
+    const node = track(tree);
+    await act(async () => {
+      node.props.onResponderGrant?.(touchEvent(10));
+    });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('does not respond at all while disabled', () => {
+    const { tree } = render({ value: 4, disabled: true });
+    expect(track(tree).props.onStartShouldSetResponder?.()).toBeFalsy();
+  });
+});
+
+describe('not everyone can drag', () => {
+  it('exposes increment and decrement as real actions', () => {
+    const { tree } = render({ value: 5 });
+    expect(track(tree).props.accessibilityActions).toEqual([
+      { name: 'increment', label: 'Increase' },
+      { name: 'decrement', label: 'Decrease' },
+    ]);
+  });
+
+  it('steps by one in each direction', () => {
+    const { tree, onChange } = render({ value: 5 });
+    act(() => {
+      track(tree).props.onAccessibilityAction({
+        nativeEvent: { actionName: 'increment' },
+      });
+    });
+    expect(onChange).toHaveBeenLastCalledWith(6);
+
+    const down = render({ value: 5 });
+    act(() => {
+      track(down.tree).props.onAccessibilityAction({
+        nativeEvent: { actionName: 'decrement' },
+      });
+    });
+    expect(down.onChange).toHaveBeenLastCalledWith(4);
+  });
+
+  it('enters at the floor from unset, whichever way the first swipe went', () => {
+    for (const actionName of ['increment', 'decrement']) {
+      const { tree, onChange } = render({ value: null });
+      act(() => {
+        track(tree).props.onAccessibilityAction({
+          nativeEvent: { actionName },
+        });
+      });
+      expect(onChange).toHaveBeenCalledWith(RATING_MIN);
+    }
+  });
+
+  it('stops at both ends instead of reporting off the scale', () => {
+    const top = render({ value: RATING_MAX });
+    act(() => {
+      track(top.tree).props.onAccessibilityAction({
+        nativeEvent: { actionName: 'increment' },
+      });
+    });
+    expect(top.onChange).not.toHaveBeenCalled();
+
+    const bottom = render({ value: RATING_MIN });
+    act(() => {
+      track(bottom.tree).props.onAccessibilityAction({
+        nativeEvent: { actionName: 'decrement' },
+      });
+    });
+    expect(bottom.onChange).not.toHaveBeenCalled();
+  });
+
+  it('ignores accessibility actions while disabled', () => {
+    const { tree, onChange } = render({ value: 5, disabled: true });
+    act(() => {
+      track(tree).props.onAccessibilityAction({
+        nativeEvent: { actionName: 'increment' },
+      });
+    });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('reads the value back, with the scale, and carries the anchor as a hint', () => {
+    const { tree } = render({ value: 7 });
+    const node = track(tree);
+    expect(node.props.accessibilityValue).toEqual({
+      min: RATING_MIN,
+      max: RATING_MAX,
+      now: 7,
+      text: `7 of ${RATING_MAX}`,
+    });
+    expect(node.props.accessibilityLabel).toBe('Focus');
+    expect(node.props.accessibilityHint).toBe('Scattered → Locked in');
+  });
+});
+
+describe('the touch target', () => {
+  it('is a full 44pt tall even though the track is a hairline', () => {
+    // Absolute, not proportional: a finger is the same size on every phone.
+    const { tree } = render({ value: 4 });
+    const style = flatten(track(tree).props.style);
+    expect(style.minHeight).toBe(MIN_TOUCH_TARGET);
+    expect(MIN_TOUCH_TARGET).toBeGreaterThanOrEqual(44);
+  });
+
+  it('gives Clear a hit area past 44pt without adding a row', () => {
+    const { tree } = render({ value: 4 });
+    const clear = tree.root.findAll(
+      node => node.props?.accessibilityLabel === 'Clear focus rating',
+      { deep: true },
+    )[0];
+    const slop = clear.props.hitSlop;
+    // ~11pt of text plus the slop has to clear the minimum vertically.
+    expect(slop.top + slop.bottom + 11).toBeGreaterThanOrEqual(
+      MIN_TOUCH_TARGET,
+    );
+  });
+});
+
+describe('the whole journal uses one scale', () => {
+  it('is 1 to 10, and urges are not a special case', () => {
+    expect([RATING_MIN, RATING_MAX]).toEqual([1, 10]);
+    for (const label of ['Mood', 'Focus', 'Urges']) {
+      const { tree } = render({ label, value: 1 });
+      expect(track(tree).props.accessibilityValue).toEqual(
+        expect.objectContaining({ min: 1, max: 10, now: 1 }),
+      );
+    }
+  });
+});

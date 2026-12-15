@@ -19,6 +19,10 @@ import {
   type FocusScoreComponentId,
   type FocusScoreInputs,
 } from '../focusScore';
+import {
+  RATING_MAX,
+  RATING_MIN,
+} from '../../screens/journal/components/RatingSlider';
 
 const MINUTE = 60_000;
 
@@ -43,6 +47,10 @@ function inputs(over: Partial<FocusScoreInputs> = {}): FocusScoreInputs {
   };
 }
 
+/** The journal scale, named so the assertions below read as arithmetic. */
+const RATING_FLOOR = 1;
+const RATING_CEILING = 10;
+
 /** An established soundwave practice of 30 minutes a day. */
 const PRACTICE = { hasFocusPractice: true, typicalFocusMinutes: 30 } as const;
 
@@ -52,8 +60,8 @@ const PERFECT = inputs({
   completedBlocks: 4,
   ...PRACTICE,
   focusMs: 30 * MINUTE,
-  journalFocusRating: 5,
-  journalUrgeIntensity: 0,
+  journalFocusRating: 10,
+  journalUrgeIntensity: 1,
 });
 
 /** The same day with every available input at its worst. */
@@ -63,7 +71,7 @@ const WORST = inputs({
   ...PRACTICE,
   focusMs: 0,
   journalFocusRating: 1,
-  journalUrgeIntensity: 5,
+  journalUrgeIntensity: 10,
 });
 
 function score(over: Partial<FocusScoreInputs> = {}): number {
@@ -212,21 +220,21 @@ describe('each input in isolation', () => {
   });
 
   it('reported focus pushes the score up, monotonically', () => {
-    const scores = [1, 2, 3, 4, 5].map(rating =>
+    const scores = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(rating =>
       score({ journalFocusRating: rating }),
     );
 
     expect(scores).toEqual([...scores].sort((a, b) => a - b));
-    expect(scores[0]).toBeLessThan(scores[4]);
+    expect(scores[0]).toBeLessThan(scores[9]);
   });
 
   it('reported urges push the score DOWN, monotonically', () => {
-    const scores = [0, 1, 2, 3, 4, 5].map(urges =>
+    const scores = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(urges =>
       score({ journalUrgeIntensity: urges }),
     );
 
     expect(scores).toEqual([...scores].sort((a, b) => b - a));
-    expect(scores[0]).toBeGreaterThan(scores[5]);
+    expect(scores[0]).toBeGreaterThan(scores[9]);
   });
 
   it('holds everything else still while one input moves', () => {
@@ -235,8 +243,8 @@ describe('each input in isolation', () => {
       scheduledBlocks: 2,
       ...PRACTICE,
       focusMs: 30 * MINUTE,
-      journalFocusRating: 3,
-      journalUrgeIntensity: 2,
+      journalFocusRating: 5,
+      journalUrgeIntensity: 4,
     };
     const worse = score({ ...base, completedBlocks: 0 });
     const better = score({ ...base, completedBlocks: 2 });
@@ -303,7 +311,7 @@ describe('missing data is absent, not zero', () => {
         ...PRACTICE,
         focusMs: 60 * MINUTE,
         journalFocusRating: 1,
-        journalUrgeIntensity: 5,
+        journalUrgeIntensity: 10,
       }),
     )!;
     const withoutCheckIn = scoreDay(
@@ -362,8 +370,8 @@ describe('missing data is absent, not zero', () => {
       inputs({
         scheduledBlocks: 3,
         completedBlocks: 3,
-        journalFocusRating: 5,
-        journalUrgeIntensity: 0,
+        journalFocusRating: 10,
+        journalUrgeIntensity: 1,
       }),
     )!;
 
@@ -426,12 +434,16 @@ describe('missing data is absent, not zero', () => {
     expect(focus.note).toMatch(/not enough soundwave sessions/i);
   });
 
-  it('counts a zero urge rating as reported, not as missing', () => {
-    const result = scoreDay(inputs({ journalUrgeIntensity: 0 }))!;
+  it('counts "no urges" as reported, not as missing', () => {
+    // The floor of the scale is 1 now, not 0, and it still means "none": the
+    // sub-score is a full 1, and the component is PRESENT rather than absent.
+    // The trap this guards is treating the best possible answer as no answer,
+    // which would quietly drop the component's weight.
+    const result = scoreDay(inputs({ journalUrgeIntensity: 1 }))!;
     const urges = contribution(result, 'journalUrges');
 
     expect(urges.state).toBe('present');
-    expect(urges.rawValue).toBe(0);
+    expect(urges.rawValue).toBe(1);
     expect(urges.subScore).toBe(1);
   });
 });
@@ -687,5 +699,127 @@ describe('the breakdown explains the number', () => {
   it('does not include mood, which is collected but deliberately unscored', () => {
     const ids = scoreDay(PERFECT)!.contributions.map(part => part.id);
     expect(ids.join(' ')).not.toMatch(/mood/i);
+  });
+});
+
+/**
+ * SELF-REPORT'S INFLUENCE DID NOT CHANGE WHEN THE SCALE WIDENED.
+ *
+ * A ten-point scale looks like more weight and is not. These tests are the
+ * arithmetic behind that claim, pinned so a future change to the bounds or the
+ * weights cannot quietly shift the balance between what a user DID and what
+ * they SAID about it.
+ */
+describe('a wider scale does not give self-report more say', () => {
+  /** A full day of objective behaviour, with the journal varied on top. */
+  const objectivelyPerfect = {
+    scheduledBlocks: 4,
+    completedBlocks: 4,
+    ...PRACTICE,
+    focusMs: 30 * MINUTE,
+  };
+
+  it('swings the score by the same 28 points, best journal to worst', () => {
+    // 0.15 + 0.10 = 0.25 of the total, exactly as before. The ceiling of
+    // self-report's influence is a property of the WEIGHTS, which this change
+    // did not touch, not of how many boxes the scale has.
+    const best = score({
+      ...objectivelyPerfect,
+      journalFocusRating: RATING_CEILING,
+      journalUrgeIntensity: RATING_FLOOR,
+    });
+    const worst = score({
+      ...objectivelyPerfect,
+      journalFocusRating: RATING_FLOOR,
+      journalUrgeIntensity: RATING_CEILING,
+    });
+
+    expect(best).toBe(100);
+    expect(worst).toBe(72);
+    expect(best - worst).toBe(28);
+  });
+
+  it('makes each individual answer LESS decisive, not more', () => {
+    // Nine intervals instead of four, so one step is worth less of the score.
+    // The ladder from the floor to the ceiling is the component's whole share
+    // either way; what changed is how many steps it is divided into.
+    const steps = [];
+    for (let rating = RATING_FLOOR; rating < RATING_CEILING; rating += 1) {
+      steps.push(
+        score({ ...objectivelyPerfect, journalFocusRating: rating + 1 }) -
+          score({ ...objectivelyPerfect, journalFocusRating: rating }),
+      );
+    }
+    const total = steps.reduce((a, b) => a + b, 0);
+    const mean = total / steps.length;
+
+    // The ladder is worth 19 points on this day either way — that total is the
+    // component's share and it did not move. What moved is how finely it is
+    // cut: nine steps of 2.1 instead of four of 4.75.
+    expect(total).toBe(19);
+    expect(mean).toBeCloseTo(19 / 9, 5);
+    expect(mean).toBeLessThan(19 / 4);
+
+    // Individual steps come out 1, 2 or 3 because the score is displayed as a
+    // whole number and the rounding boundaries do not line up with the rating
+    // boundaries. That is an artefact of rounding, not of the weighting.
+    for (const stepSize of steps) {
+      expect(stepSize).toBeGreaterThanOrEqual(1);
+      expect(stepSize).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it('can no longer report exactly neutral, which is the one real asymmetry', () => {
+    // On 1–5 the middle was 3, which normalised to exactly 0.5. The middle of
+    // 1–10 is 5.5, so the nearest answers straddle it. The gap is under one
+    // score point and it applies to everyone equally.
+    const below = contribution(
+      scoreDay(inputs({ journalFocusRating: 5 }))!,
+      'journalFocus',
+    ).subScore!;
+    const above = contribution(
+      scoreDay(inputs({ journalFocusRating: 6 }))!,
+      'journalFocus',
+    ).subScore!;
+
+    expect(below).toBeLessThan(0.5);
+    expect(above).toBeGreaterThan(0.5);
+    expect(below).toBeCloseTo(4 / 9, 5);
+    expect(above).toBeCloseTo(5 / 9, 5);
+  });
+
+  it('still maps the floor and ceiling to a clean 0 and 1', () => {
+    // Whatever the bounds, the sub-score has to span the full 0–1 or the
+    // component's weight is silently reduced.
+    for (const [rating, expected] of [
+      [RATING_FLOOR, 0],
+      [RATING_CEILING, 1],
+    ] as const) {
+      expect(
+        contribution(
+          scoreDay(inputs({ journalFocusRating: rating }))!,
+          'journalFocus',
+        ).subScore,
+      ).toBe(expected);
+    }
+    // Urges are inverted: the floor is the GOOD end.
+    expect(
+      contribution(
+        scoreDay(inputs({ journalUrgeIntensity: RATING_FLOOR }))!,
+        'journalUrges',
+      ).subScore,
+    ).toBe(1);
+    expect(
+      contribution(
+        scoreDay(inputs({ journalUrgeIntensity: RATING_CEILING }))!,
+        'journalUrges',
+      ).subScore,
+    ).toBe(0);
+  });
+
+  it('agrees with the scale the Journal screen actually offers', () => {
+    // The engine's bounds and the slider's are two declarations of one fact.
+    // If they drift, every sub-score is quietly wrong.
+    expect([RATING_FLOOR, RATING_CEILING]).toEqual([RATING_MIN, RATING_MAX]);
   });
 });

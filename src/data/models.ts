@@ -15,9 +15,11 @@ export type Rating = 1 | 2 | 3 | 4 | 5;
 export type JournalEntry = {
   localDate: LocalDate;
   /** Every field is optional: the check-in is skippable. */
+  /** Whole number 1–10, or null when not reported. */
   mood: number | null;
+  /** Whole number 1–10, or null when not reported. */
   focusRating: number | null;
-  /** Craving / urge intensity, 0–5. */
+  /** Craving / urge intensity, 1–10, where 1 is none. Null when not reported. */
   urgeIntensity: number | null;
   /** Free-form trigger tags, e.g. ['boredom', 'commute']. */
   triggers: string[];

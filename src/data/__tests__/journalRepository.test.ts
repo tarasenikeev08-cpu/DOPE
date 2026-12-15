@@ -98,21 +98,32 @@ describe('JournalRepository', () => {
 
   describe('validation', () => {
     it('rejects out-of-range ratings', async () => {
-      await expect(harness.data.journal.upsert({ mood: 0 })).rejects.toThrow(
-        RangeError,
-      );
-      await expect(harness.data.journal.upsert({ mood: 6 })).rejects.toThrow(
-        RangeError,
-      );
-      await expect(
-        harness.data.journal.upsert({ focusRating: 9 }),
-      ).rejects.toThrow(RangeError);
-      await expect(
-        harness.data.journal.upsert({ urgeIntensity: -1 }),
-      ).rejects.toThrow(RangeError);
-      await expect(
-        harness.data.journal.upsert({ urgeIntensity: 6 }),
-      ).rejects.toThrow(RangeError);
+      // 1–10 on every rating since migration 003. Urges included: 0 used to be
+      // their floor and is now below it, because the slider has no zero and 1
+      // is what "none" means.
+      for (const bad of [0, 11, -1, 100]) {
+        await expect(harness.data.journal.upsert({ mood: bad })).rejects.toThrow(
+          RangeError,
+        );
+        await expect(
+          harness.data.journal.upsert({ focusRating: bad }),
+        ).rejects.toThrow(RangeError);
+        await expect(
+          harness.data.journal.upsert({ urgeIntensity: bad }),
+        ).rejects.toThrow(RangeError);
+      }
+    });
+
+    it('accepts the whole 1-10 range on every rating', async () => {
+      for (let rating = 1; rating <= 10; rating += 1) {
+        await expect(
+          harness.data.journal.upsert({
+            mood: rating,
+            focusRating: rating,
+            urgeIntensity: rating,
+          }),
+        ).resolves.toBeDefined();
+      }
     });
 
     it('rejects non-integer ratings', async () => {
@@ -337,7 +348,7 @@ describe('JournalRepository', () => {
       });
       await harness.data.journal.upsert({
         localDate: '2026-06-12',
-        urgeIntensity: 0,
+        urgeIntensity: 1,
         triggers: ['Boredom', 'Stress'],
       });
       // An entry with no tags and no urge rating at all.
@@ -393,8 +404,9 @@ describe('JournalRepository', () => {
         '2026-06-10',
         '2026-06-13',
       );
-      // (4 + 2 + 0) / 3 — the untagged entry recorded no urge value at all.
-      expect(summary.averageUrgeIntensity).toBeCloseTo(2, 5);
+      // (4 + 2 + 1) / 3 — the untagged entry recorded no urge value at all,
+      // and the former 0 is now 1, which is what "none" means on this scale.
+      expect(summary.averageUrgeIntensity).toBeCloseTo(7 / 3, 5);
     });
 
     it('is empty and null-averaged for a range with no entries', async () => {

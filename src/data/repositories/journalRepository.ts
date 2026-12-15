@@ -96,17 +96,19 @@ export function createJournalRepository({
 
       // Validate before touching the database so errors are about the input,
       // not a CHECK constraint.
-      const mood = assertIntInRange(input.mood, 1, 5, 'mood');
+      // 1–10 on every rating, matching the sliders and the CHECK constraints
+      // from migration 003. Urges start at 1, where 1 means none.
+      const mood = assertIntInRange(input.mood, 1, 10, 'mood');
       const focusRating = assertIntInRange(
         input.focusRating,
         1,
-        5,
+        10,
         'focusRating',
       );
       const urgeIntensity = assertIntInRange(
         input.urgeIntensity,
-        0,
-        5,
+        1,
+        10,
         'urgeIntensity',
       );
 

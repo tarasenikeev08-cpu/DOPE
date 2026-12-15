@@ -476,7 +476,7 @@ describe('the Focus Score engine against real SQLite', () => {
         await harness.data.journal.upsert({
           localDate: date,
           focusRating: 5,
-          urgeIntensity: 0,
+          urgeIntensity: 1,
         });
       }
       // Then a week of nothing kept, still checking in honestly.
@@ -514,7 +514,9 @@ describe('the Focus Score engine against real SQLite', () => {
         return (await recomputeFocusScore(harness.data))!;
       };
 
-      const flawless = await journalEveryDay(5, 0);
+      // Best possible self-report on the 1–10 scale: focus at the ceiling,
+      // urges at the floor, where 1 means none.
+      const flawless = await journalEveryDay(10, 1);
 
       expect(flawless.warmUpFactor).toBe(1);
       // No routine and no soundwave practice, so the journal is all there is:
@@ -523,10 +525,17 @@ describe('the Focus Score engine against real SQLite', () => {
       expect(flawless.isProvisional).toBe(true);
       expect(flawless.score).toBe(69);
 
-      // Still sensitive, and symmetric about the neutral point.
-      const struggling = await journalEveryDay(2, 4);
+      // Still sensitive. A poor-but-not-worst day: focus near the floor,
+      // urges past the middle.
+      //
+      //   focus  (3 - 1) / 9           = 0.222
+      //   urges  1 - (7 - 1) / 9       = 0.333
+      //   raw    100 x (0.15 x 0.222 + 0.10 x 0.333) / 0.25  = 26.7
+      //   breadth 0.25 / 0.65          = 0.385
+      //   score  50 + (26.7 - 50) x 0.385                    = 41
+      const struggling = await journalEveryDay(3, 7);
       expect(struggling.score).toBeLessThan(50);
-      expect(struggling.score).toBe(40);
+      expect(struggling.score).toBe(41);
     });
 
     it('a partial day is scored on what is known, not on what is missing', async () => {

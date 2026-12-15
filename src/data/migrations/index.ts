@@ -10,10 +10,12 @@
 import type { Migration } from './types';
 import { migration001InitialSchema } from './001_initialSchema';
 import { migration002Activities } from './002_activities';
+import { migration003RatingScale } from './003_ratingScale';
 
 export const MIGRATIONS: readonly Migration[] = [
   migration001InitialSchema,
   migration002Activities,
+  migration003RatingScale,
 ];
 
 /** Highest schema version this build understands. */

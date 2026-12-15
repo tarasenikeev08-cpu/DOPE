@@ -155,6 +155,44 @@ function pressableByLabel(root: Instance, label: string): Instance {
   return matches[matches.length - 1];
 }
 
+/**
+ * Finds a rating slider by its accessible label.
+ *
+ * Ratings are a continuous slider now, so there is no "Focus 5" button to
+ * press. This drives the slider the way a VoiceOver user does — through its
+ * increment action — which means the end-to-end test also proves the
+ * accessible path works, not just the drag.
+ */
+function sliderByLabel(root: Instance, label: string): Instance {
+  const matches = root.findAll(
+    node =>
+      node.props?.accessibilityRole === 'adjustable' &&
+      node.props?.accessibilityLabel === label &&
+      typeof node.props?.onAccessibilityAction === 'function',
+    { deep: true },
+  );
+  if (matches.length === 0) {
+    throw new Error(`no adjustable labelled "${label}"`);
+  }
+  return matches[matches.length - 1];
+}
+
+/** One increment per step. From unset, the first lands on 1. */
+async function incrementTo(
+  root: Instance,
+  label: string,
+  target: number,
+): Promise<void> {
+  for (let step = 0; step < target; step += 1) {
+    const slider = sliderByLabel(root, label);
+    await ReactTestRenderer.act(async () => {
+      slider.props.onAccessibilityAction({
+        nativeEvent: { actionName: 'increment' },
+      });
+    });
+  }
+}
+
 describe('Focus Score, end to end through the app', () => {
   let harness: TestDataLayer;
   let tree: ReactTestRenderer.ReactTestRenderer;
@@ -338,9 +376,7 @@ describe('Focus Score, end to end through the app', () => {
     });
     await flush();
 
-    await ReactTestRenderer.act(async () => {
-      pressableByLabel(root, 'Focus 5').props.onPress();
-    });
+    await incrementTo(root, 'Focus', 5);
     await ReactTestRenderer.act(async () => {
       pressableByLabel(root, 'Save check-in').props.onPress();
     });

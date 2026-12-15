@@ -6,7 +6,7 @@ import {
   formatClockTime,
   formsEqual,
   isFormEmpty,
-  setRating,
+  normaliseRating,
   toggleTrigger,
 } from '../journalForm';
 
@@ -76,7 +76,7 @@ describe('isFormEmpty', () => {
   it('is true only when nothing has been entered', () => {
     expect(isFormEmpty(EMPTY_FORM)).toBe(true);
     expect(isFormEmpty({ ...EMPTY_FORM, mood: 1 })).toBe(false);
-    expect(isFormEmpty({ ...EMPTY_FORM, urgeIntensity: 0 })).toBe(false);
+    expect(isFormEmpty({ ...EMPTY_FORM, urgeIntensity: 1 })).toBe(false);
     expect(isFormEmpty({ ...EMPTY_FORM, triggers: ['Tired'] })).toBe(false);
     expect(isFormEmpty({ ...EMPTY_FORM, note: 'x' })).toBe(false);
     expect(isFormEmpty({ ...EMPTY_FORM, note: '   ' })).toBe(true);
@@ -98,26 +98,53 @@ describe('formsEqual (drives the dirty state)', () => {
   });
 
   it('treats urge 0 as different from unset', () => {
-    expect(formsEqual(EMPTY_FORM, { ...EMPTY_FORM, urgeIntensity: 0 })).toBe(
+    expect(formsEqual(EMPTY_FORM, { ...EMPTY_FORM, urgeIntensity: 1 })).toBe(
       false,
     );
   });
 });
 
-describe('toggleTrigger / setRating', () => {
+describe('toggleTrigger', () => {
   it('adds then removes a tag', () => {
     const once = toggleTrigger(EMPTY_FORM, 'Tired');
     expect(once.triggers).toEqual(['Tired']);
     expect(toggleTrigger(once, 'Tired').triggers).toEqual([]);
   });
+});
 
-  it('clears a rating when the selected value is tapped again', () => {
-    expect(setRating(null, 3)).toBe(3);
-    expect(setRating(3, 4)).toBe(4);
-    expect(setRating(3, 3)).toBeNull();
-    // 0 is a real urge value, not "unset"
-    expect(setRating(null, 0)).toBe(0);
-    expect(setRating(0, 0)).toBeNull();
+describe('normaliseRating', () => {
+  // `setRating` lived here and meant "tapping the chosen box again clears it".
+  // There is no box to tap twice on a slider; clearing is its own control and
+  // the form simply takes null. What is left is a boundary guard.
+
+  it('passes a whole number inside the scale straight through', () => {
+    for (let rating = 1; rating <= 10; rating += 1) {
+      expect(normaliseRating(rating)).toBe(rating);
+    }
+  });
+
+  it('keeps null as null — an unrated day stays unrated', () => {
+    expect(normaliseRating(null)).toBeNull();
+  });
+
+  it('rounds to a whole number, because only whole numbers are stored', () => {
+    expect(normaliseRating(4.4)).toBe(4);
+    expect(normaliseRating(4.5)).toBe(5);
+    expect(normaliseRating(9.99)).toBe(10);
+  });
+
+  it('clamps to the scale rather than letting the repository reject it', () => {
+    // An entry written by an older build, or an accessibility action racing
+    // the bounds, should land inside the scale instead of throwing at save.
+    expect(normaliseRating(0)).toBe(1);
+    expect(normaliseRating(-20)).toBe(1);
+    expect(normaliseRating(11)).toBe(10);
+    expect(normaliseRating(1000)).toBe(10);
+  });
+
+  it('treats a non-finite value as no rating at all', () => {
+    expect(normaliseRating(Number.NaN)).toBeNull();
+    expect(normaliseRating(Number.POSITIVE_INFINITY)).toBeNull();
   });
 });
 

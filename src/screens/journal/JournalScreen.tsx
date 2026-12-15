@@ -51,7 +51,7 @@ import { toLocalDate } from '../../data/time/localDay';
 import { colors, radius, spacing, typography } from '../../theme';
 import { hp, wp } from '../../utils/proportions';
 import { formatLocalDateLabel } from '../../utils/formatDate';
-import { RatingScale } from './components/RatingScale';
+import { RatingSlider } from './components/RatingSlider';
 import { TriggerTags } from './components/TriggerTags';
 import {
   EMPTY_FORM,
@@ -60,7 +60,6 @@ import {
   formatClockTime,
   formsEqual,
   NOTE_MAX_LENGTH,
-  setRating,
   toggleTrigger,
   TRIGGER_OPTIONS,
   type JournalForm,
@@ -234,43 +233,31 @@ export function JournalScreen() {
           />
 
           <View style={styles.fields}>
-            <RatingScale
+            <RatingSlider
               label="Mood"
               value={form.mood}
-              min={1}
-              max={5}
               anchorLabel="Low → High"
-              onChange={step =>
-                updateForm({ ...form, mood: setRating(form.mood, step) })
-              }
+              onChange={rating => updateForm({ ...form, mood: rating })}
+              onClear={() => updateForm({ ...form, mood: null })}
               disabled={status !== 'ready' || busy}
             />
-            <RatingScale
+            <RatingSlider
               label="Focus"
               value={form.focusRating}
-              min={1}
-              max={5}
               anchorLabel="Scattered → Locked in"
-              onChange={step =>
-                updateForm({
-                  ...form,
-                  focusRating: setRating(form.focusRating, step),
-                })
-              }
+              onChange={rating => updateForm({ ...form, focusRating: rating })}
+              onClear={() => updateForm({ ...form, focusRating: null })}
               disabled={status !== 'ready' || busy}
             />
-            <RatingScale
+            <RatingSlider
               label="Urges"
               value={form.urgeIntensity}
-              min={0}
-              max={5}
+              // 1 is none: the slider has no zero, so the floor has to say so.
               anchorLabel="None → Constant"
-              onChange={step =>
-                updateForm({
-                  ...form,
-                  urgeIntensity: setRating(form.urgeIntensity, step),
-                })
+              onChange={rating =>
+                updateForm({ ...form, urgeIntensity: rating })
               }
+              onClear={() => updateForm({ ...form, urgeIntensity: null })}
               disabled={status !== 'ready' || busy}
             />
             <TriggerTags

@@ -261,11 +261,53 @@ const DIRECTIONS: Record<FocusScoreComponentId, 'up' | 'down'> = {
   blockedAttempts: 'down',
 };
 
-/** Journal rating bounds, matching the scales the Journal screen offers. */
+/**
+ * Journal rating bounds, matching the scales the Journal screen offers.
+ *
+ * ══════════════════════════════════════════════════════════════════════════
+ * 1–10 DOES NOT GIVE SELF-REPORT MORE INFLUENCE
+ * ══════════════════════════════════════════════════════════════════════════
+ * It is worth being exact about this, because a wider scale LOOKS like more
+ * weight and is not.
+ *
+ * `normaliseRating` maps whatever bounds it is given onto 0–1. The sub-score a
+ * journal rating can contribute therefore still spans exactly 0 to 1, and the
+ * weights are untouched: journalFocus 0.15 and journalUrges 0.10, 0.25 of the
+ * total between them, the same before and after. The best possible day of
+ * self-report and the worst possible day move the final number by exactly as
+ * much as they did on the five-point scale.
+ *
+ * What changed is RESOLUTION. There were four intervals, now there are nine,
+ * so one step moves a sub-score by 1/9 (0.111) instead of 1/4 (0.25) — each
+ * individual answer is LESS decisive, not more. In score points, a one-step
+ * change in reported focus moves the total by at most 0.15 x 100 / 9 ≈ 1.7
+ * instead of 3.75.
+ *
+ * Two honest caveats, neither of them a weight change:
+ *
+ *  · THE MIDPOINT IS NO LONGER REACHABLE. On 1–5 the middle was 3, which
+ *    normalises to exactly 0.5. On 1–10 the middle is 5.5, so the nearest
+ *    integers give 4/9 (0.444) and 5/9 (0.556). Nobody can report "exactly
+ *    neutral" any more. The asymmetry is under one score point and it applies
+ *    to every user equally.
+ *
+ *  · PEOPLE ANSWER TEN-POINT SCALES DIFFERENTLY. Ratings on a 1–10 scale tend
+ *    to cluster above the midpoint in a way they do not on 1–5. If that holds
+ *    here, average journal sub-scores will drift upward — not because this
+ *    formula gives self-report more say, but because the same person reports
+ *    higher numbers. Nothing in the code can detect or correct for that, and
+ *    scores from before this release are not comparable with scores after it.
+ *    Migration 003 deletes the old entries, so there is no mixed history.
+ *
+ * URGES NOW START AT 1, NOT 0. Every rating input is the same slider, and a
+ * slider has no zero. 1 IS "none" — the screen's anchor label says exactly
+ * that, and `urges = 1` yields a sub-score of 1.0, which is what `urges = 0`
+ * yielded before. The floor means the same thing; only its name changed.
+ */
 const JOURNAL_FOCUS_MIN = 1;
-const JOURNAL_FOCUS_MAX = 5;
-const JOURNAL_URGES_MIN = 0;
-const JOURNAL_URGES_MAX = 5;
+const JOURNAL_FOCUS_MAX = 10;
+const JOURNAL_URGES_MIN = 1;
+const JOURNAL_URGES_MAX = 10;
 
 export type FocusScoreInputs = {
   localDate: LocalDate;
@@ -286,9 +328,9 @@ export type FocusScoreInputs = {
    * clamped to FOCUS_TYPICAL_MIN/MAX_MINUTES. Null when no practice exists.
    */
   typicalFocusMinutes: number | null;
-  /** 1–5, or null when the user did not report it. */
+  /** 1–10, or null when the user did not report it. */
   journalFocusRating: number | null;
-  /** 0–5, or null when the user did not report it. */
+  /** 1–10 where 1 is none, or null when the user did not report it. */
   journalUrgeIntensity: number | null;
   /** Blocked-app opens, or null when unknown. Ignored while unavailable. */
   blockedAttempts: number | null;

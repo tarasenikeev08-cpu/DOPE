@@ -16,6 +16,7 @@ import { createTestDataLayer } from '../../../data/testing/createTestDataLayer';
 import type { TestDataLayer } from '../../../data/testing/createTestDataLayer';
 import { toLocalDate } from '../../../data/time/localDay';
 import { JournalScreen } from '../JournalScreen';
+import { RATING_MAX } from '../components/RatingSlider';
 
 const Stack = createNativeStackNavigator();
 const METRICS = {
@@ -35,6 +36,21 @@ function pressableByLabel(root: Instance, label: string): Instance {
   );
   if (matches.length === 0) {
     throw new Error(`No pressable labelled "${label}"`);
+  }
+  return matches[0];
+}
+
+/** Finds a rating slider by its accessible label. */
+function sliderByLabel(root: Instance, label: string): Instance {
+  const matches = root.findAll(
+    node =>
+      node.props?.accessibilityRole === 'adjustable' &&
+      node.props?.accessibilityLabel === label &&
+      typeof node.props?.onAccessibilityAction === 'function',
+    { deep: true },
+  );
+  if (matches.length === 0) {
+    throw new Error(`No adjustable labelled "${label}"`);
   }
   return matches[0];
 }
@@ -87,6 +103,44 @@ describe('JournalScreen (wired to the real persistence layer)', () => {
     });
   }
 
+  /**
+   * Drives a rating slider to an exact value through its accessibility actions.
+   *
+   * Ratings are a continuous slider, so there is no "Mood 4" button to press.
+   * Incrementing and decrementing is the screen-reader path and the only one
+   * available without a real gesture, so these tests exercise it — which also
+   * means every one of them is proof the control works without dragging.
+   *
+   * Steps from wherever the slider currently is, including from unset, where
+   * the first action lands on the floor of the scale.
+   */
+  async function setRating(root: Instance, label: string, target: number) {
+    for (let guard = 0; guard < 2 * RATING_MAX; guard += 1) {
+      const current = ratingValue(root, label);
+      if (current === target) {
+        return;
+      }
+      const action =
+        current === null || current < target ? 'increment' : 'decrement';
+      const slider = sliderByLabel(root, label);
+      await ReactTestRenderer.act(async () => {
+        slider.props.onAccessibilityAction({ nativeEvent: { actionName: action } });
+      });
+    }
+    throw new Error(`could not drive "${label}" to ${target}`);
+  }
+
+  /** The Clear control beside a rating's value. */
+  async function clearRating(root: Instance, label: string) {
+    await press(root, `Clear ${label.toLowerCase()} rating`);
+  }
+
+  /** What the slider reports to a screen reader right now. */
+  function ratingValue(root: Instance, label: string): number | null {
+    const value = sliderByLabel(root, label).props.accessibilityValue;
+    return typeof value?.now === 'number' ? value.now : null;
+  }
+
   beforeEach(async () => {
     // Real clock + device zone, so the screen and the repository agree on
     // which local day "today" is — exactly as they do in production.
@@ -112,9 +166,9 @@ describe('JournalScreen (wired to the real persistence layer)', () => {
   it('saves a check-in to the database, keyed on the local day', async () => {
     const root = await mount();
 
-    await press(root, 'Mood 4');
-    await press(root, 'Focus 3');
-    await press(root, 'Urges 1');
+    await setRating(root, 'Mood', 4);
+    await setRating(root, 'Focus', 3);
+    await setRating(root, 'Urges', 1);
     await press(root, 'Stress');
     await press(root, 'Tired');
     await press(root, 'Save check-in');
@@ -165,15 +219,13 @@ describe('JournalScreen (wired to the real persistence layer)', () => {
     expect(text).not.toContain('Not checked in yet');
     expect(text).toContain('Saved');
 
-    // The controls show the stored selection.
-    expect(pressableByLabel(root, 'Mood 2').props.accessibilityState).toEqual(
-      expect.objectContaining({ selected: true }),
-    );
-    expect(pressableByLabel(root, 'Mood 4').props.accessibilityState).toEqual(
-      expect.objectContaining({ selected: false }),
-    );
-    expect(pressableByLabel(root, 'Focus 5').props.accessibilityState).toEqual(
-      expect.objectContaining({ selected: true }),
+    // The sliders report the stored values, and the one the user never
+    // answered stays unset rather than resting on a default.
+    expect(ratingValue(root, 'Mood')).toBe(2);
+    expect(ratingValue(root, 'Focus')).toBe(5);
+    expect(ratingValue(root, 'Urges')).toBeNull();
+    expect(sliderByLabel(root, 'Urges').props.accessibilityValue.text).toBe(
+      'Not rated',
     );
     expect(pressableByLabel(root, 'Boredom').props.accessibilityState).toEqual(
       expect.objectContaining({ checked: true }),
@@ -185,7 +237,7 @@ describe('JournalScreen (wired to the real persistence layer)', () => {
     harness.time.advanceMs(3_600_000);
 
     const root = await mount();
-    await press(root, 'Mood 5');
+    await setRating(root, 'Mood', 5);
     await press(root, 'Update check-in');
 
     const updated = await harness.data.journal.getToday();
@@ -197,12 +249,15 @@ describe('JournalScreen (wired to the real persistence layer)', () => {
     expect(updated?.updatedAtMs).toBe(first.updatedAtMs + 3_600_000);
   });
 
-  it('clears a previously-saved rating when it is deselected and saved', async () => {
+  it('clears a previously-saved rating through the Clear control', async () => {
     await harness.data.journal.upsert({ mood: 3, focusRating: 4 });
 
     const root = await mount();
-    // Tapping the selected value again clears it...
-    await press(root, 'Mood 3');
+    // A slider has no chosen box to tap twice, so clearing is explicit. It
+    // appears only once there is a value to clear.
+    expect(ratingValue(root, 'Mood')).toBe(3);
+    await clearRating(root, 'Mood');
+    expect(ratingValue(root, 'Mood')).toBeNull();
     await press(root, 'Update check-in');
 
     const updated = await harness.data.journal.getToday();
@@ -215,7 +270,7 @@ describe('JournalScreen (wired to the real persistence layer)', () => {
     await harness.data.journal.upsert({ mood: 2 });
     const root = await mount();
 
-    await press(root, 'Mood 5');
+    await setRating(root, 'Mood', 5);
     expect(textOf(root)).toContain('Unsaved changes');
 
     await press(root, 'Discard changes');
@@ -227,7 +282,7 @@ describe('JournalScreen (wired to the real persistence layer)', () => {
 
   it('writes nothing if the user never taps save', async () => {
     const root = await mount();
-    await press(root, 'Mood 4');
+    await setRating(root, 'Mood', 4);
     await press(root, 'Stress');
 
     expect(await harness.data.journal.getToday()).toBeNull();
@@ -263,8 +318,8 @@ describe('JournalScreen (wired to the real persistence layer)', () => {
 
   it('survives a remount, reading the entry back from the database', async () => {
     const root = await mount();
-    await press(root, 'Mood 4');
-    await press(root, 'Urges 0');
+    await setRating(root, 'Mood', 4);
+    await setRating(root, 'Urges', 1);
     await press(root, 'Save check-in');
 
     await ReactTestRenderer.act(() => {
@@ -274,13 +329,13 @@ describe('JournalScreen (wired to the real persistence layer)', () => {
     // Fresh mount against the SAME database — as if the app restarted.
     const remounted = await mount();
     expect(textOf(remounted)).toContain('Update check-in');
+    expect(ratingValue(remounted, 'Mood')).toBe(4);
+    // 1 is "no urges" — a real answer, and it must round-trip as one rather
+    // than coming back as "Not rated".
+    expect(ratingValue(remounted, 'Urges')).toBe(1);
     expect(
-      pressableByLabel(remounted, 'Mood 4').props.accessibilityState,
-    ).toEqual(expect.objectContaining({ selected: true }));
-    // 0 is a real urge value and must round-trip, not read as "unset".
-    expect(
-      pressableByLabel(remounted, 'Urges 0').props.accessibilityState,
-    ).toEqual(expect.objectContaining({ selected: true }));
-    expect((await harness.data.journal.getToday())?.urgeIntensity).toBe(0);
+      sliderByLabel(remounted, 'Urges').props.accessibilityValue.text,
+    ).toBe('1 of 10');
+    expect((await harness.data.journal.getToday())?.urgeIntensity).toBe(1);
   });
 });

@@ -5,6 +5,10 @@
  * behaviour is unit-testable without rendering anything.
  */
 import type { JournalEntry, JournalEntryInput } from '../../data/models';
+import {
+  RATING_MAX,
+  RATING_MIN,
+} from './components/RatingSlider';
 import { formatClockTime } from '../../utils/formatTime';
 
 export type JournalForm = {
@@ -43,9 +47,9 @@ export function formFromEntry(entry: JournalEntry | null): JournalForm {
     return EMPTY_FORM;
   }
   return {
-    mood: entry.mood,
-    focusRating: entry.focusRating,
-    urgeIntensity: entry.urgeIntensity,
+    mood: normaliseRating(entry.mood),
+    focusRating: normaliseRating(entry.focusRating),
+    urgeIntensity: normaliseRating(entry.urgeIntensity),
     triggers: [...entry.triggers],
     note: entry.note ?? '',
   };
@@ -66,9 +70,9 @@ export function formFromEntry(entry: JournalEntry | null): JournalForm {
 export function formToInput(form: JournalForm): JournalEntryInput {
   const note = form.note.trim();
   return {
-    mood: form.mood,
-    focusRating: form.focusRating,
-    urgeIntensity: form.urgeIntensity,
+    mood: normaliseRating(form.mood),
+    focusRating: normaliseRating(form.focusRating),
+    urgeIntensity: normaliseRating(form.urgeIntensity),
     triggers: form.triggers,
     note: note === '' ? null : note,
   };
@@ -106,14 +110,23 @@ export function toggleTrigger(form: JournalForm, tag: string): JournalForm {
 }
 
 /**
- * Tapping the selected value again clears it, so a rating entered by mistake
- * can be removed and the day can legitimately stay partly or wholly empty.
+ * Clamps a rating to the stored scale and rounds it to a whole number.
+ *
+ * The slider reports integers already, so this is a boundary guard rather than
+ * a conversion: anything reaching the form from outside it — a restored entry
+ * written by an older build, a value nudged by an accessibility action — ends
+ * up as a whole number inside the bounds or as null, never as a fraction the
+ * repository would reject.
+ *
+ * `setRating` used to live here and meant "tapping the chosen box again clears
+ * it". A slider has no box to tap twice, so clearing is now an explicit
+ * control on the label row and the form just takes null.
  */
-export function setRating(
-  current: number | null,
-  tapped: number,
-): number | null {
-  return current === tapped ? null : tapped;
+export function normaliseRating(value: number | null): number | null {
+  if (value === null || !Number.isFinite(value)) {
+    return null;
+  }
+  return Math.min(RATING_MAX, Math.max(RATING_MIN, Math.round(value)));
 }
 
 /** Epoch ms -> 'HH:MM' local. Re-exported from the shared time utils. */
