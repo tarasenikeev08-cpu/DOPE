@@ -123,7 +123,8 @@ src/screens/journal/components/RatingSlider.tsx  →  export const MAGNETISM
 | Value | How it feels |
 |---|---|
 | `0` | Off — a purely linear thumb. |
-| `0.45` | Shipped default. 0.55x finger speed on a value, 1.2x between; 1.4pt of drift at most on a 300pt track. A slight lingering. |
+| **`0.3`** | **Shipped default.** 0.70x finger speed on a value, 1.15x between; 0.96pt of drift at most on a 300pt track. Barely-visible lingering. |
+| `0.45` | 0.55x and 1.44pt. The next stop up if `0.3` does not help enough. |
 | `0.7` | 4.5x velocity ratio, 2.25pt drift. Starts to read as sticky. |
 | `1` | The thumb stops dead on each value. A notched feel — do not ship. |
 

@@ -102,10 +102,12 @@ const SETTLE_MS = 120;
  * How strongly the thumb is drawn toward whole numbers, 0 to 1.
  *
  *   0     Off. A purely linear thumb — what this control did before.
- *   0.45  Shipped default. The thumb moves at about 55% of finger speed right
- *         on a value and about 1.2x between values, a drift of roughly 1.4pt
- *         at its widest on a 300pt track. Visible as a slight lingering; not
- *         felt as resistance.
+ *   0.3   Shipped default. The thumb moves at about 70% of finger speed right
+ *         on a value and about 1.15x between values, a drift of roughly 1pt at
+ *         its widest on a 300pt track. Barely visible as lingering, and well
+ *         clear of anything that could read as resistance.
+ *   0.45  The first value tried. Noticeably more present at 0.55x and 1.44pt;
+ *         a reasonable next stop if 0.3 does not help enough.
  *   1     Maximum. The thumb stops dead on each value before moving on, which
  *         IS a notched feel. Do not ship this.
  *
@@ -113,12 +115,12 @@ const SETTLE_MS = 120;
  * reads as the thumb jumping or clicking into place, it is too high: the brief
  * is to err well on the side of too subtle, so come down rather than up.
  *
- * Measured on a 300pt track: at 0.45 the detent-to-midpoint velocity ratio is
- * 2.2x and the widest drift 1.44pt. At 0.7 that ratio is already 4.5x and the
- * drift 2.25pt, which is where it starts to read as sticky. At 1 the thumb's
- * velocity at a detent is literally zero.
+ * Measured on a 300pt track: at 0.3 the detent-to-midpoint velocity ratio is
+ * 1.6x and the widest drift 0.96pt; at 0.45, 2.2x and 1.44pt. At 0.7 the ratio
+ * is already 4.5x and the drift 2.25pt, which is where it starts to read as
+ * sticky. At 1 the thumb's velocity at a detent is literally zero.
  */
-export const MAGNETISM = 0.45;
+export const MAGNETISM = 0.3;
 
 const TRACK_HEIGHT = hp(4);
 const THUMB_SIZE = wp(26);
