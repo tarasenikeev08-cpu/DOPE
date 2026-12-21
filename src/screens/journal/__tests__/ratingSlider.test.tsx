@@ -8,10 +8,12 @@
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import {
+  MAGNETISM,
   RATING_MAX,
   RATING_MIN,
   RatingSlider,
   fractionForValue,
+  magnetisedFraction,
   valueForFraction,
 } from '../components/RatingSlider';
 import { MIN_TOUCH_TARGET } from '../../../utils/proportions';
@@ -467,5 +469,181 @@ describe('haptic feedback', () => {
     });
     expect(onChange).toHaveBeenLastCalledWith(6);
     expect(ticks.filter(t => t === 'tick')).toHaveLength(0);
+  });
+});
+
+/**
+ * MAGNETISM IS A BIAS, NOT A SNAP.
+ *
+ * Each of these is one of the four structural properties that separate the
+ * two. If any fails, the control has acquired a notch.
+ */
+describe('magnetism', () => {
+  const STEPS = RATING_MAX - RATING_MIN;
+  /** Every strength that matters, including both extremes. */
+  const STRENGTHS = [0, 0.2, MAGNETISM, 0.7, 1];
+  const midpoints = Array.from({ length: STEPS }, (_, i) =>
+    (fractionForValue(RATING_MIN + i) + fractionForValue(RATING_MIN + i + 1)) / 2,
+  );
+
+  it('ships well under maximum, as the brief asks', () => {
+    expect(MAGNETISM).toBeGreaterThan(0);
+    expect(MAGNETISM).toBeLessThanOrEqual(0.5);
+  });
+
+  it('is exactly off at strength 0 — the old linear thumb', () => {
+    for (let i = 0; i <= 100; i += 1) {
+      expect(magnetisedFraction(i / 100, 0)).toBeCloseTo(i / 100, 10);
+    }
+  });
+
+  it('leaves a thumb resting on a value exactly on it', () => {
+    // The release animation targets fractionForValue(value); if the warp moved
+    // the detents, the thumb would settle somewhere the value is not.
+    for (const strength of STRENGTHS) {
+      for (let value = RATING_MIN; value <= RATING_MAX; value += 1) {
+        const detent = fractionForValue(value);
+        expect(magnetisedFraction(detent, strength)).toBeCloseTo(detent, 10);
+      }
+    }
+  });
+
+  it('leaves the position where the VALUE changes untouched', () => {
+    // The one property that keeps this from being snapping by stealth: the
+    // boundary between two numbers does not move, at any strength.
+    for (const strength of STRENGTHS) {
+      for (const midpoint of midpoints) {
+        expect(magnetisedFraction(midpoint, strength)).toBeCloseTo(midpoint, 10);
+      }
+    }
+  });
+
+  it('never moves the thumb against the finger', () => {
+    // Monotonic. A snap reverses direction; that reversal IS the click.
+    for (const strength of STRENGTHS) {
+      let previous = -Infinity;
+      for (let i = 0; i <= 4000; i += 1) {
+        const next = magnetisedFraction(i / 4000, strength);
+        expect(next).toBeGreaterThanOrEqual(previous);
+        previous = next;
+      }
+    }
+  });
+
+  it('stays inside the track at every strength', () => {
+    for (const strength of STRENGTHS) {
+      for (const fraction of [-5, -0.001, 0, 0.5, 1, 1.001, 99]) {
+        const warped = magnetisedFraction(fraction, strength);
+        expect(warped).toBeGreaterThanOrEqual(0);
+        expect(warped).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  it('clamps a strength outside 0-1 rather than distorting the track', () => {
+    const detent = fractionForValue(5);
+    expect(magnetisedFraction(0.37, -1)).toBeCloseTo(
+      magnetisedFraction(0.37, 0),
+      10,
+    );
+    expect(magnetisedFraction(0.37, 99)).toBeCloseTo(
+      magnetisedFraction(0.37, 1),
+      10,
+    );
+    expect(magnetisedFraction(detent, 99)).toBeCloseTo(detent, 10);
+  });
+
+  it('pulls TOWARD the nearest value, never away from it', () => {
+    // The direction check. Below a midpoint the thumb is drawn back toward the
+    // lower value; above it, forward toward the higher one.
+    for (let i = 0; i < STEPS; i += 1) {
+      const low = fractionForValue(RATING_MIN + i);
+      const high = fractionForValue(RATING_MIN + i + 1);
+      const quarter = low + (high - low) * 0.25;
+      const threeQuarter = low + (high - low) * 0.75;
+
+      expect(magnetisedFraction(quarter, MAGNETISM)).toBeLessThan(quarter);
+      expect(magnetisedFraction(threeQuarter, MAGNETISM)).toBeGreaterThan(
+        threeQuarter,
+      );
+    }
+  });
+
+  it('drifts by a couple of points at most, not a whole step', () => {
+    // If the thumb could drift far it would stop tracking the finger, which is
+    // the complaint this was meant to fix rather than cause.
+    let widest = 0;
+    for (let i = 0; i <= 4000; i += 1) {
+      const fraction = i / 4000;
+      widest = Math.max(
+        widest,
+        Math.abs(magnetisedFraction(fraction, MAGNETISM) - fraction),
+      );
+    }
+    // In steps, then in points on a 300pt track.
+    expect(widest * STEPS).toBeLessThan(0.05);
+    expect(widest * 300).toBeLessThan(2);
+  });
+
+  it('gets stronger with strength, and strongest nearest the value', () => {
+    const detent = fractionForValue(5);
+    const step = 1 / STEPS;
+    const near = detent + step * 0.15;
+    const far = detent + step * 0.42;
+
+    const pullNear = near - magnetisedFraction(near, MAGNETISM);
+    const pullFar = far - magnetisedFraction(far, MAGNETISM);
+    expect(pullNear).toBeGreaterThan(pullFar);
+
+    // Monotonic in strength, too, so the tunable behaves predictably.
+    const pulls = STRENGTHS.map(s => near - magnetisedFraction(near, s));
+    for (let i = 1; i < pulls.length; i += 1) {
+      expect(pulls[i]).toBeGreaterThanOrEqual(pulls[i - 1]);
+    }
+  });
+
+  it('does NOT change which number a finger position produces', () => {
+    // The whole safety argument. Value and haptic come from the raw position,
+    // so magnetism at 0 and at 1 must read identically.
+    for (let i = 0; i <= 2000; i += 1) {
+      const fraction = i / 2000;
+      const value = valueForFraction(fraction);
+      for (const strength of STRENGTHS) {
+        // The thumb is never on the far side of a boundary from its value.
+        expect(valueForFraction(magnetisedFraction(fraction, strength))).toBe(
+          value,
+        );
+      }
+    }
+  });
+
+  it('reports the raw value while showing the eased thumb', async () => {
+    // End to end: a touch between two numbers still reports the rounded raw
+    // value, exactly as it did before magnetism existed.
+    const fifth = fractionForValue(5);
+    const offDetent = fifth + 0.6 * (0.5 / STEPS);
+    const { tree, onChange } = render({ value: null });
+    await touchAt(tree, offDetent * 300, 300);
+    expect(onChange).toHaveBeenLastCalledWith(5);
+  });
+
+  it('keeps the haptic firing at the same crossings', async () => {
+    // The tick hangs off the raw value changing, so magnetism cannot move it.
+    (NativeModules as Record<string, unknown>).HapticsBridge = {
+      prepare: () => {},
+      selectionChanged: () => {},
+      release: () => {},
+    };
+    __setReduceMotionForTest(false);
+    try {
+      const { tree, onChange } = render({ value: null });
+      // Just past the 5/6 boundary: the value must be 6, warp or no warp.
+      const boundary = midpoints[4];
+      await touchAt(tree, (boundary + 0.001) * 300, 300);
+      expect(onChange).toHaveBeenLastCalledWith(6);
+    } finally {
+      delete (NativeModules as Record<string, unknown>).HapticsBridge;
+      __resetHapticsForTest();
+    }
   });
 });

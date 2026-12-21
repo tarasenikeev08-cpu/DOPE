@@ -95,6 +95,31 @@ export const RATING_MAX = 10;
 /** How long the thumb takes to settle onto its integer after release. */
 const SETTLE_MS = 120;
 
+/**
+ * ══════════════════════════════════════════════════════════════════════════
+ * MAGNETISM — THE ONE NUMBER TO TURN
+ * ══════════════════════════════════════════════════════════════════════════
+ * How strongly the thumb is drawn toward whole numbers, 0 to 1.
+ *
+ *   0     Off. A purely linear thumb — what this control did before.
+ *   0.45  Shipped default. The thumb moves at about 55% of finger speed right
+ *         on a value and about 1.2x between values, a drift of roughly 1.4pt
+ *         at its widest on a 300pt track. Visible as a slight lingering; not
+ *         felt as resistance.
+ *   1     Maximum. The thumb stops dead on each value before moving on, which
+ *         IS a notched feel. Do not ship this.
+ *
+ * Turn this one constant and rebuild — nothing else needs touching. If it ever
+ * reads as the thumb jumping or clicking into place, it is too high: the brief
+ * is to err well on the side of too subtle, so come down rather than up.
+ *
+ * Measured on a 300pt track: at 0.45 the detent-to-midpoint velocity ratio is
+ * 2.2x and the widest drift 1.44pt. At 0.7 that ratio is already 4.5x and the
+ * drift 2.25pt, which is where it starts to read as sticky. At 1 the thumb's
+ * velocity at a detent is literally zero.
+ */
+export const MAGNETISM = 0.45;
+
 const TRACK_HEIGHT = hp(4);
 const THUMB_SIZE = wp(26);
 
@@ -119,6 +144,63 @@ export function fractionForValue(value: number): number {
 export function valueForFraction(fraction: number): number {
   const clamped = Math.min(1, Math.max(0, fraction));
   return Math.round(RATING_MIN + clamped * (RATING_MAX - RATING_MIN));
+}
+
+/**
+ * Bends a raw touch position toward the nearest whole number.
+ *
+ * ══════════════════════════════════════════════════════════════════════════
+ * MAGNETISM, NOT SNAPPING — AND THE DIFFERENCE IS STRUCTURAL
+ * ══════════════════════════════════════════════════════════════════════════
+ * Inside each step, the position between one value and the next is eased with
+ * a smoothstep blended against the straight line by `strength`. Smoothstep is
+ * flat at both ends and steep in the middle, so the thumb moves a little
+ * SLOWER than the finger while it is near a value and a little faster while it
+ * is between two — it lingers where landing matters and hurries through where
+ * it does not.
+ *
+ * Four properties make this a bias rather than a snap, and the tests hold each
+ * one:
+ *
+ *  · MONOTONIC. The thumb never moves against the finger and never reverses.
+ *    A snap does both, which is what makes it feel like a click.
+ *  · CONTINUOUS. No discontinuity anywhere, so there is no frame in which the
+ *    thumb jumps.
+ *  · IDENTITY AT THE DETENTS. w(0) = 0 and w(1) = 1, so a thumb resting on a
+ *    value is exactly on it — the same place the release animation targets.
+ *  · IDENTITY AT THE MIDPOINT. w(0.5) = 0.5, so the position where the VALUE
+ *    changes is untouched.
+ *
+ * That last one is why this is safe. The displayed value and the haptic tick
+ * are computed from the RAW position, never from this one, so which number a
+ * given finger position produces is identical with magnetism at 0 or at 1.
+ * The bias moves the thumb, not the reading. Every value stays exactly as
+ * reachable as it was.
+ *
+ * @param fraction raw position in 0–1
+ * @param strength 0 (off) to 1 (maximum); see MAGNETISM
+ */
+export function magnetisedFraction(
+  fraction: number,
+  strength: number = MAGNETISM,
+): number {
+  const clamped = Math.min(1, Math.max(0, fraction));
+  const pull = Math.min(1, Math.max(0, strength));
+  if (pull === 0) {
+    return clamped;
+  }
+
+  const steps = RATING_MAX - RATING_MIN;
+  const scaled = clamped * steps;
+  const index = Math.min(steps - 1, Math.floor(scaled));
+  // Where we are between this value and the next, 0–1.
+  const t = scaled - index;
+
+  // Flat at both ends, steep in the middle.
+  const smooth = t * t * (3 - 2 * t);
+  const eased = t + (smooth - t) * pull;
+
+  return (index + eased) / steps;
 }
 
 export function RatingSlider({
@@ -168,8 +250,9 @@ export function RatingSlider({
         return;
       }
       const next = Math.min(1, Math.max(0, x / width));
-      // The thumb follows the finger exactly: no quantising here.
-      fraction.setValue(next);
+      // The THUMB is eased toward whole numbers; the VALUE below is read from
+      // the raw position, so the bias never changes which number you get.
+      fraction.setValue(magnetisedFraction(next));
       const rounded = valueForFraction(next);
       if (rounded !== valueRef.current) {
         valueRef.current = rounded;
