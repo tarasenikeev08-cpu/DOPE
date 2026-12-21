@@ -23,6 +23,18 @@ import { watchPlaybackSessions } from './watchPlaybackSessions';
 import type { DataLayer } from '../data';
 import { colors } from '../theme';
 import { BootScreen } from './BootScreen';
+import { startWatchingReduceMotion } from '../haptics';
+
+/**
+ * Begin tracking Reduce Motion at import time, not in an effect.
+ *
+ * Haptic feedback has to decide whether to fire SYNCHRONOUSLY, inside the
+ * frame that a drag crossed a value — there is no room to await an
+ * accessibility read per tick. So the flag is read once here and kept current
+ * from iOS's change event. It defaults to silence until the first read lands,
+ * which is the safe direction to be wrong in for a few milliseconds.
+ */
+startWatchingReduceMotion();
 
 // Map our tokens onto React Navigation's theme (keeps its required `fonts`).
 const navTheme: Theme = {

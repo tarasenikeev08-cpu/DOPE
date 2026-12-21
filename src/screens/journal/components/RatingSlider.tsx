@@ -45,6 +45,24 @@
  * the anchor text, so the control is still two rows tall.
  *
  * ══════════════════════════════════════════════════════════════════════════
+ * A TICK AT EACH CROSSING, AND NOTHING IN THE MOTION CHANGES
+ * ══════════════════════════════════════════════════════════════════════════
+ * A continuous thumb with no feedback feels wobbly: the finger is moving but
+ * nothing confirms the number underneath it changed. So each crossing into a
+ * new integer fires one selection tick — the subtle one Apple's own pickers
+ * use, not an impact.
+ *
+ * The feedback is HAPTIC ONLY. Nothing below quantises, snaps or steps the
+ * thumb; the tick hangs off the same `rounded !== valueRef.current` test that
+ * already decided when to report a new value, so it fires at the moment the
+ * number changes and the gesture is untouched. The tick tells you a boundary
+ * went past; it does not put one in the way.
+ *
+ * Ticks are throttled to one per 40ms. See MIN_TICK_INTERVAL_MS: a fast flick
+ * crosses nine steps in a fraction of a second, and unthrottled that is a
+ * buzz, not nine ticks.
+ *
+ * ══════════════════════════════════════════════════════════════════════════
  * NOT EVERYONE CAN DRAG
  * ══════════════════════════════════════════════════════════════════════════
  * A drag gesture is unavailable to a screen reader user and hard for anyone
@@ -66,6 +84,7 @@ import {
   type AccessibilityActionEvent,
 } from 'react-native';
 import { Eyebrow } from '../../../components/Eyebrow';
+import { createSelectionTicker } from '../../../haptics';
 import { colors, radius, spacing, typography } from '../../../theme';
 import { MIN_TOUCH_TARGET, hp, wp } from '../../../utils/proportions';
 
@@ -130,6 +149,12 @@ export function RatingSlider({
     fraction.setValue(value === null ? 0 : fractionForValue(value));
   }
 
+  /**
+   * One ticker per slider, so three ratings on one screen keep separate
+   * throttles and the first tick of each drag always lands.
+   */
+  const ticker = useRef(createSelectionTicker()).current;
+
   const onTrackLayout = useCallback((event: LayoutChangeEvent) => {
     const next = event.nativeEvent.layout.width;
     widthRef.current = next;
@@ -149,14 +174,17 @@ export function RatingSlider({
       if (rounded !== valueRef.current) {
         valueRef.current = rounded;
         lastSyncedRef.current = rounded;
+        // The crossing and the tick are the same event, by construction.
+        ticker.tick();
         onChange(rounded);
       }
     },
-    [fraction, onChange],
+    [fraction, onChange, ticker],
   );
 
   const settle = useCallback(() => {
     draggingRef.current = false;
+    ticker.end();
     const current = valueRef.current;
     if (current === null) {
       return;
@@ -167,7 +195,7 @@ export function RatingSlider({
       easing: Easing.out(Easing.quad),
       useNativeDriver: true,
     }).start();
-  }, [fraction]);
+  }, [fraction, ticker]);
 
   /**
    * Where the track's left edge sits on the page.
@@ -189,6 +217,8 @@ export function RatingSlider({
         onShouldBlockNativeResponder: () => true,
         onPanResponderGrant: event => {
           draggingRef.current = true;
+          // Warms the Taptic Engine so the first tick is not a frame late.
+          ticker.begin();
           const { locationX, pageX } = event.nativeEvent;
           trackOriginRef.current = pageX - locationX;
           emitFor(locationX);
@@ -200,7 +230,7 @@ export function RatingSlider({
         onPanResponderRelease: settle,
         onPanResponderTerminate: settle,
       }),
-    [disabled, emitFor, settle],
+    [disabled, emitFor, settle, ticker],
   );
 
   const step = useCallback(

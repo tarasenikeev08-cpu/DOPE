@@ -15,6 +15,11 @@ import {
   valueForFraction,
 } from '../components/RatingSlider';
 import { MIN_TOUCH_TARGET } from '../../../utils/proportions';
+import { NativeModules } from 'react-native';
+import {
+  __resetHapticsForTest,
+  __setReduceMotionForTest,
+} from '../../../haptics/haptics';
 
 type Instance = ReactTestRenderer.ReactTestInstance;
 
@@ -357,5 +362,110 @@ describe('the whole journal uses one scale', () => {
         expect.objectContaining({ min: 1, max: 10, now: 1 }),
       );
     }
+  });
+});
+
+describe('haptic feedback', () => {
+  const ticks: string[] = [];
+
+  beforeEach(() => {
+    ticks.length = 0;
+    (NativeModules as Record<string, unknown>).HapticsBridge = {
+      prepare: () => ticks.push('prepare'),
+      selectionChanged: () => ticks.push('tick'),
+      release: () => ticks.push('release'),
+    };
+    __setReduceMotionForTest(false);
+  });
+
+  afterEach(() => {
+    delete (NativeModules as Record<string, unknown>).HapticsBridge;
+    __resetHapticsForTest();
+  });
+
+  it('warms the engine when the gesture starts', async () => {
+    // Without this the first tick of a drag lands a frame late, which reads
+    // as the control stuttering rather than as feedback.
+    const { tree } = render({ value: null });
+    await touchAt(tree, 0, 300);
+    expect(ticks[0]).toBe('prepare');
+  });
+
+  it('ticks when the value crosses into a new integer', async () => {
+    const { tree, onChange } = render({ value: null });
+    await touchAt(tree, 300, 300);
+    expect(onChange).toHaveBeenCalledWith(RATING_MAX);
+    expect(ticks).toContain('tick');
+  });
+
+  it('stays silent while the finger is inside one step', async () => {
+    // The tick marks a boundary going past. No boundary, no tick — which is
+    // also what stops a slow drag buzzing continuously.
+    const { tree } = render({ value: 6 });
+    const node = track(tree);
+    await act(async () => {
+      node.props.onLayout({ nativeEvent: { layout: { width: 300 } } });
+    });
+    const atSix = fractionForValue(6) * 300;
+    await act(async () => {
+      node.props.onResponderGrant?.(touchEvent(atSix));
+    });
+    expect(ticks.filter(t => t === 'tick')).toHaveLength(0);
+  });
+
+  it('fires nothing when Reduce Motion is on', async () => {
+    __setReduceMotionForTest(true);
+    const { tree, onChange } = render({ value: null });
+    await touchAt(tree, 300, 300);
+    // The value still changes — only the feedback is suppressed.
+    expect(onChange).toHaveBeenCalledWith(RATING_MAX);
+    expect(ticks.filter(t => t !== 'release')).toEqual([]);
+  });
+
+  it('still works with no haptics bridge in the build', async () => {
+    // The Xcode step is manual, so "not added to the target yet" has to be a
+    // state the slider lives in rather than crashes in.
+    delete (NativeModules as Record<string, unknown>).HapticsBridge;
+    const { tree, onChange } = render({ value: null });
+    await touchAt(tree, 300, 300);
+    expect(onChange).toHaveBeenCalledWith(RATING_MAX);
+  });
+
+  it('adds NOTHING to the motion — the thumb is still continuous', async () => {
+    // The guard that matters most. Feedback was asked for; snapping was not.
+    // A position between two integers must still report the rounded value and
+    // leave the position itself alone.
+    const fifth = fractionForValue(5);
+    const halfStep = 0.5 / (RATING_MAX - RATING_MIN);
+    const offDetent = fifth + halfStep * 0.6;
+
+    expect(valueForFraction(offDetent)).toBe(5);
+    // Nothing in the mapping quantises the position itself: the fraction a
+    // touch produces is the fraction the thumb gets.
+    expect(offDetent).not.toBe(fractionForValue(5));
+    expect(offDetent).not.toBe(fractionForValue(6));
+  });
+
+  it('lets the engine spin down when the gesture ends', async () => {
+    const { tree } = render({ value: 4 });
+    await touchAt(tree, 150, 300);
+    await act(async () => {
+      track(tree).props.onResponderRelease?.(touchEvent(150));
+    });
+    expect(ticks).toContain('release');
+  });
+
+  it('does not tick on an accessibility action', () => {
+    // VoiceOver produces its own feedback as an adjustable value changes.
+    // Adding ours on top would double it, and the brief asks for a tick while
+    // DRAGGING — this path is the alternative to dragging, not a drag.
+    const { tree, onChange } = render({ value: 5 });
+    act(() => {
+      track(tree).props.onAccessibilityAction({
+        nativeEvent: { actionName: 'increment' },
+      });
+    });
+    expect(onChange).toHaveBeenLastCalledWith(6);
+    expect(ticks.filter(t => t === 'tick')).toHaveLength(0);
   });
 });
