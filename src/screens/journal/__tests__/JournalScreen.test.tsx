@@ -252,6 +252,8 @@ describe('JournalScreen (wired to the real persistence layer)', () => {
   });
 
   it('updates the existing row instead of inserting a second (upsert)', async () => {
+    // From noon, so an hour later is still the same day.
+    harness.time.setNow(new Date().setHours(12, 0, 0, 0));
     const first = await harness.data.journal.upsert({ mood: 2 });
     harness.time.advanceMs(3_600_000);
 

@@ -317,6 +317,9 @@ describe('HomeScreen (wired to the real persistence layer)', () => {
     });
 
     it('reports today’s listening time from real sessions', async () => {
+      // From noon: a session belongs to the day it started, so 35 minutes from
+      // the real "now" landed on yesterday when run late in the evening.
+      harness.time.setNow(new Date().setHours(12, 0, 0, 0));
       const session = await harness.data.focusSessions.start({
         kind: 'soundwave',
       });
