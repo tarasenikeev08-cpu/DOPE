@@ -117,6 +117,8 @@ export type HomeRoutineProgress = {
   total: number;
   segments: RoutineSegment[];
   upNextLabel: string | null;
+  /** Blocks that have ended without being ticked or skipped. */
+  unmarkedPast: number;
 };
 
 export type HomeQuickEntries = {
@@ -293,10 +295,13 @@ function deriveRoutineProgress(
     };
   });
 
+  // Nothing recorded for these. One whose time has passed cannot be "next", so
+  // it is counted instead: the note has to say so, not "Routine complete".
+  const unmarked = ordered.filter(block => !byBlockId.has(block.id));
   const upNext =
-    segments.find(s => s.status === 'active') ??
-    segments.find(s => s.status === 'pending') ??
-    null;
+    unmarked
+      .filter(block => block.endMinute > nowMinute)
+      .sort((a, b) => a.startMinute - b.startMinute)[0] ?? null;
 
   return {
     // Without this, a brand-new user saw "0 / 0" and "Routine complete",
@@ -305,7 +310,10 @@ function deriveRoutineProgress(
     done: segments.filter(s => s.status === 'done').length,
     total: segments.length,
     segments,
-    upNextLabel: upNext ? `${upNext.label} · ${upNext.timeLabel}` : null,
+    upNextLabel: upNext
+      ? `${upNext.label} · ${formatTimeOfDay(upNext.startMinute)}`
+      : null,
+    unmarkedPast: unmarked.filter(block => block.endMinute <= nowMinute).length,
   };
 }
 

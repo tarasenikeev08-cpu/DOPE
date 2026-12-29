@@ -78,6 +78,8 @@ export function TodayRows({
     ? 'Tap to set one up'
     : routine.upNextLabel
     ? `Up next · ${routine.upNextLabel}`
+    : routine.unmarkedPast > 0
+    ? `${routine.unmarkedPast} not marked`
     : 'Routine complete';
 
   return (

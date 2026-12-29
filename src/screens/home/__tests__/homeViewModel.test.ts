@@ -275,6 +275,34 @@ describe('routine progress', () => {
     expect(routine.upNextLabel).toBe('Deep work · 10:00');
   });
 
+  it('never calls a block that has ended up next', () => {
+    // 'late' was added first, so list order and time order disagree.
+    const blocks = [
+      block({ id: 'late', sortOrder: 0, startMinute: 1290, endMinute: 1350 }),
+      block({ id: 'early', sortOrder: 1, startMinute: 420, endMinute: 480 }),
+      block({
+        id: 'mid',
+        label: 'Deep work',
+        sortOrder: 2,
+        startMinute: 600,
+        endMinute: 720,
+      }),
+    ];
+    const routineAt = (nowMinute: number) =>
+      deriveHomeViewModel({ ...EMPTY, blocks, nowMinute }).routine;
+
+    expect(routineAt(479).upNextLabel).toContain('07:00');
+    expect(routineAt(480)).toMatchObject({
+      upNextLabel: 'Deep work · 10:00',
+      unmarkedPast: 1,
+    });
+    expect(routineAt(720).upNextLabel).toContain('21:30');
+    expect(routineAt(1350)).toMatchObject({
+      upNextLabel: null,
+      unmarkedPast: 3,
+    });
+  });
+
   it('has no up-next once everything is done', () => {
     const { routine } = deriveHomeViewModel({
       ...EMPTY,
@@ -284,6 +312,7 @@ describe('routine progress', () => {
     expect(routine.state).toBe('ready');
     expect(routine.done).toBe(1);
     expect(routine.upNextLabel).toBeNull();
+    expect(routine.unmarkedPast).toBe(0);
   });
 
   it('ignores disabled blocks', () => {
