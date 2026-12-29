@@ -15,8 +15,9 @@
  * CONTINUOUS THUMB, INTEGER VALUE
  * ══════════════════════════════════════════════════════════════════════════
  * The thumb is driven by `fraction`, an Animated.Value in 0–1 set directly
- * from the touch on every move. It tracks the finger exactly, so there is no
- * stepping and nothing to feel as notches. The number shown and the number
+ * from the touch on every move. It follows the finger continuously (eased by at
+ * most a point; see MAGNETISM), so there is no stepping and nothing to feel as
+ * notches. The number shown and the number
  * stored are `Math.round`ed off that same fraction, and `onChange` fires only
  * when the rounded integer actually changes — dragging across the width of one
  * step is silent.
@@ -37,8 +38,24 @@
  * The check-in is skippable, so a rating starts with NO value. An unset slider
  * shows an empty track and no thumb. It does not park the thumb at 5 and wait:
  * that would put a number on screen the user never gave, and a tap elsewhere
- * would store it. The first touch anywhere on the track sets the value, which
- * is one gesture — the same cost as the old tap-a-box.
+ * would store it. One tap anywhere on the track sets the value — the same cost
+ * as the old tap-a-box.
+ *
+ * ══════════════════════════════════════════════════════════════════════════
+ * A SCROLL IS NOT AN ANSWER
+ * ══════════════════════════════════════════════════════════════════════════
+ * Three of these are stacked on a scrolling page, so many scrolls start with a
+ * finger on one. Touching down therefore records nothing. The gesture has to
+ * declare itself first:
+ *
+ *  · lifted without moving      a tap: the value under the finger is set;
+ *  · moved mostly sideways      a drag: the value follows from here on, and
+ *                               the page is told to hold still;
+ *  · moved mostly up or down    a scroll: nothing is set, whatever happens next.
+ *
+ * React Native cannot stop a native ScrollView from scrolling on behalf of a
+ * view inside it, so holding the page still is the parent's job, through
+ * `onDragActiveChange`.
  *
  * Clearing moved from "tap the chosen box again" to a Clear control that
  * appears only once there is something to clear. It shares the label row with
@@ -71,7 +88,7 @@
  * swipe up and down move it one step at a time and read the value back. The
  * touch area is a full 44pt tall even though the visible track is a hairline.
  */
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -87,6 +104,7 @@ import { Eyebrow } from '../../../components/Eyebrow';
 import { createSelectionTicker } from '../../../haptics';
 import { colors, radius, spacing, typography } from '../../../theme';
 import { MIN_TOUCH_TARGET, hp, wp } from '../../../utils/proportions';
+import { prefersReducedMotion } from '../../../utils/reduceMotion';
 
 /** The scale, in one place. Every rating input in the journal uses it. */
 export const RATING_MIN = 1;
@@ -123,7 +141,11 @@ const SETTLE_MS = 120;
 export const MAGNETISM = 0.3;
 
 const TRACK_HEIGHT = hp(4);
-const THUMB_SIZE = wp(26);
+/** Exported for tests, which have to know where the ends of the scale are. */
+export const THUMB_SIZE = wp(26);
+
+/** How far a finger moves, in points, before a touch counts as a drag. */
+const DRAG_SLOP = 4;
 
 export type RatingSliderProps = {
   label: string;
@@ -134,6 +156,8 @@ export type RatingSliderProps = {
   onChange: (value: number) => void;
   /** Returns the rating to unset. Keeps the day legitimately skippable. */
   onClear: () => void;
+  /** True while a drag owns the touch: the scrolling parent should hold still. */
+  onDragActiveChange?: (active: boolean) => void;
   disabled?: boolean;
 };
 
@@ -146,6 +170,22 @@ export function fractionForValue(value: number): number {
 export function valueForFraction(fraction: number): number {
   const clamped = Math.min(1, Math.max(0, fraction));
   return Math.round(RATING_MIN + clamped * (RATING_MAX - RATING_MIN));
+}
+
+/**
+ * Position in 0–1 for a touch at `x` on a track `width` points wide.
+ *
+ * The thumb's CENTRE travels from half a thumb in at one end to half a thumb
+ * in at the other, so the touch is measured over that same span. Measuring it
+ * over the full width would put the thumb up to 13pt away from the finger at
+ * the ends.
+ */
+export function fractionForTouch(x: number, width: number): number {
+  const travel = width - THUMB_SIZE;
+  if (travel <= 0) {
+    return 0;
+  }
+  return Math.min(1, Math.max(0, (x - THUMB_SIZE / 2) / travel));
 }
 
 /**
@@ -205,33 +245,29 @@ export function magnetisedFraction(
   return (index + eased) / steps;
 }
 
+/** What the current touch has turned out to be. See the header. */
+type Gesture = 'none' | 'undecided' | 'drag' | 'scroll';
+
 export function RatingSlider({
   label,
   value,
   anchorLabel,
   onChange,
   onClear,
+  onDragActiveChange,
   disabled = false,
 }: RatingSliderProps) {
   const [trackWidth, setTrackWidth] = useState(0);
 
-  // The continuous position. Mirrored in a ref because the pan handlers are
-  // created once and cannot read state.
+  // The continuous position.
   const fraction = useRef(
     new Animated.Value(value === null ? 0 : fractionForValue(value)),
   ).current;
   const widthRef = useRef(0);
   const valueRef = useRef(value);
-  valueRef.current = value;
-
-  // Keep the thumb honest when the value changes from outside a drag — a
-  // loaded entry, a Clear, an accessibility action.
-  const draggingRef = useRef(false);
-  const lastSyncedRef = useRef(value);
-  if (!draggingRef.current && lastSyncedRef.current !== value) {
-    lastSyncedRef.current = value;
-    fraction.setValue(value === null ? 0 : fractionForValue(value));
-  }
+  const gestureRef = useRef<Gesture>('none');
+  /** The touch-down position, relative to the track. */
+  const startXRef = useRef(0);
 
   /**
    * One ticker per slider, so three ratings on one screen keep separate
@@ -239,84 +275,112 @@ export function RatingSlider({
    */
   const ticker = useRef(createSelectionTicker()).current;
 
+  // The responder is created once, so it reads the current props from here.
+  // Recreating it on each render would swap it out in the middle of a drag,
+  // because every integer crossed re-renders this component.
+  const latest = useRef({ disabled, onChange, onDragActiveChange });
+  useLayoutEffect(() => {
+    latest.current = { disabled, onChange, onDragActiveChange };
+  });
+
+  // Keep the thumb honest when the value changes from outside a drag — a
+  // loaded entry, a Clear. valueRef already matches for a change made here.
+  useLayoutEffect(() => {
+    if (gestureRef.current === 'drag' || valueRef.current === value) {
+      return;
+    }
+    valueRef.current = value;
+    fraction.setValue(value === null ? 0 : fractionForValue(value));
+  }, [fraction, value]);
+
   const onTrackLayout = useCallback((event: LayoutChangeEvent) => {
     const next = event.nativeEvent.layout.width;
     widthRef.current = next;
     setTrackWidth(next);
   }, []);
 
-  const emitFor = useCallback(
-    (x: number) => {
+  const [responder] = useState(() => {
+    const moveTo = (x: number) => {
       const width = widthRef.current;
       if (width <= 0) {
         return;
       }
-      const next = Math.min(1, Math.max(0, x / width));
+      const next = fractionForTouch(x, width);
       // The THUMB is eased toward whole numbers; the VALUE below is read from
       // the raw position, so the bias never changes which number you get.
       fraction.setValue(magnetisedFraction(next));
       const rounded = valueForFraction(next);
       if (rounded !== valueRef.current) {
         valueRef.current = rounded;
-        lastSyncedRef.current = rounded;
         // The crossing and the tick are the same event, by construction.
         ticker.tick();
-        onChange(rounded);
+        latest.current.onChange(rounded);
       }
-    },
-    [fraction, onChange, ticker],
-  );
+    };
 
-  const settle = useCallback(() => {
-    draggingRef.current = false;
-    ticker.end();
-    const current = valueRef.current;
-    if (current === null) {
-      return;
-    }
-    Animated.timing(fraction, {
-      toValue: fractionForValue(current),
-      duration: SETTLE_MS,
-      easing: Easing.out(Easing.quad),
-      useNativeDriver: true,
-    }).start();
-  }, [fraction, ticker]);
+    const finish = () => {
+      const wasDrag = gestureRef.current === 'drag';
+      gestureRef.current = 'none';
+      ticker.end();
+      if (wasDrag) {
+        latest.current.onDragActiveChange?.(false);
+      }
+      const current = valueRef.current;
+      if (current === null) {
+        return;
+      }
+      const target = fractionForValue(current);
+      if (prefersReducedMotion()) {
+        fraction.setValue(target);
+        return;
+      }
+      Animated.timing(fraction, {
+        toValue: target,
+        duration: SETTLE_MS,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      }).start();
+    };
 
-  /**
-   * Where the track's left edge sits on the page.
-   *
-   * Taken at grant from `pageX - locationX`, which is exactly that offset,
-   * rather than from a `measure()` call: the gesture already carries both
-   * numbers, and a measure would be a second source of truth that can be stale
-   * after a scroll.
-   */
-  const trackOriginRef = useRef(0);
-
-  const responder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => !disabled,
-        onMoveShouldSetPanResponder: () => !disabled,
-        // Claim the gesture before the ScrollView can read it as a scroll.
-        onPanResponderTerminationRequest: () => false,
-        onShouldBlockNativeResponder: () => true,
-        onPanResponderGrant: event => {
-          draggingRef.current = true;
-          // Warms the Taptic Engine so the first tick is not a frame late.
-          ticker.begin();
-          const { locationX, pageX } = event.nativeEvent;
-          trackOriginRef.current = pageX - locationX;
-          emitFor(locationX);
-        },
-        onPanResponderMove: (_event, gesture) => {
-          // moveX is page-relative; locationX is only correct at grant.
-          emitFor(gesture.moveX - trackOriginRef.current);
-        },
-        onPanResponderRelease: settle,
-        onPanResponderTerminate: settle,
-      }),
-    [disabled, emitFor, settle, ticker],
-  );
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => !latest.current.disabled,
+      onMoveShouldSetPanResponder: () => false,
+      // A drag keeps the touch. Anything else may be handed to the page.
+      onPanResponderTerminationRequest: () => gestureRef.current !== 'drag',
+      onPanResponderGrant: event => {
+        gestureRef.current = 'undecided';
+        // Relative to this view, because the track and thumb inside it take no
+        // touches: otherwise a touch on the thumb would be measured from the
+        // thumb's own corner.
+        startXRef.current = event.nativeEvent.locationX;
+        // Warms the Taptic Engine so the first tick is not a frame late.
+        ticker.begin();
+      },
+      onPanResponderMove: (_event, { dx, dy }) => {
+        if (gestureRef.current === 'undecided') {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) < DRAG_SLOP) {
+            return;
+          }
+          gestureRef.current = Math.abs(dx) >= Math.abs(dy) ? 'drag' : 'scroll';
+          if (gestureRef.current === 'drag') {
+            latest.current.onDragActiveChange?.(true);
+          }
+        }
+        if (gestureRef.current === 'drag') {
+          moveTo(startXRef.current + dx);
+        }
+      },
+      onPanResponderRelease: () => {
+        if (gestureRef.current === 'undecided') {
+          moveTo(startXRef.current);
+        }
+        finish();
+      },
+      // The system took the touch away. A drag keeps the last number shown; a
+      // touch that never declared itself sets nothing.
+      onPanResponderTerminate: finish,
+    });
+  });
 
   const step = useCallback(
     (delta: number) => {
@@ -330,7 +394,6 @@ export function RatingSlider({
           : Math.min(RATING_MAX, Math.max(RATING_MIN, from + delta));
       if (next !== from) {
         valueRef.current = next;
-        lastSyncedRef.current = next;
         fraction.setValue(fractionForValue(next));
         onChange(next);
       }
@@ -358,9 +421,13 @@ export function RatingSlider({
     outputRange: [0, travel],
     extrapolate: 'clamp',
   });
+  // The fill ends under the thumb's centre, so the two never disagree.
   const fillScale = fraction.interpolate({
     inputRange: [0, 1],
-    outputRange: [0.0001, 1],
+    outputRange:
+      travel > 0
+        ? [THUMB_SIZE / 2 / trackWidth, (THUMB_SIZE / 2 + travel) / trackWidth]
+        : [0.0001, 1],
     extrapolate: 'clamp',
   });
 
@@ -428,7 +495,10 @@ export function RatingSlider({
         accessibilityActions={ACCESSIBILITY_ACTIONS}
         onAccessibilityAction={onAccessibilityAction}
       >
-        <View style={[styles.track, disabled && styles.trackDisabled]}>
+        <View
+          pointerEvents="none"
+          style={[styles.track, disabled && styles.trackDisabled]}
+        >
           {isSet ? (
             <Animated.View
               style={[styles.fill, { transform: [{ scaleX: fillScale }] }]}
@@ -438,6 +508,7 @@ export function RatingSlider({
 
         {isSet ? (
           <Animated.View
+            pointerEvents="none"
             testID={`rating-thumb-${label.toLowerCase()}`}
             style={[
               styles.thumb,

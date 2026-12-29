@@ -6,16 +6,16 @@
  * place their content inside and use ONE `{ flex: 1 }` spacer to distribute
  * vertical space.
  *
- * The texture layers mount OUTSIDE any scrolling subtree and above the
- * content, so scrolling never touches them. See ScreenTexture for why that is
- * the whole performance story.
+ * The texture layers mount OUTSIDE any scrolling subtree — the fall-off below
+ * the content, the grain above it — so scrolling never touches them. See
+ * ScreenTexture for why that is the whole performance story.
  */
 import React from 'react';
 import { StyleSheet, View, ViewStyle } from 'react-native';
 import { SafeAreaView, Edge } from 'react-native-safe-area-context';
 import { colors } from '../../theme';
 import { wp } from '../../utils/proportions';
-import { ScreenTexture } from './ScreenTexture';
+import { ScreenFalloff, ScreenGrain } from './ScreenTexture';
 
 type ScreenProps = {
   children: React.ReactNode;
@@ -39,10 +39,11 @@ export function Screen({
 }: ScreenProps) {
   return (
     <SafeAreaView style={styles.safe} edges={edges}>
+      {falloff ? <ScreenFalloff /> : null}
       <View style={[styles.body, !noGutter && styles.gutter, style]}>
         {children}
       </View>
-      <ScreenTexture falloff={falloff} />
+      <ScreenGrain />
     </SafeAreaView>
   );
 }

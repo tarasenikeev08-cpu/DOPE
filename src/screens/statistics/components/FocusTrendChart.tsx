@@ -169,8 +169,13 @@ export function FocusTrendChart({ slots, average }: FocusTrendChartProps) {
 
 const styles = StyleSheet.create({
   latestMark: {
+    // Below the baseline and out of the flow, so the marked bar stands on the
+    // same line as the rest and its height still compares.
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: -hp(4),
     height: hp(2),
-    marginTop: hp(2),
     borderRadius: radius.pill,
     backgroundColor: colors.trendBarCurrent,
   },

@@ -30,8 +30,6 @@ export const fontFamily = {
 export const fontSize = {
   /** The Focus Score numeral. The spine of the app. */
   hero: 98,
-  /** Each number of the settling range. Two must fit with a dash between. */
-  heroRange: 56,
   /** HOLDING / SETTLING, beneath the numeral. */
   state: 11,
   h1: 30,

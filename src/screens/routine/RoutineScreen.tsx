@@ -185,7 +185,7 @@ function TodayList({
     return (
       <EmptyState
         title="Nothing scheduled today"
-        message="Your blocks are set for weekdays only. Edit the routine to include today."
+        message="None of your blocks fall on this day of the week. Edit the routine to include it."
       />
     );
   }

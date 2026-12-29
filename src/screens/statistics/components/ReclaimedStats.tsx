@@ -18,6 +18,10 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Card } from '../../../components/Card';
 import { Eyebrow } from '../../../components/Eyebrow';
 import { colors, spacing, typography } from '../../../theme';
+import {
+  BLOCKING_PHASE,
+  blockingCopy,
+} from '../../../features/blocking/blockingStatus';
 import { hp, wp } from '../../../utils/proportions';
 import { formatDurationMs } from '../../../utils/formatDuration';
 import type { ReclaimedAttempts, ReclaimedFocus } from '../statisticsViewModel';
@@ -81,7 +85,9 @@ export function ReclaimedStats({
           numberOfLines={2}
         >
           {attempts.state === 'empty'
-            ? 'Nothing recorded yet'
+            ? BLOCKING_PHASE === 'notBuilt'
+              ? blockingCopy().short
+              : 'Nothing recorded yet'
             : attemptsCaption}
         </Text>
       </Card>

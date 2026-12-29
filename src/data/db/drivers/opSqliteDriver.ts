@@ -13,10 +13,9 @@
  */
 import { open, type DB } from '@op-engineering/op-sqlite';
 import {
-  runInTransaction,
+  serialiseDriver,
   SqlError,
   type SqlDriver,
-  type SqlExecutor,
   type SqlParam,
   type SqlResult,
   type SqlRow,
@@ -69,10 +68,8 @@ export function createOpSqliteDriver(
     }
   };
 
-  const driver: SqlDriver = {
+  return serialiseDriver({
     execute,
-    transaction: <T>(fn: (tx: SqlExecutor) => Promise<T>) =>
-      runInTransaction(driver, fn),
     close: async () => {
       // closeAsync is preferred; fall back to the sync close.
       if (typeof db.closeAsync === 'function') {
@@ -81,17 +78,5 @@ export function createOpSqliteDriver(
       }
       db.close();
     },
-  };
-
-  return driver;
-}
-
-/**
- * Pragmas applied once per connection. WAL gives better concurrent read
- * performance for the Statistics screen; foreign keys are off by default in
- * SQLite and we rely on them for routine completions.
- */
-export async function applyConnectionPragmas(db: SqlExecutor): Promise<void> {
-  await db.execute('PRAGMA journal_mode = WAL');
-  await db.execute('PRAGMA foreign_keys = ON');
+  });
 }

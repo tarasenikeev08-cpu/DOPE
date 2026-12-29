@@ -27,6 +27,7 @@ import { OnboardingRoutes } from '../../../navigation/routes';
 import type { OnboardingNavigationProp } from '../../../navigation/types';
 import { colors, spacing, typography } from '../../../theme';
 import { wp } from '../../../utils/proportions';
+import { useStepSave } from '../useStepSave';
 
 const CHIP_OPTIONS = BLOCKER_CATEGORIES.map(category => ({
   id: category.id,
@@ -39,7 +40,6 @@ export function BlockerStep() {
   const data = useDataLayer();
   const picker = getBlockerPicker();
   const [selected, setSelected] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -66,33 +66,28 @@ export function BlockerStep() {
 
   const goNext = () => navigation.navigate(OnboardingRoutes.Routine);
 
-  const saveAndContinue = async () => {
-    setBusy(true);
-    try {
-      // Goes through the picker seam even now: the placeholder passes the
-      // intent straight back, and step 11's native picker will return a real
-      // selection from this same call.
-      const result = await picker.present({
-        categories: selected.filter(isBlockerCategoryId),
-        hasSystemSelection: false,
-      });
-      await data.settings.set('blockerIntent', result.categories);
-    } finally {
-      setBusy(false);
-      goNext();
-    }
-  };
+  const { busy, error, saveAndContinue } = useStepSave(async () => {
+    // Goes through the picker seam even now: the placeholder passes the
+    // intent straight back, and step 11's native picker will return a real
+    // selection from this same call.
+    const result = await picker.present({
+      categories: selected.filter(isBlockerCategoryId),
+      hasSystemSelection: false,
+    });
+    await data.settings.set('blockerIntent', result.categories);
+  }, goNext);
 
   return (
     <OnboardingStepLayout
       step={3}
       title="What should be blocked?"
-      subtitle="Tell DOPE the kinds of app to lock down. You will choose the exact ones on your device."
+      subtitle="Pick the kinds of app you would want blocked. Choosing exact apps comes when blocking is built."
       primaryLabel="Continue"
       primaryDisabled={busy}
       onPrimary={() => {
         saveAndContinue();
       }}
+      error={error}
       onSkip={goNext}
       onBack={() => navigation.goBack()}
     >

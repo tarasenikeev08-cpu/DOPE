@@ -4,7 +4,7 @@
  * matters most — whether the microphone is still open.
  */
 import React from 'react';
-import { Text } from 'react-native';
+import { AppState, Text, type AppStateStatus } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import { NativeModules } from 'react-native';
 import { DictationBlocker, type DictationAvailability } from '../dictation';
@@ -26,6 +26,9 @@ type Harness = {
 };
 
 let listeners: Array<(event: { text: string }) => void> = [];
+let errorListeners: Array<(event: { code: string; message: string }) => void> =
+  [];
+let appStateListeners: Array<(next: AppStateStatus) => void> = [];
 
 function installNative(initial: Partial<DictationAvailability> = {}): Harness {
   const calls: string[] = [];
@@ -99,10 +102,12 @@ function installNative(initial: Partial<DictationAvailability> = {}): Harness {
 /** Captures the hook's state and actions without a screen. */
 function Probe({
   onRender,
+  onTranscript,
 }: {
+  onTranscript: (text: string) => void;
   onRender: (state: DictationState, actions: DictationActions) => void;
 }) {
-  const [state, actions] = useDictation();
+  const [state, actions] = useDictation(onTranscript);
   onRender(state, actions);
   return <Text>{state.status}</Text>;
 }
@@ -110,11 +115,22 @@ function Probe({
 describe('useDictation', () => {
   let latest: { state: DictationState; actions: DictationActions };
   let tree: ReactTestRenderer.ReactTestRenderer;
+  let delivered: string[];
+
+  async function changeAppState(next: AppStateStatus) {
+    await ReactTestRenderer.act(async () => {
+      for (const listener of appStateListeners) {
+        listener(next);
+      }
+    });
+    await flush();
+  }
 
   async function mount() {
     await ReactTestRenderer.act(async () => {
       tree = ReactTestRenderer.create(
         <Probe
+          onTranscript={text => delivered.push(text)}
           onRender={(state, actions) => {
             latest = { state, actions };
           }}
@@ -132,6 +148,16 @@ describe('useDictation', () => {
 
   beforeEach(() => {
     listeners = [];
+    errorListeners = [];
+    appStateListeners = [];
+    delivered = [];
+    jest.spyOn(AppState, 'addEventListener').mockImplementation(((
+      _type: string,
+      listener: (next: AppStateStatus) => void,
+    ) => {
+      appStateListeners.push(listener);
+      return { remove: () => undefined };
+    }) as never);
     jest
       .spyOn(
         require('react-native').NativeEventEmitter.prototype,
@@ -141,6 +167,9 @@ describe('useDictation', () => {
         const [name, handler] = args as [string, (event: never) => void];
         if (name === 'dictationPartial') {
           listeners.push(handler as (event: { text: string }) => void);
+        }
+        if (name === 'dictationError') {
+          errorListeners.push(handler as never);
         }
         return { remove: () => undefined };
       });
@@ -171,7 +200,10 @@ describe('useDictation', () => {
         blocker: DictationBlocker.PermissionNotAsked,
       });
       await mount();
-      expect(latest.state.status).toBe('blocked');
+      // Not 'blocked': that disables the button, and the button is the only
+      // way to be asked. A first-time user could never have turned this on.
+      expect(latest.state.status).toBe('idle');
+      expect(latest.state.message).toBeNull();
 
       native.grantOnPrompt();
       await ReactTestRenderer.act(async () => {
@@ -313,6 +345,68 @@ describe('useDictation', () => {
       expect(latest.state.status).toBe('idle');
       expect(latest.state.heardNothing).toBe(false);
     });
+  });
+
+  describe('the microphone closes when it should', () => {
+    const begin = async () => {
+      await ReactTestRenderer.act(async () => {
+        await latest.actions.begin();
+      });
+      await flush();
+    };
+
+    it('when the app goes to the background, but not for a system prompt', async () => {
+      const native = installNative();
+      await mount();
+      await begin();
+
+      await changeAppState('inactive');
+      expect(latest.state.status).toBe('listening');
+
+      await changeAppState('background');
+      expect(native.calls).toContain('cancel');
+      expect(latest.state.status).toBe('idle');
+      expect(delivered).toEqual([]);
+    });
+
+    it('when it is abandoned while still opening', async () => {
+      const native = installNative();
+      await mount();
+      let begun: Promise<void> = Promise.resolve();
+      await ReactTestRenderer.act(async () => {
+        begun = latest.actions.begin();
+        await latest.actions.abandon();
+        await begun;
+      });
+      await flush();
+
+      expect(latest.state.status).toBe('idle');
+      // Either it never opened, or it was closed after opening.
+      expect(native.calls.lastIndexOf('cancel')).toBeGreaterThan(
+        native.calls.lastIndexOf('start'),
+      );
+    });
+  });
+
+  it('hands over the words already heard when recognition fails', async () => {
+    const native = installNative();
+    await mount();
+    await ReactTestRenderer.act(async () => {
+      await latest.actions.begin();
+    });
+    await flush();
+    await ReactTestRenderer.act(async () => {
+      native.emit('half a thought');
+    });
+    await ReactTestRenderer.act(async () => {
+      for (const listener of errorListeners) {
+        listener({ code: 'recognition_failed', message: 'It stopped.' });
+      }
+    });
+
+    expect(delivered).toEqual(['half a thought']);
+    expect(latest.state.status).toBe('idle');
+    expect(latest.state.message).toBe('It stopped.');
   });
 
   it('never leaves the microphone open when the screen goes away', async () => {

@@ -12,13 +12,13 @@ import { DISTRACTION_OPTIONS } from '../onboardingContent';
 import { useDataLayer } from '../../../data/DataProvider';
 import { OnboardingRoutes } from '../../../navigation/routes';
 import type { OnboardingNavigationProp } from '../../../navigation/types';
+import { useStepSave } from '../useStepSave';
 
 export function ResetStep() {
   const navigation =
     useNavigation<OnboardingNavigationProp<'OnboardingReset'>>();
   const data = useDataLayer();
   const [selected, setSelected] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -45,26 +45,22 @@ export function ResetStep() {
 
   const goNext = () => navigation.navigate(OnboardingRoutes.Blocker);
 
-  const saveAndContinue = async () => {
-    setBusy(true);
-    try {
-      await data.settings.set('resetFocusAreas', selected);
-    } finally {
-      setBusy(false);
-      goNext();
-    }
-  };
+  const { busy, error, saveAndContinue } = useStepSave(
+    () => data.settings.set('resetFocusAreas', selected),
+    goNext,
+  );
 
   return (
     <OnboardingStepLayout
       step={2}
       title="What is pulling at you?"
-      subtitle="Pick whatever applies. It shapes what DOPE suggests, and you can change it later."
+      subtitle="Pick whatever applies. It stays on this device."
       primaryLabel="Continue"
       primaryDisabled={busy}
       onPrimary={() => {
         saveAndContinue();
       }}
+      error={error}
       onSkip={goNext}
       onBack={() => navigation.goBack()}
     >

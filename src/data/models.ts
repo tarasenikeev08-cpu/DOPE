@@ -9,12 +9,9 @@ import type { LocalDate } from './time/localDay';
 export type { LocalDate };
 
 // ─── Journal ────────────────────────────────────────────────────────────────
-/** 1 (worst) – 5 (best). */
-export type Rating = 1 | 2 | 3 | 4 | 5;
-
 export type JournalEntry = {
   localDate: LocalDate;
-  /** Every field is optional: the check-in is skippable. */
+  // Every field is optional: the check-in is skippable.
   /** Whole number 1–10, or null when not reported. */
   mood: number | null;
   /** Whole number 1–10, or null when not reported. */

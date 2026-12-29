@@ -1,15 +1,16 @@
 /**
  * Journal — the daily check-in. WIRED to the real persistence layer.
  *
- * One entry per LOCAL day. The screen never computes the day key itself: it
- * calls `journal.getToday()` and `journal.upsert()`, and the repository derives
- * the key from its TimeContext (step 2). That keeps DST and travel handling in
- * exactly one place.
+ * One entry per LOCAL day. The screen never works the day out itself: it asks
+ * the data layer for `today()`, which keeps DST and travel handling in exactly
+ * one place, and then holds on to that day. What is saved, updated or deleted
+ * is always the day named at the top of the screen.
  *
  * ALREADY-HAVE-TODAY'S-ENTRY:
- *  - the entry is re-read on every focus, not just first mount, because this is
- *    a tab screen that stays mounted — and the local day can roll over while it
- *    sits there;
+ *  - the entry is re-read on every focus, on return to the app and at midnight,
+ *    not just on first mount, because this is a tab screen that stays mounted;
+ *  - a re-read never throws away unsaved changes: they stay, with their day,
+ *    until saved or discarded;
  *  - if one exists, the form opens populated with the saved values and the
  *    primary action becomes "Update check-in";
  *  - saving always calls `upsert`, which keys on local_date as a PRIMARY KEY
@@ -22,7 +23,7 @@
  * LAYOUT: sizes as % of 390x844 via wp()/hp(), with exactly ONE flex spacer
  * between the fields and the actions.
  */
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -33,7 +34,8 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
+import { useDayFocusEffect } from '../../utils/useDayFocusEffect';
 import { Screen } from '../../components/layout/Screen';
 import { ScreenHeader } from '../../components/layout/ScreenHeader';
 import { Button } from '../../components/Button';
@@ -46,14 +48,17 @@ import { PracticesSection } from '../activities/components/PracticesSection';
 import { useActivities } from '../activities/useActivities';
 import { useDictation } from '../../dictation';
 import { DictationControl } from './components/DictationControl';
+import type { DataLayer } from '../../data';
 import type { JournalEntry } from '../../data/models';
-import { toLocalDate } from '../../data/time/localDay';
+import type { LocalDate } from '../../data/time/localDay';
+import { getPlaybackController } from '../../audio/playbackController';
 import { colors, radius, spacing, typography } from '../../theme';
 import { hp, wp } from '../../utils/proportions';
 import { formatLocalDateLabel } from '../../utils/formatDate';
 import { RatingSlider } from './components/RatingSlider';
 import { TriggerTags } from './components/TriggerTags';
 import {
+  appendToNote,
   EMPTY_FORM,
   formFromEntry,
   formToInput,
@@ -67,41 +72,73 @@ import {
 
 type ScreenState = {
   status: 'loading' | 'ready';
+  /** The day this form belongs to. */
+  day: LocalDate;
   saved: JournalEntry | null;
   form: JournalForm;
 };
 
-const INITIAL_STATE: ScreenState = {
-  status: 'loading',
-  saved: null,
-  form: EMPTY_FORM,
-};
+function hasUnsavedChanges(state: ScreenState): boolean {
+  return (
+    state.status === 'ready' &&
+    !formsEqual(state.form, formFromEntry(state.saved))
+  );
+}
+
+async function pausePlayback(data: DataLayer): Promise<void> {
+  const controller = await getPlaybackController(data);
+  if (controller.getSnapshot().status === 'playing') {
+    await controller.toggle();
+  }
+}
 
 export function JournalScreen() {
   const data = useDataLayer();
   const navigation = useNavigation<RootStackNavigationProp>();
   const { refresh: refreshFocusScore } = useFocusScoreSync();
   const [activities, activityActions] = useActivities();
-  const [dictation, dictationActions] = useDictation();
-  const [state, setState] = useState<ScreenState>(INITIAL_STATE);
+  const [state, setState] = useState<ScreenState>(() => ({
+    status: 'loading',
+    day: data.today(),
+    saved: null,
+    form: EMPTY_FORM,
+  }));
+  const [noteCutShort, setNoteCutShort] = useState(false);
+  const [scrollEnabled, setScrollEnabled] = useState(true);
+
+  const noteRef = useRef('');
+  noteRef.current = state.form.note;
+
+  // Dictation writes INTO the note field and nowhere else. It arrives a moment
+  // after Keep is tapped, so it is added to the note as it is by then.
+  const addDictated = useCallback((transcript: string) => {
+    const { note, cutShort } = appendToNote(noteRef.current, transcript);
+    setState(current => ({ ...current, form: { ...current.form, note } }));
+    setNoteCutShort(cutShort);
+  }, []);
+  const [dictation, dictationActions] = useDictation(addDictated);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Re-read on focus, not just on mount: tab screens stay mounted, and the
-  // local day can change underneath this one.
-  useFocusEffect(
+  useDayFocusEffect(
     useCallback(() => {
       let cancelled = false;
       setError(null);
+      const today = data.today();
       data.journal
-        .getToday()
+        .getByDate(today)
         .then(entry => {
           if (!cancelled) {
-            setState({
-              status: 'ready',
-              saved: entry,
-              form: formFromEntry(entry),
-            });
+            setState(current =>
+              hasUnsavedChanges(current)
+                ? current
+                : {
+                    status: 'ready',
+                    day: today,
+                    saved: entry,
+                    form: formFromEntry(entry),
+                  },
+            );
           }
         })
         .catch((cause: unknown) => {
@@ -116,23 +153,49 @@ export function JournalScreen() {
     }, [data]),
   );
 
-  const { status, saved, form } = state;
-  const isEditing = saved !== null;
-  const isDirty = !formsEqual(form, formFromEntry(saved));
-  const canSave = status === 'ready' && isDirty && !busy;
-  const localDate = saved?.localDate ?? toLocalDate();
+  // The microphone is only ever open while its panel is on screen.
+  const isFocused = useIsFocused();
+  const { abandon: abandonDictation } = dictationActions;
+  useEffect(() => {
+    if (!isFocused) {
+      abandonDictation();
+    }
+  }, [isFocused, abandonDictation]);
 
-  const updateForm = (next: JournalForm) => {
-    setState(current => ({ ...current, form: next }));
+  const { status, day, saved, form } = state;
+  const isEditing = saved !== null;
+  const isDirty = hasUnsavedChanges(state);
+  const canSave = status === 'ready' && isDirty && !busy;
+
+  const patchForm = useCallback((patch: Partial<JournalForm>) => {
+    setState(current => ({ ...current, form: { ...current.form, ...patch } }));
+  }, []);
+
+  const holdPageStill = useCallback((dragging: boolean) => {
+    setScrollEnabled(!dragging);
+  }, []);
+
+  const beginDictation = async () => {
+    setNoteCutShort(false);
+    // The microphone and a playing soundwave cannot share the audio session,
+    // so pause it properly rather than let it fall silent mid-session.
+    await pausePlayback(data).catch(() => undefined);
+    await dictationActions.begin();
   };
 
   const handleSave = async () => {
     setBusy(true);
     setError(null);
     try {
-      // upsert, not insert: keyed on the local day, so this edits today's row.
-      const entry = await data.journal.upsert(formToInput(form));
-      setState({ status: 'ready', saved: entry, form: formFromEntry(entry) });
+      // upsert, not insert: keyed on the local day, so this edits its one row.
+      const entry = await data.journal.upsert(formToInput(form, day));
+      setState({
+        status: 'ready',
+        day,
+        saved: entry,
+        form: formFromEntry(entry),
+      });
+      setNoteCutShort(false);
       // Today's ratings feed the Focus Score, so recompute it now rather than
       // leaving Home showing a number that predates this check-in.
       refreshFocusScore();
@@ -151,7 +214,7 @@ export function JournalScreen() {
     setError(null);
     try {
       await data.journal.delete(saved.localDate);
-      setState({ status: 'ready', saved: null, form: EMPTY_FORM });
+      setState({ status: 'ready', day, saved: null, form: EMPTY_FORM });
       // Deleting an input changes the score too — possibly removing it, if the
       // check-in was the only thing this day had.
       refreshFocusScore();
@@ -164,8 +227,10 @@ export function JournalScreen() {
 
   const confirmDelete = () => {
     Alert.alert(
-      'Delete today’s check-in?',
-      'The entry for today is removed. Days without an entry are fine.',
+      'Delete this check-in?',
+      `The entry for ${formatLocalDateLabel(
+        day,
+      )} is removed. Days without an entry are fine.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -217,9 +282,10 @@ export function JournalScreen() {
           contentContainerStyle={styles.scroll}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
+          scrollEnabled={scrollEnabled}
         >
           <ScreenHeader
-            title={formatLocalDateLabel(localDate)}
+            title={formatLocalDateLabel(day)}
             subtitle={
               /*
                 No numberOfLines: this line carries the save state and any
@@ -237,16 +303,18 @@ export function JournalScreen() {
               label="Mood"
               value={form.mood}
               anchorLabel="Low → High"
-              onChange={rating => updateForm({ ...form, mood: rating })}
-              onClear={() => updateForm({ ...form, mood: null })}
+              onChange={rating => patchForm({ mood: rating })}
+              onClear={() => patchForm({ mood: null })}
+              onDragActiveChange={holdPageStill}
               disabled={status !== 'ready' || busy}
             />
             <RatingSlider
               label="Focus"
               value={form.focusRating}
               anchorLabel="Scattered → Locked in"
-              onChange={rating => updateForm({ ...form, focusRating: rating })}
-              onClear={() => updateForm({ ...form, focusRating: null })}
+              onChange={rating => patchForm({ focusRating: rating })}
+              onClear={() => patchForm({ focusRating: null })}
+              onDragActiveChange={holdPageStill}
               disabled={status !== 'ready' || busy}
             />
             <RatingSlider
@@ -254,17 +322,16 @@ export function JournalScreen() {
               value={form.urgeIntensity}
               // 1 is none: the slider has no zero, so the floor has to say so.
               anchorLabel="None → Constant"
-              onChange={rating =>
-                updateForm({ ...form, urgeIntensity: rating })
-              }
-              onClear={() => updateForm({ ...form, urgeIntensity: null })}
+              onChange={rating => patchForm({ urgeIntensity: rating })}
+              onClear={() => patchForm({ urgeIntensity: null })}
+              onDragActiveChange={holdPageStill}
               disabled={status !== 'ready' || busy}
             />
             <TriggerTags
               label="Triggers"
               options={TRIGGER_OPTIONS}
               selected={form.triggers}
-              onToggle={tag => updateForm(toggleTrigger(form, tag))}
+              onToggle={tag => patchForm(toggleTrigger(form, tag))}
               disabled={status !== 'ready' || busy}
             />
 
@@ -275,7 +342,10 @@ export function JournalScreen() {
               </View>
               <TextInput
                 value={form.note}
-                onChangeText={note => updateForm({ ...form, note })}
+                onChangeText={note => {
+                  setNoteCutShort(false);
+                  patchForm({ note });
+                }}
                 editable={status === 'ready' && !busy}
                 placeholder="Anything worth remembering"
                 placeholderTextColor={colors.textMuted}
@@ -294,29 +364,20 @@ export function JournalScreen() {
               <DictationControl
                 state={dictation}
                 disabled={status !== 'ready' || busy}
-                onBegin={() => {
-                  dictationActions.begin();
-                }}
+                onBegin={beginDictation}
                 onFinish={() => {
-                  dictationActions.finish().then(transcript => {
-                    const trimmed = transcript.trim();
-                    if (trimmed === '') {
-                      return;
-                    }
-                    // Appended, not replaced: a user who typed a line and
-                    // then dictated meant to add to it.
-                    updateForm({
-                      ...form,
-                      note: form.note.trim()
-                        ? `${form.note.trim()} ${trimmed}`
-                        : trimmed,
-                    });
-                  });
+                  dictationActions.finish();
                 }}
                 onAbandon={() => {
                   dictationActions.abandon();
                 }}
               />
+              {noteCutShort ? (
+                <Text style={styles.noteLimit}>
+                  A note holds {NOTE_MAX_LENGTH} characters, so the end of what
+                  you said was left out.
+                </Text>
+              ) : null}
             </View>
           </View>
 
@@ -362,7 +423,10 @@ export function JournalScreen() {
               <Button
                 label="Discard changes"
                 variant="quiet"
-                onPress={() => updateForm(formFromEntry(saved))}
+                onPress={() => {
+                  setNoteCutShort(false);
+                  patchForm(formFromEntry(saved));
+                }}
                 disabled={busy}
               />
             ) : isEditing ? (
@@ -417,6 +481,12 @@ const styles = StyleSheet.create({
   optional: {
     color: colors.textMuted,
     fontSize: wp(typography.fontSize.micro),
+  },
+  noteLimit: {
+    marginTop: spacing.xs,
+    color: colors.textMuted,
+    fontSize: wp(typography.fontSize.micro),
+    lineHeight: wp(typography.fontSize.micro) * typography.lineHeight.normal,
   },
   noteInput: {
     minHeight: hp(48),

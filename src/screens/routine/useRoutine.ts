@@ -11,7 +11,7 @@
  * (local_date, block_id) and are never touched by a config write.
  */
 import { useCallback, useState } from 'react';
-import { useFocusEffect } from '@react-navigation/native';
+import { useDayFocusEffect } from '../../utils/useDayFocusEffect';
 import { useDataLayer } from '../../data/DataProvider';
 import { useFocusScoreSync } from '../../scoring/FocusScoreSync';
 import type { DataLayer } from '../../data';
@@ -92,7 +92,7 @@ export function useRoutine(): [RoutineState, RoutineActions] {
     }
   }, [data]);
 
-  useFocusEffect(
+  useDayFocusEffect(
     useCallback(() => {
       let cancelled = false;
       readRoutine(data)

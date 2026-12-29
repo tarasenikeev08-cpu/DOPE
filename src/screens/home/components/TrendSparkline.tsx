@@ -110,8 +110,13 @@ export function TrendSparkline({ points }: TrendSparklineProps) {
 
 const styles = StyleSheet.create({
   currentMark: {
+    // Below the baseline and out of the flow, so the marked bar stands on the
+    // same line as the rest and its height still compares.
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: -hp(4),
     height: hp(2),
-    marginTop: hp(2),
     borderRadius: radius.pill,
     backgroundColor: colors.trendBarCurrent,
   },
@@ -119,10 +124,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     height: hp(44),
+    // Room for the mark beneath the current bar.
+    marginBottom: hp(4),
     gap: wp(3),
   },
   slot: {
     flex: 1,
+    height: '100%',
     justifyContent: 'flex-end',
   },
   bar: {

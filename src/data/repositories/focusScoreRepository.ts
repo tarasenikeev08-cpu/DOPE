@@ -128,9 +128,13 @@ export function createFocusScoreRepository({
 
     async getLatest() {
       const { rows } = await driver.execute(
+        // Not past today: a clock that was once set ahead leaves scores on
+        // days that have not happened, and the newest of those is not "latest".
         `SELECT ${COLUMNS} FROM focus_scores
+         WHERE local_date <= ?
          ORDER BY local_date DESC
          LIMIT 1`,
+        [time.today()],
       );
       return rows.length ? mapRow(rows[0]) : null;
     },

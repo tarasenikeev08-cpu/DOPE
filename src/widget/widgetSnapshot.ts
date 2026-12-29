@@ -45,9 +45,8 @@ export type WidgetSnapshot = {
   /** null when nothing has been computed yet. */
   score: number | null;
   /**
-   * True while the scoring engine is still hedging the number (warm-up, or a
-   * day known through one signal only). The widget marks it rather than
-   * presenting a deliberately cautious figure as settled.
+   * True while the score is still settling, by the same rule Home uses, so the
+   * two never disagree. See scoring/settling.ts.
    */
   isProvisional: boolean;
   /** null when no routine is scheduled for the day. */

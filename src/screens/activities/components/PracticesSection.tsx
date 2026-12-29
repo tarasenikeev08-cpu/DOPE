@@ -143,6 +143,8 @@ export function PracticesSection({
 
 const styles = StyleSheet.create({
   section: {
+    // A new subject, so further from the note above than the fields are apart.
+    marginTop: hp(28),
     gap: spacing.sm,
   },
   logCard: {

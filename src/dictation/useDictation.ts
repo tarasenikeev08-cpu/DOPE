@@ -43,7 +43,7 @@ export type DictationState = {
 export type DictationActions = {
   /** Asks for permission if needed, then starts. */
   begin: () => Promise<void>;
-  /** Stops and returns the transcript for the caller to insert. */
+  /** Stops, hands the transcript to `onTranscript`, and returns it. */
   finish: () => Promise<string>;
   /** Abandons the session; the transcript is thrown away. */
   abandon: () => Promise<void>;
@@ -51,7 +51,21 @@ export type DictationActions = {
   refresh: () => Promise<void>;
 };
 
-export function useDictation(): [DictationState, DictationActions] {
+/** Never asked is not a refusal: the button has to work, to be able to ask. */
+function statusFor(availability: DictationAvailability): DictationStatus {
+  return availability.available ||
+    availability.blocker === DictationBlocker.PermissionNotAsked
+    ? 'idle'
+    : 'blocked';
+}
+
+/**
+ * @param onTranscript receives the finished text: when the user keeps it, and
+ * when recognition fails part-way, so words already spoken are not lost.
+ */
+export function useDictation(
+  onTranscript?: (text: string) => void,
+): [DictationState, DictationActions] {
   const [state, setState] = useState<DictationState>({
     status: 'idle',
     partial: '',
@@ -61,7 +75,15 @@ export function useDictation(): [DictationState, DictationActions] {
   });
 
   /** Mirrors `status` for listeners and unmount, which cannot read state. */
-  const listening = useRef(false);
+  const phase = useRef<'idle' | 'starting' | 'listening'>('idle');
+  /** Counts sessions, so a start that finishes late knows it was abandoned. */
+  const session = useRef(0);
+  const isIdle = () => phase.current === 'idle';
+  const heard = useRef('');
+  const deliver = useRef(onTranscript);
+  useEffect(() => {
+    deliver.current = onTranscript;
+  });
 
   const refresh = useCallback(async () => {
     const availability = await getAvailability();
@@ -72,12 +94,11 @@ export function useDictation(): [DictationState, DictationActions] {
       status:
         current.status === 'listening' || current.status === 'starting'
           ? current.status
-          : availability.available
-          ? 'idle'
-          : 'blocked',
-      message: availability.available
-        ? null
-        : BLOCKER_COPY[availability.blocker],
+          : statusFor(availability),
+      message:
+        statusFor(availability) === 'idle'
+          ? null
+          : BLOCKER_COPY[availability.blocker],
     }));
   }, []);
 
@@ -85,21 +106,44 @@ export function useDictation(): [DictationState, DictationActions] {
     refresh().catch(() => undefined);
   }, [refresh]);
 
-  // Permission can be changed in Settings while the app is backgrounded, so
-  // the blocked message would otherwise be stale on return.
+  const abandon = useCallback(async () => {
+    if (phase.current === 'idle') {
+      return;
+    }
+    session.current += 1;
+    phase.current = 'idle';
+    await cancelDictation();
+    setState(current => ({
+      ...current,
+      status: 'idle',
+      partial: '',
+      heardNothing: false,
+      message: null,
+    }));
+  }, []);
+
   useEffect(() => {
     const subscription = AppState.addEventListener('change', next => {
-      if (next === 'active' && !listening.current) {
+      if (next === 'background') {
+        // The microphone is never open in the background. ('inactive' is not
+        // background: the permission prompt itself makes the app inactive.)
+        abandon().catch(() => undefined);
+      } else if (next === 'active' && phase.current === 'idle') {
+        // Permission can be changed in Settings meanwhile, so the blocked
+        // message would otherwise be stale on return.
         refresh().catch(() => undefined);
       }
     });
     return () => subscription.remove();
-  }, [refresh]);
+  }, [abandon, refresh]);
 
   // Live transcript.
   useEffect(() => {
     const unsubscribe = subscribeToDictation({
       onPartial: text => {
+        if (phase.current === 'listening') {
+          heard.current = text;
+        }
         setState(current =>
           current.status === 'listening'
             ? { ...current, partial: text }
@@ -107,7 +151,14 @@ export function useDictation(): [DictationState, DictationActions] {
         );
       },
       onError: (_code, message) => {
-        listening.current = false;
+        if (phase.current === 'idle') {
+          return;
+        }
+        session.current += 1;
+        phase.current = 'idle';
+        if (heard.current.trim() !== '') {
+          deliver.current?.(heard.current);
+        }
         setState(current => ({
           ...current,
           status: 'idle',
@@ -122,8 +173,9 @@ export function useDictation(): [DictationState, DictationActions] {
   // A live microphone must not outlive the screen.
   useEffect(
     () => () => {
-      if (listening.current) {
-        listening.current = false;
+      session.current += 1;
+      if (phase.current !== 'idle') {
+        phase.current = 'idle';
         cancelDictation().catch(() => undefined);
       }
     },
@@ -132,6 +184,13 @@ export function useDictation(): [DictationState, DictationActions] {
 
   const actions: DictationActions = {
     async begin() {
+      if (phase.current !== 'idle') {
+        return;
+      }
+      session.current += 1;
+      const mine = session.current;
+      phase.current = 'starting';
+      heard.current = '';
       setState(current => ({
         ...current,
         status: 'starting',
@@ -147,11 +206,22 @@ export function useDictation(): [DictationState, DictationActions] {
         availability = await requestPermissions();
       }
 
+      if (session.current !== mine) {
+        return;
+      }
       setState(current => ({ ...current, availability }));
 
       const result = await startDictation();
+      if (session.current !== mine) {
+        // Abandoned while it was opening. Close what just opened, unless a
+        // newer session has already taken over.
+        if (result.started && isIdle()) {
+          await cancelDictation();
+        }
+        return;
+      }
       if (!result.started) {
-        listening.current = false;
+        phase.current = 'idle';
         setState(current => ({
           ...current,
           status: 'blocked',
@@ -160,13 +230,20 @@ export function useDictation(): [DictationState, DictationActions] {
         return;
       }
 
-      listening.current = true;
+      phase.current = 'listening';
       setState(current => ({ ...current, status: 'listening', message: null }));
     },
 
     async finish() {
+      if (phase.current !== 'listening') {
+        return '';
+      }
+      session.current += 1;
+      phase.current = 'idle';
       const transcript = await stopDictation();
-      listening.current = false;
+      if (transcript.trim() !== '') {
+        deliver.current?.(transcript);
+      }
       setState(current => ({
         ...current,
         status: 'idle',
@@ -177,17 +254,7 @@ export function useDictation(): [DictationState, DictationActions] {
       return transcript;
     },
 
-    async abandon() {
-      await cancelDictation();
-      listening.current = false;
-      setState(current => ({
-        ...current,
-        status: 'idle',
-        partial: '',
-        heardNothing: false,
-        message: null,
-      }));
-    },
+    abandon,
 
     refresh,
   };

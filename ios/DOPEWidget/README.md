@@ -321,7 +321,7 @@ change there.
 
 | Snapshot age (by the score's local day) | Behaviour |
 |---|---|
-| Today | Score shown plainly. "Still settling" if the engine is warming up. |
+| Today | Score shown plainly. "Settling" if the engine is warming up. |
 | 1–6 days | Score shown, captioned "As of yesterday" / "As of 4 days ago". |
 | 7+ days | **No number.** "No recent data". |
 | No snapshot at all | First-run state: "Open DOPE to begin". |

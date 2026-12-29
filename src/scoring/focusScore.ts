@@ -150,7 +150,7 @@
 import type { LocalDate } from '../data/time/localDay';
 
 /** Bump when the formula changes, so stored scores stay interpretable. */
-export const FOCUS_SCORE_VERSION = 2;
+export const FOCUS_SCORE_VERSION = 3;
 
 /** The neutral value an un-hedged score is pulled toward. */
 export const BASELINE_SCORE = 50;
@@ -227,7 +227,7 @@ export const WEIGHTS: Record<FocusScoreComponentId, number> = {
   /**
    * 0.15 — the closest thing to a direct reading of the thing being indexed,
    * and the largest of the self-reports for that reason. Capped low because it
-   * is a single tap on a five-point scale.
+   * is one quick rating on a slider.
    */
   journalFocus: 0.15,
   /**
@@ -279,9 +279,9 @@ const DIRECTIONS: Record<FocusScoreComponentId, 'up' | 'down'> = {
  *
  * What changed is RESOLUTION. There were four intervals, now there are nine,
  * so one step moves a sub-score by 1/9 (0.111) instead of 1/4 (0.25) — each
- * individual answer is LESS decisive, not more. In score points, a one-step
- * change in reported focus moves the total by at most 0.15 x 100 / 9 ≈ 1.7
- * instead of 3.75.
+ * individual answer is LESS decisive, not more. On a day with routine and
+ * focus time also present, a one-step change in reported focus moves the total
+ * by about 2 points where it used to move it by nearly 5.
  *
  * Two honest caveats, neither of them a weight change:
  *
@@ -507,7 +507,7 @@ function candidates(inputs: FocusScoreInputs): Candidate[] {
           state: 'unavailable',
           rawValue: null,
           subScore: null,
-          note: 'App blocking is not set up yet, so this is not counted',
+          note: 'App blocking is not built yet, so this is not counted',
         }
       : inputs.blockedAttempts === null
       ? {

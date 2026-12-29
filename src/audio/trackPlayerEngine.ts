@@ -21,6 +21,7 @@ import TrackPlayer, {
   type PlaybackState,
 } from 'react-native-track-player';
 import {
+  createLoopGapFilter,
   createStatusBroadcaster,
   type AudioEngine,
   type EngineTrack,
@@ -47,6 +48,7 @@ function toStatus(state: State | undefined): PlaybackStatus {
 
 export function createTrackPlayerEngine(): AudioEngine {
   const status = createStatusBroadcaster('idle');
+  const transitions = createLoopGapFilter(status);
   let prepared = false;
 
   return {
@@ -56,7 +58,7 @@ export function createTrackPlayerEngine(): AudioEngine {
       if (prepared) {
         return;
       }
-      await TrackPlayer.setupPlayer({
+      await setupPlayerOnce({
         // `playback` is the category that keeps audio alive when the app is
         // backgrounded or the screen locks. Paired with the UIBackgroundModes
         // `audio` entry in Info.plist, this is what makes background playback
@@ -77,18 +79,18 @@ export function createTrackPlayerEngine(): AudioEngine {
       TrackPlayer.addEventListener(
         Event.PlaybackState,
         (event: PlaybackState) => {
-          status.set(toStatus(event.state));
+          transitions.report(toStatus(event.state));
         },
       );
       TrackPlayer.addEventListener(Event.PlaybackError, () => {
-        status.set('error');
+        transitions.force('error');
       });
 
       prepared = true;
     },
 
     async load(track: EngineTrack) {
-      status.set('loading');
+      transitions.force('loading');
       await TrackPlayer.reset();
       await TrackPlayer.add({
         id: track.id,
@@ -108,11 +110,12 @@ export function createTrackPlayerEngine(): AudioEngine {
 
     async pause() {
       await TrackPlayer.pause();
+      transitions.force('paused');
     },
 
     async stop() {
       await TrackPlayer.reset();
-      status.set('idle');
+      transitions.force('idle');
     },
 
     getStatus: status.get,
@@ -120,7 +123,15 @@ export function createTrackPlayerEngine(): AudioEngine {
   };
 }
 
-/** Releases the event listeners. Exported for completeness; rarely needed. */
-export async function teardownTrackPlayer(): Promise<void> {
-  await TrackPlayer.reset();
+/** A retry after a partial failure finds the player already there: fine. */
+async function setupPlayerOnce(
+  options: Parameters<typeof TrackPlayer.setupPlayer>[0],
+): Promise<void> {
+  try {
+    await TrackPlayer.setupPlayer(options);
+  } catch (cause) {
+    if ((cause as { code?: string }).code !== 'player_already_initialized') {
+      throw cause;
+    }
+  }
 }

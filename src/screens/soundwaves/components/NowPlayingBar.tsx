@@ -49,7 +49,7 @@ export function NowPlayingBar({
             {error ? 'Playback failed' : STATUS_LABEL[status]}
           </Eyebrow>
           <Text style={styles.title} numberOfLines={1}>
-            {hasTrack ? track.title : 'Pick a tone below'}
+            {hasTrack ? track.title : 'Pick a tone above'}
           </Text>
           {hasTrack ? (
             <Text style={styles.meta} numberOfLines={1}>

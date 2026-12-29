@@ -177,6 +177,24 @@ describe('the widget snapshot writer', () => {
       expect(inputs.isProvisional).toBe(true);
     });
 
+    it('agrees with Home for someone with only one kind of input', async () => {
+      // Confidence stays below 1 for good here, because breadth does. Judged
+      // on that, the widget said "Settling" forever beside an app that said
+      // HOLDING.
+      await harness.data.focusScores.save({
+        localDate: harness.data.today(),
+        score: 58,
+        breakdown: {
+          rawValue: 80,
+          warmUpFactor: 1,
+          breadthFactor: 0.27,
+          confidence: 0.27,
+        },
+      });
+      const inputs = await readWidgetSnapshotInputs(harness.data);
+      expect(inputs.isProvisional).toBe(false);
+    });
+
     it('does not mark a settled score as provisional', async () => {
       await harness.data.focusScores.save({
         score: 81,

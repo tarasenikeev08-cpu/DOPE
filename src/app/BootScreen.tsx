@@ -3,8 +3,8 @@
  *
  * Deliberately almost nothing: opening a local SQLite file is near-instant, so
  * a spinner would flash. A failure here is not recoverable in-app (the app is
- * local-first and has nowhere else to read from), so it states the problem
- * plainly rather than offering a retry that would not help.
+ * local-first and has nowhere else to read from), so it says what to try. The
+ * raw database error is for development only; it means nothing to a user.
  */
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -17,7 +17,12 @@ export function BootScreen({ error }: { error?: Error }) {
       {error ? (
         <View style={styles.message}>
           <Text style={styles.title}>Couldn’t open your data</Text>
-          <Text style={styles.detail}>{error.message}</Text>
+          <Text style={styles.detail}>
+            Close DOPE and open it again. If this keeps happening, restarting
+            the device or freeing some storage may help. Nothing has been
+            deleted.
+          </Text>
+          {__DEV__ ? <Text style={styles.detail}>{error.message}</Text> : null}
         </View>
       ) : null}
     </View>

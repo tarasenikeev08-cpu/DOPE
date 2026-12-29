@@ -11,6 +11,7 @@ import {
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -71,7 +72,7 @@ export function BlockEditorSheet({
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           >
             <View style={styles.header}>
-              <Text style={styles.title}>
+              <Text style={styles.title} accessibilityRole="header">
                 {isEditing ? 'Edit block' : 'New block'}
               </Text>
               <Pressable
@@ -84,108 +85,124 @@ export function BlockEditorSheet({
               </Pressable>
             </View>
 
-            <View style={styles.fields}>
-              <View>
-                <Eyebrow>Type</Eyebrow>
-                <View style={styles.kinds}>
-                  {KIND_PRESETS.map(preset => {
-                    const selected = draft.kind === preset.kind;
-                    return (
-                      <Pressable
-                        key={preset.kind}
-                        onPress={() => onChange(applyKind(draft, preset.kind))}
-                        accessibilityRole="radio"
-                        accessibilityState={{ selected }}
-                        accessibilityLabel={preset.label}
-                        style={({ pressed }) => [
-                          styles.kind,
-                          selected && styles.kindSelected,
-                          pressed && !selected && styles.kindPressed,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.kindLabel,
-                            selected && styles.kindLabelSelected,
+            {/*
+              Scrollable with flexGrow, as on the Journal: with room to spare
+              the gap expands, and on a small phone or at a large type size the
+              sheet scrolls instead of pushing Save off the bottom.
+            */}
+            <ScrollView
+              style={styles.flex}
+              contentContainerStyle={styles.scroll}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
+              <View style={styles.fields}>
+                <View>
+                  <Eyebrow>Type</Eyebrow>
+                  <View style={styles.kinds}>
+                    {KIND_PRESETS.map(preset => {
+                      const selected = draft.kind === preset.kind;
+                      return (
+                        <Pressable
+                          key={preset.kind}
+                          onPress={() =>
+                            onChange(applyKind(draft, preset.kind))
+                          }
+                          accessibilityRole="radio"
+                          accessibilityState={{ selected }}
+                          accessibilityLabel={preset.label}
+                          style={({ pressed }) => [
+                            styles.kind,
+                            selected && styles.kindSelected,
+                            pressed && !selected && styles.kindPressed,
                           ]}
                         >
-                          {preset.label}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
+                          <Text
+                            style={[
+                              styles.kindLabel,
+                              selected && styles.kindLabelSelected,
+                            ]}
+                          >
+                            {preset.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
                 </View>
-              </View>
 
-              <View>
-                <Eyebrow>Name</Eyebrow>
-                <TextInput
-                  value={draft.label}
-                  onChangeText={label => onChange({ ...draft, label })}
-                  placeholder="e.g. No-phone morning"
-                  placeholderTextColor={colors.textMuted}
-                  maxLength={LABEL_MAX_LENGTH}
-                  returnKeyType="done"
-                  editable={!busy}
-                  accessibilityLabel="Block name"
-                  style={styles.input}
-                />
-              </View>
-
-              <TimeStepper
-                label="Start"
-                minuteOfDay={draft.startMinute}
-                stepMinutes={TIME_STEP_MINUTES}
-                onStep={delta => onChange(stepStart(draft, delta))}
-              />
-              <TimeStepper
-                label="End"
-                minuteOfDay={draft.endMinute}
-                stepMinutes={TIME_STEP_MINUTES}
-                onStep={delta => onChange(stepEnd(draft, delta))}
-              />
-
-              <View>
-                <Eyebrow>Days</Eyebrow>
-                <View style={styles.days}>
-                  <SegmentedControl
-                    options={DAY_OPTIONS}
-                    value={draft.daysOfWeek}
-                    onChange={daysOfWeek => onChange({ ...draft, daysOfWeek })}
-                    accessibilityLabel="Days this block applies"
+                <View>
+                  <Eyebrow>Name</Eyebrow>
+                  <TextInput
+                    value={draft.label}
+                    onChangeText={label => onChange({ ...draft, label })}
+                    placeholder="e.g. No-phone morning"
+                    placeholderTextColor={colors.textMuted}
+                    maxLength={LABEL_MAX_LENGTH}
+                    returnKeyType="done"
+                    editable={!busy}
+                    accessibilityLabel="Block name"
+                    style={styles.input}
                   />
                 </View>
+
+                <TimeStepper
+                  label="Start"
+                  minuteOfDay={draft.startMinute}
+                  stepMinutes={TIME_STEP_MINUTES}
+                  onStep={delta => onChange(stepStart(draft, delta))}
+                />
+                <TimeStepper
+                  label="End"
+                  minuteOfDay={draft.endMinute}
+                  stepMinutes={TIME_STEP_MINUTES}
+                  onStep={delta => onChange(stepEnd(draft, delta))}
+                />
+
+                <View>
+                  <Eyebrow>Days</Eyebrow>
+                  <View style={styles.days}>
+                    <SegmentedControl
+                      options={DAY_OPTIONS}
+                      value={draft.daysOfWeek}
+                      onChange={daysOfWeek =>
+                        onChange({ ...draft, daysOfWeek })
+                      }
+                      accessibilityLabel="Days this block applies"
+                    />
+                  </View>
+                </View>
+
+                {error ? <Text style={styles.error}>{error}</Text> : null}
               </View>
 
-              {error ? <Text style={styles.error}>{error}</Text> : null}
-            </View>
+              {/* THE single flex gap in this sheet */}
+              <View style={styles.gap} />
 
-            {/* THE single flex gap in this sheet */}
-            <View style={styles.gap} />
-
-            <View style={styles.actions}>
-              {/*
+              <View style={styles.actions}>
+                {/*
                 Deliberately NOT "Add block": the screen behind this sheet has a
                 pinned "Add block" button, and two controls sharing one
                 accessible name is ambiguous for screen readers.
               */}
-              <Button
-                label={isEditing ? 'Save changes' : 'Add to routine'}
-                onPress={onSave}
-                disabled={busy || error !== null}
-              />
-              {isEditing && onRemove ? (
                 <Button
-                  label="Remove from routine"
-                  variant="quiet"
-                  destructive
-                  onPress={onRemove}
-                  disabled={busy}
+                  label={isEditing ? 'Save changes' : 'Add to routine'}
+                  onPress={onSave}
+                  disabled={busy || error !== null}
                 />
-              ) : (
-                <View style={styles.actionSpacer} />
-              )}
-            </View>
+                {isEditing && onRemove ? (
+                  <Button
+                    label="Remove from routine"
+                    variant="quiet"
+                    destructive
+                    onPress={onRemove}
+                    disabled={busy}
+                  />
+                ) : (
+                  <View style={styles.actionSpacer} />
+                )}
+              </View>
+            </ScrollView>
           </KeyboardAvoidingView>
         )}
       </SafeAreaView>
@@ -201,6 +218,9 @@ const styles = StyleSheet.create({
   },
   flex: {
     flex: 1,
+  },
+  scroll: {
+    flexGrow: 1,
   },
   header: {
     flexDirection: 'row',

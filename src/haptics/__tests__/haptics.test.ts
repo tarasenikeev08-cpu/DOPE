@@ -13,7 +13,7 @@ const nativeCalls: string[] = [];
 const fakeBridge = {
   prepare: () => nativeCalls.push('prepare'),
   selectionChanged: () => nativeCalls.push('selectionChanged'),
-  release: () => nativeCalls.push('release'),
+  finish: () => nativeCalls.push('finish'),
 };
 
 function loadHaptics() {
@@ -89,7 +89,7 @@ describe('selection haptics', () => {
       const ticker = api.createSelectionTicker();
       ticker.begin();
       ticker.end();
-      expect(nativeCalls).toEqual(['prepare', 'release']);
+      expect(nativeCalls).toEqual(['prepare', 'finish']);
     });
 
     it('ticks every crossing of an ordinary drag', () => {
@@ -208,7 +208,7 @@ describe('selection haptics', () => {
         expect(ticker.tick()).toBe(false);
       }
       // Not even the engine warm-up: nothing was going to use it.
-      expect(nativeCalls.filter(c => c !== 'release')).toEqual([]);
+      expect(nativeCalls.filter(c => c !== 'finish')).toEqual([]);
     });
 
     it('stays silent until the first read of the setting lands', () => {

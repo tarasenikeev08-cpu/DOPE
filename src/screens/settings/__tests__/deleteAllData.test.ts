@@ -233,6 +233,33 @@ describe('deleteAllData', () => {
     delete (NativeModules as Record<string, unknown>).WidgetSnapshotBridge;
   });
 
+  it('waits for a score recompute in progress, then clears the widget last', async () => {
+    // Stopping the audio starts a recompute. Wiping under it let it write a
+    // score, and publish it to the widget, after everything was "erased".
+    const steps: string[] = [];
+    (NativeModules as Record<string, unknown>).WidgetSnapshotBridge = {
+      write: () => Promise.resolve(true),
+      clear: () => {
+        steps.push('widget cleared');
+        return Promise.resolve(true);
+      },
+    };
+    await seedEverything();
+
+    await deleteAllData(harness.data, async () => {
+      expect(await harness.data.countAllRecords()).toBeGreaterThan(0);
+      await harness.data.focusScores.save({
+        localDate: harness.data.today(),
+        score: 77,
+      });
+      steps.push('recompute finished');
+    });
+
+    expect(steps).toEqual(['recompute finished', 'widget cleared']);
+    expect(await harness.data.countAllRecords()).toBe(0);
+    delete (NativeModules as Record<string, unknown>).WidgetSnapshotBridge;
+  });
+
   it('erases even when the widget bridge is absent or fails', async () => {
     (NativeModules as Record<string, unknown>).WidgetSnapshotBridge = {
       write: () => Promise.resolve(true),

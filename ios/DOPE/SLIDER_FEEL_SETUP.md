@@ -103,6 +103,7 @@ checking a haptic.
 | **Slow drag** | Drag a rating slowly from 1 to 10. Ten distinct light ticks, one as each number appears. The tick should land with the number change, not after it. |
 | **Still continuous** | The thumb must follow your finger with no catching. It is eased gently toward whole numbers (see *Tuning the magnetism*), so expect a slight lingering on each value — but never a jump, a click, or a sense that it is resisting you. |
 | **Magnetism** | Try to land on a specific number. It should feel easier than a purely linear thumb without feeling like the thumb is doing it for you. If it clicks into place, turn `MAGNETISM` down. |
+| **Tap and scroll** | Tap anywhere on a track: it goes to that number. Swipe up starting on a track: the page scrolls and **no rating changes**. |
 | **Inside one step** | Wiggle your finger within one number without crossing. Silence. |
 | **Fast flick** | Flick across the whole track. A few ticks, not a buzz or a smear. Throttled to one per 40ms. |
 | **Reduce Motion** | Settings ▸ Accessibility ▸ Motion ▸ **Reduce Motion** on. Drag again: **no ticks at all**, and the slider still works normally. Turn it off and the ticks come back **without relaunching** — it follows the system event live. |

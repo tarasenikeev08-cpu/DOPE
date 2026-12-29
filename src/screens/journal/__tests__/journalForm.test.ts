@@ -1,11 +1,12 @@
 import type { JournalEntry } from '../../../data/models';
 import {
+  NOTE_MAX_LENGTH,
+  appendToNote,
   EMPTY_FORM,
   formFromEntry,
   formToInput,
   formatClockTime,
   formsEqual,
-  isFormEmpty,
   normaliseRating,
   toggleTrigger,
 } from '../journalForm';
@@ -50,10 +51,13 @@ describe('formFromEntry', () => {
 });
 
 describe('formToInput', () => {
+  const DAY = '2026-03-08';
+
   it('passes every field EXPLICITLY, including nulls', () => {
     // This is what makes clearing a previously-saved rating possible: the
     // repository reads `undefined` as "leave alone" and `null` as "clear".
-    expect(formToInput(EMPTY_FORM)).toEqual({
+    expect(formToInput(EMPTY_FORM, DAY)).toEqual({
+      localDate: DAY,
       mood: null,
       focusRating: null,
       urgeIntensity: null,
@@ -62,24 +66,30 @@ describe('formToInput', () => {
     });
   });
 
-  it('omits localDate so the repository owns the local-day key', () => {
-    expect('localDate' in formToInput(EMPTY_FORM)).toBe(false);
+  it('names the day the form was opened for', () => {
+    expect(formToInput(EMPTY_FORM, '2026-03-08').localDate).toBe('2026-03-08');
   });
 
   it('trims the note and treats whitespace as empty', () => {
-    expect(formToInput({ ...EMPTY_FORM, note: '  ok  ' }).note).toBe('ok');
-    expect(formToInput({ ...EMPTY_FORM, note: '   ' }).note).toBeNull();
+    expect(formToInput({ ...EMPTY_FORM, note: '  ok  ' }, DAY).note).toBe('ok');
+    expect(formToInput({ ...EMPTY_FORM, note: '   ' }, DAY).note).toBeNull();
   });
 });
 
-describe('isFormEmpty', () => {
-  it('is true only when nothing has been entered', () => {
-    expect(isFormEmpty(EMPTY_FORM)).toBe(true);
-    expect(isFormEmpty({ ...EMPTY_FORM, mood: 1 })).toBe(false);
-    expect(isFormEmpty({ ...EMPTY_FORM, urgeIntensity: 1 })).toBe(false);
-    expect(isFormEmpty({ ...EMPTY_FORM, triggers: ['Tired'] })).toBe(false);
-    expect(isFormEmpty({ ...EMPTY_FORM, note: 'x' })).toBe(false);
-    expect(isFormEmpty({ ...EMPTY_FORM, note: '   ' })).toBe(true);
+describe('appendToNote', () => {
+  it('adds to what is there, with one space', () => {
+    expect(appendToNote('', ' hello ')).toEqual({
+      note: 'hello',
+      cutShort: false,
+    });
+    expect(appendToNote('First. ', 'Second.').note).toBe('First. Second.');
+  });
+
+  it('holds speech to the same limit as typing, and says so', () => {
+    const result = appendToNote('Typed.', 'word '.repeat(60));
+    expect(result.note.length).toBeLessThanOrEqual(NOTE_MAX_LENGTH);
+    expect(result.note.startsWith('Typed. word')).toBe(true);
+    expect(result.cutShort).toBe(true);
   });
 });
 

@@ -25,7 +25,6 @@ const EMPTY: HomeDataInput = {
   completions: [],
   focusTodayMs: 0,
   journalToday: null,
-  blockerIntentCount: 0,
 };
 
 const score = (localDate: string, value: number): FocusScoreRecord => ({
@@ -106,7 +105,6 @@ describe('a brand-new install', () => {
 
   it('reports blocking as not set up', () => {
     expect(model.blocker.isEnforcing).toBe(false);
-    expect(model.blocker.intentCount).toBe(0);
   });
 
   it('invites the first check-in and reports no listening time', () => {
@@ -126,6 +124,25 @@ describe('a brand-new install', () => {
 });
 
 describe('focus score', () => {
+  it('names the day when the score is not from today', () => {
+    // Every morning starts like this: nothing scored yet, yesterday on screen.
+    const footnoteFor = (today: string, days: string[]) =>
+      deriveHomeViewModel({
+        ...EMPTY,
+        today,
+        from: '2026-06-01',
+        scoreSeries: days.map(day => score(day, 70)),
+      }).focus.footnote;
+
+    expect(footnoteFor('2026-06-15', ['2026-06-13', '2026-06-14'])).toBe(
+      'From yesterday.',
+    );
+    expect(footnoteFor('2026-06-15', ['2026-06-11', '2026-06-12'])).toBe(
+      'From Friday 12 June.',
+    );
+    expect(footnoteFor('2026-06-15', ['2026-06-14', '2026-06-15'])).toBeNull();
+  });
+
   it('shows a single score but refuses to call it a trend', () => {
     const { focus } = deriveHomeViewModel({
       ...EMPTY,
@@ -135,7 +152,7 @@ describe('focus score', () => {
     expect(focus.trend).toBeNull();
     expect(focus.hasTrend).toBe(false);
     expect(focus.rangeLabel).toBe('Focus index · of 100');
-    expect(focus.footnote).toBe('One day scored — a trend needs two.');
+    expect(focus.footnote).toContain('One day scored — a trend needs two.');
   });
 
   it('reads the latest score and the change from the one before it', () => {
@@ -214,10 +231,8 @@ describe('blocking status', () => {
       ...EMPTY,
       nowMinute: 7 * 60 + 30,
       blocks: [block({ startMinute: 7 * 60, endMinute: 8 * 60 })],
-      blockerIntentCount: 3,
     });
     expect(blocker.isEnforcing).toBe(false);
-    expect(blocker.intentCount).toBe(3);
   });
 });
 
@@ -401,7 +416,9 @@ describe('the settling range', () => {
 
   /** Exactly what the engine does, so these records are not hand-waved. */
   const displayed = (raw: number, daysOfData: number, breadth = 1) =>
-    Math.round(50 + (raw - 50) * Math.min(1, daysOfData / WARM_UP_DAYS) * breadth);
+    Math.round(
+      50 + (raw - 50) * Math.min(1, daysOfData / WARM_UP_DAYS) * breadth,
+    );
 
   const settling = (
     raw: number,

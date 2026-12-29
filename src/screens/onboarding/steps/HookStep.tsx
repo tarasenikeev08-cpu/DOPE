@@ -16,7 +16,7 @@ export function HookStep() {
     <OnboardingStepLayout
       step={1}
       title="Take back your attention."
-      subtitle="DOPE blocks what hijacks you, paces your day with a routine, and shows you whether it is working. Four short steps to set up."
+      subtitle="DOPE paces your day with a routine, gives you a daily check-in, and shows you how your focus is moving. Four short steps to set up."
       primaryLabel="Begin"
       onPrimary={() => navigation.navigate(OnboardingRoutes.Reset)}
       footnote="Everything stays on this device. No account, no sync."

@@ -16,7 +16,12 @@ import type {
   RoutineBlock,
   RoutineCompletion,
 } from '../../data/models';
-import { enumerateLocalDates } from '../../data/time/localDay';
+import { addLocalDays, enumerateLocalDates } from '../../data/time/localDay';
+import { isSettling, settlingRange } from '../../scoring/settling';
+import {
+  BLOCKING_PHASE,
+  type BlockingPhase,
+} from '../../features/blocking/blockingStatus';
 import { formatLocalDateLabel } from '../../utils/formatDate';
 import { formatDurationMinutes } from '../../utils/formatDuration';
 import { formatMinuteOfDay } from '../../utils/formatTime';
@@ -35,12 +40,6 @@ export const formatDuration = formatDurationMinutes;
 // ── Shapes the screen renders ───────────────────────────────────────────────
 
 export type TrendDirection = 'up' | 'down' | 'flat';
-
-import {
-  BLOCKING_PHASE,
-  canEnforce,
-  type BlockingPhase,
-} from '../../features/blocking/blockingStatus';
 
 export type ScoreTrend = {
   direction: TrendDirection;
@@ -78,26 +77,7 @@ export type HomeFocusScore = {
   isWarmingUp: boolean;
   /** Days of data behind the latest score; null when the engine did not say. */
   daysOfData: number | null;
-  /**
-   * While warming up, the band the settled score could land in given today's
-   * data — NOT a fixed +/- spread.
-   *
-   * The engine pulls the score toward 50 by `warmUpFactor`, which is purely a
-   * function of elapsed days. Hold the other hedge (`breadthFactor`, a property
-   * of today's inputs rather than of time) fixed and remove the time hedge, and
-   * you get the reading the same behaviour would produce at full confidence:
-   *
-   *     settledEquivalent = 50 + (rawValue - 50) x breadthFactor
-   *
-   * The honest claim today is that the number sits between what is shown and
-   * that value. The band narrows every day as `warmUpFactor` climbs, and
-   * closes exactly when it reaches 1 on day seven, because the two endpoints
-   * become the same number. The collapse is arithmetic, not a staged reveal.
-   *
-   * null once settled, when there is no score, or when the engine gave no raw
-   * value to work from. `low === high` is possible and legitimate: a user whose
-   * raw value is exactly 50 has nothing to resolve.
-   */
+  /** The band the score could settle in. null once settled. See settling.ts. */
   scoreRange: { low: number; high: number } | null;
 };
 
@@ -114,8 +94,6 @@ export type HomeBlockerStatus = {
   isEnforcing: boolean;
   /** Which of the three honest states blocking is in. See blockingStatus.ts. */
   phase: BlockingPhase;
-  /** How many categories the user chose during onboarding. */
-  intentCount: number;
 };
 
 export type RoutineSegmentStatus =
@@ -168,7 +146,6 @@ export type HomeDataInput = {
   completions: RoutineCompletion[];
   focusTodayMs: number;
   journalToday: JournalEntry | null;
-  blockerIntentCount: number;
 };
 
 // ── Derivation ──────────────────────────────────────────────────────────────
@@ -195,11 +172,8 @@ function deriveFocusScore(
   // would be inventing improvement out of the formula, so no trend is shown
   // until both compared days are reported at full strength. Same conservatism
   // as the attempts comparison on Statistics.
-  const isHedged = (record: FocusScoreRecord) =>
-    (record.breakdown.warmUpFactor ?? 1) < 1;
-
   let trend: ScoreTrend | null = null;
-  if (latest && previous && !isHedged(latest) && !isHedged(previous)) {
+  if (latest && previous && !isSettling(latest) && !isSettling(previous)) {
     const delta = latest.score - previous.score;
     // Only call it "yesterday" when it actually is: with sparse data the
     // previous scored day can be a week back.
@@ -223,25 +197,10 @@ function deriveFocusScore(
   );
 
   const hasTrend = trend !== null;
-  const isWarmingUp = latest !== null && isHedged(latest);
+  const isWarmingUp = latest !== null && isSettling(latest);
   const daysOfData = latest?.breakdown.daysOfData ?? null;
 
-  const scoreRange = (() => {
-    if (!latest || !isWarmingUp) {
-      return null;
-    }
-    const { rawValue, breadthFactor } = latest.breakdown;
-    if (rawValue === null || rawValue === undefined) {
-      return null;
-    }
-    const settledEquivalent = Math.round(
-      50 + (rawValue - 50) * (breadthFactor ?? 1),
-    );
-    return {
-      low: Math.min(latest.score, settledEquivalent),
-      high: Math.max(latest.score, settledEquivalent),
-    };
-  })();
+  const scoreRange = latest ? settlingRange(latest) : null;
 
   // The line under the state word. The spec fixes both readings: the settled
   // state names the measure, the settling state names how much data it rests
@@ -263,13 +222,22 @@ function deriveFocusScore(
   // not a trend, and saying so is better than leaving a user to wonder why the
   // comparison is missing.
   const footnote = (() => {
+    const notes: string[] = [];
+    if (latest && latest.localDate !== today) {
+      // Nothing scored yet today, so the number is an earlier day's. It says
+      // which, rather than letting it pass for this morning's.
+      notes.push(
+        latest.localDate === addLocalDays(today, -1)
+          ? 'From yesterday.'
+          : `From ${formatDateLabel(latest.localDate)}.`,
+      );
+    }
     if (isWarmingUp) {
-      return 'Reads as one number after about a week.';
+      notes.push('Reads as one number after about a week.');
+    } else if (scored.length === 1) {
+      notes.push('One day scored — a trend needs two.');
     }
-    if (scored.length === 1) {
-      return 'One day scored — a trend needs two.';
-    }
-    return null;
+    return notes.length > 0 ? notes.join(' ') : null;
   })();
 
   return {
@@ -285,13 +253,12 @@ function deriveFocusScore(
   };
 }
 
-function deriveBlockerStatus(intentCount: number): HomeBlockerStatus {
+function deriveBlockerStatus(): HomeBlockerStatus {
   return {
     // Not inferred: nothing in this build can block an app, so there is no
-    // state in which this could truthfully be true. `canEnforce` is the gate.
-    isEnforcing: canEnforce() && false,
+    // state in which this could truthfully be true.
+    isEnforcing: false,
     phase: BLOCKING_PHASE,
-    intentCount,
   };
 }
 
@@ -358,7 +325,7 @@ export function deriveHomeViewModel(input: HomeDataInput): HomeViewModel {
     today: input.today,
     dateLabel: formatDateLabel(input.today),
     focus: deriveFocusScore(input.scoreSeries, input.from, input.today),
-    blocker: deriveBlockerStatus(input.blockerIntentCount),
+    blocker: deriveBlockerStatus(),
     routine: deriveRoutineProgress(
       input.blocks,
       input.completions,

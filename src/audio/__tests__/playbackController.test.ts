@@ -12,7 +12,14 @@ import {
 } from '../../data/testing/createTestDataLayer';
 import { toLocalDate } from '../../data/time/localDay';
 import {
+  LOOP_GAP_MS,
+  createLoopGapFilter,
+  createStatusBroadcaster,
+} from '../audioEngine';
+import {
   createPlaybackController,
+  getPlaybackController,
+  setPlaybackControllerForTesting,
   type PlaybackController,
 } from '../playbackController';
 import {
@@ -64,6 +71,34 @@ describe('PlaybackController', () => {
       const stored = await harness.data.focusSessions.getById(open!.id);
       expect(stored?.durationMs).toBe(25 * MINUTE);
       expect(controller.getSnapshot().sessionId).toBeNull();
+    });
+
+    it('has written the session before it says the session is over', async () => {
+      // The Focus Score is recomputed on that signal. Signalled first, it read
+      // the session as still open and left the time out.
+      await controller.playTrack(first);
+      const id = controller.getSnapshot().sessionId!;
+      harness.time.advanceMs(10 * MINUTE);
+
+      let seenAtSignal: Promise<unknown> | null = null;
+      controller.subscribe(() => {
+        if (controller.getSnapshot().sessionId === null && !seenAtSignal) {
+          seenAtSignal = harness.data.focusSessions.getById(id);
+        }
+      });
+      await controller.toggle();
+
+      expect(await seenAtSignal).toMatchObject({ durationMs: 10 * MINUTE });
+    });
+
+    it('still closes the session if the clock was set back meanwhile', async () => {
+      await controller.playTrack(first);
+      harness.time.advanceMs(-60 * MINUTE);
+      await controller.toggle();
+
+      expect(await harness.data.focusSessions.getOpenSession()).toBeNull();
+      await controller.toggle();
+      expect(await harness.data.focusSessions.getOpenSession()).not.toBeNull();
     });
 
     it('records resuming as a separate session', async () => {
@@ -254,5 +289,71 @@ describe('PlaybackController', () => {
         loop: true,
       });
     });
+  });
+});
+
+describe('preparing', () => {
+  it('can be tried again after a failure', async () => {
+    const { data, dispose } = await createTestDataLayer({ at: new Date() });
+    const engine = createSilentAudioEngine();
+    const prepare = jest
+      .spyOn(engine, 'prepare')
+      .mockRejectedValueOnce(new Error('no audio yet'));
+    const controller = createPlaybackController({ data, engine });
+
+    await expect(controller.prepare()).rejects.toThrow('no audio yet');
+    await expect(controller.prepare()).resolves.toBeUndefined();
+    await controller.prepare();
+    expect(prepare).toHaveBeenCalledTimes(2);
+    await dispose();
+  });
+});
+
+describe('getPlaybackController', () => {
+  it('gives everyone the same controller, however early they ask', async () => {
+    const { data, dispose } = await createTestDataLayer({ at: new Date() });
+    setPlaybackControllerForTesting(null);
+    const [watcher, screen] = await Promise.all([
+      getPlaybackController(data),
+      getPlaybackController(data),
+    ]);
+    expect(watcher).toBe(screen);
+    setPlaybackControllerForTesting(null);
+    await dispose();
+  });
+});
+
+describe('the gap between passes of a looping track', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  function filtered() {
+    const status = createStatusBroadcaster('playing');
+    const seen: string[] = [];
+    status.subscribe(next => seen.push(next));
+    return { filter: createLoopGapFilter(status), seen };
+  }
+
+  it('is not reported as a pause', () => {
+    const { filter, seen } = filtered();
+    filter.report('paused');
+    jest.advanceTimersByTime(40);
+    filter.report('playing');
+    jest.advanceTimersByTime(LOOP_GAP_MS * 2);
+    expect(seen).toEqual([]);
+  });
+
+  it('is reported when playback does not come back', () => {
+    const { filter, seen } = filtered();
+    filter.report('paused');
+    jest.advanceTimersByTime(LOOP_GAP_MS);
+    expect(seen).toEqual(['paused']);
+  });
+
+  it('does not delay a pause the user asked for', () => {
+    const { filter, seen } = filtered();
+    filter.force('paused');
+    filter.report('paused');
+    expect(seen).toEqual(['paused']);
   });
 });

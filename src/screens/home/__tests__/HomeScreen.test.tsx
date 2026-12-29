@@ -142,11 +142,9 @@ describe('HomeScreen (wired to the real persistence layer)', () => {
       // Routine: not "complete", not "0 / 0".
       expect(text).toContain('No routine yet');
       expect(text).not.toContain('Routine complete');
-      expect(text).not.toContain('0 / 0');
+      expect(text).not.toContain('0 of 0');
       // Blocking: truthfully not set up.
-      expect(text).toContain('Blocking not built');
       expect(text).toContain('Not built yet');
-      expect(text).toContain('Nothing chosen yet');
       // Quick entries.
       expect(text).toContain('Not checked in');
       expect(text).toContain('Nothing played yet');
@@ -222,6 +220,20 @@ describe('HomeScreen (wired to the real persistence layer)', () => {
     });
   });
 
+  describe('the data rows', () => {
+    it('are the four in the design, in order, each opening its screen', async () => {
+      const root = await mount();
+      const rows = root
+        .findAll(
+          node =>
+            typeof node.type === 'string' &&
+            /^Opens /.test(node.props.accessibilityHint ?? ''),
+        )
+        .map(node => node.props.accessibilityLabel.split('.')[0]);
+      expect(rows).toEqual(['Routine', 'Focus time', 'Check-in', 'Blocking']);
+    });
+  });
+
   describe('routine progress', () => {
     it('reads today’s completion from the database', async () => {
       const morning = await harness.data.routine.saveBlock({
@@ -241,7 +253,7 @@ describe('HomeScreen (wired to the real persistence layer)', () => {
       await harness.data.routine.setCompletion(morning.id, 'done');
 
       const text = textOf(await mount());
-      expect(text).toContain('1 / 2');
+      expect(text).toContain('1 of 2');
       expect(text).not.toContain('No routine yet');
     });
 
@@ -255,7 +267,7 @@ describe('HomeScreen (wired to the real persistence layer)', () => {
       await harness.data.routine.setCompletion(block.id, 'done');
 
       const text = textOf(await mount());
-      expect(text).toContain('1 / 1');
+      expect(text).toContain('1 of 1');
       expect(text).toContain('Routine complete');
     });
 
@@ -274,7 +286,7 @@ describe('HomeScreen (wired to the real persistence layer)', () => {
         expect(text).toContain('No routine yet');
         expect(text).not.toContain('Weekend only');
       } else {
-        expect(text).toContain('0 / 1');
+        expect(text).toContain('0 of 1');
       }
     });
   });
@@ -291,21 +303,8 @@ describe('HomeScreen (wired to the real persistence layer)', () => {
       });
 
       const text = textOf(await mount());
-      expect(text).toContain('Blocking not built');
       expect(text).toContain('Not built yet');
       expect(text).not.toContain('Blocking active');
-    });
-
-    it('reflects the categories chosen during onboarding', async () => {
-      await harness.data.settings.set('blockerIntent', ['social', 'games']);
-
-      const text = textOf(await mount());
-      expect(text).toContain('2 categories chosen');
-    });
-
-    it('singularises one category', async () => {
-      await harness.data.settings.set('blockerIntent', ['social']);
-      expect(textOf(await mount())).toContain('1 category chosen');
     });
   });
 

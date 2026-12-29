@@ -72,8 +72,45 @@ export async function runInTransaction<T>(
     }
     throw error;
   }
-  await executor.execute('COMMIT');
+  try {
+    await executor.execute('COMMIT');
+  } catch (error) {
+    // A failed COMMIT leaves the transaction open, and every later BEGIN on
+    // this connection would then fail too.
+    await executor.execute('ROLLBACK').catch(() => undefined);
+    throw error;
+  }
   return result;
+}
+
+/**
+ * Runs everything on a connection one job at a time.
+ *
+ * There is a single SQLite connection and a transaction is several awaits
+ * long, so without this two overlapping callers interleave: the second BEGIN
+ * fails with "cannot start a transaction within a transaction", and a plain
+ * write can land inside a stranger's transaction and be rolled back with it.
+ * Saving a check-in while a soundwave starts is enough to trigger it.
+ *
+ * Inside `transaction`, use the `tx` handed to the callback. Calling the
+ * driver itself from there would wait for the transaction it is part of.
+ */
+export function serialiseDriver(connection: {
+  execute: SqlExecutor['execute'];
+  close: () => Promise<void>;
+}): SqlDriver {
+  let tail: Promise<unknown> = Promise.resolve();
+  const enqueue = <T>(job: () => Promise<T>): Promise<T> => {
+    const run = tail.then(job);
+    tail = run.catch(() => undefined);
+    return run;
+  };
+
+  return {
+    execute: (sql, params) => enqueue(() => connection.execute(sql, params)),
+    transaction: fn => enqueue(() => runInTransaction(connection, fn)),
+    close: () => enqueue(() => connection.close()),
+  };
 }
 
 /** True for statements that return rows (so the driver reads instead of runs). */

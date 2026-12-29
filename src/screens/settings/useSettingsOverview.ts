@@ -6,7 +6,7 @@
  * are actually held on the device.
  */
 import { useCallback, useState } from 'react';
-import { useFocusEffect } from '@react-navigation/native';
+import { useDayFocusEffect } from '../../utils/useDayFocusEffect';
 import { useDataLayer } from '../../data/DataProvider';
 import type { DataLayer } from '../../data';
 
@@ -43,7 +43,7 @@ export function useSettingsOverview(): SettingsOverview {
   const data = useDataLayer();
   const [overview, setOverview] = useState<SettingsOverview>(EMPTY);
 
-  useFocusEffect(
+  useDayFocusEffect(
     useCallback(() => {
       let cancelled = false;
       readSettingsOverview(data)

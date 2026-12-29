@@ -5,10 +5,8 @@
  * behaviour is unit-testable without rendering anything.
  */
 import type { JournalEntry, JournalEntryInput } from '../../data/models';
-import {
-  RATING_MAX,
-  RATING_MIN,
-} from './components/RatingSlider';
+import type { LocalDate } from '../../data/time/localDay';
+import { RATING_MAX, RATING_MIN } from './components/RatingSlider';
 import { formatClockTime } from '../../utils/formatTime';
 
 export type JournalForm = {
@@ -41,6 +39,24 @@ export const TRIGGER_OPTIONS = [
 
 export const NOTE_MAX_LENGTH = 140;
 
+/**
+ * Adds dictated text to the note.
+ *
+ * Appended, not replaced: a user who typed a line and then dictated meant to
+ * add to it. The field's own limit applies to speech too, and `cutShort` says
+ * when it did, so the screen can tell the user rather than drop words quietly.
+ */
+export function appendToNote(
+  note: string,
+  transcript: string,
+): { note: string; cutShort: boolean } {
+  const joined = [note.trim(), transcript.trim()].filter(Boolean).join(' ');
+  return {
+    note: joined.slice(0, NOTE_MAX_LENGTH).trimEnd(),
+    cutShort: joined.length > NOTE_MAX_LENGTH,
+  };
+}
+
 /** Populates the form from a saved entry — the edit-mode path. */
 export function formFromEntry(entry: JournalEntry | null): JournalForm {
   if (!entry) {
@@ -63,30 +79,22 @@ export function formFromEntry(entry: JournalEntry | null): JournalForm {
  * omitting an unset field would make it impossible to clear a rating you had
  * previously saved.
  *
- * `localDate` is deliberately omitted: the repository keys the row to the
- * user's LOCAL day through its own TimeContext, which is the only place that
- * logic lives.
+ * The day is explicit too. A form opened at 23:55 and saved at 00:05 is still
+ * the day it says at the top of the screen, not the one that has just begun.
  */
-export function formToInput(form: JournalForm): JournalEntryInput {
+export function formToInput(
+  form: JournalForm,
+  localDate: LocalDate,
+): JournalEntryInput {
   const note = form.note.trim();
   return {
+    localDate,
     mood: normaliseRating(form.mood),
     focusRating: normaliseRating(form.focusRating),
     urgeIntensity: normaliseRating(form.urgeIntensity),
     triggers: form.triggers,
     note: note === '' ? null : note,
   };
-}
-
-/** True when the user has entered nothing worth saving. */
-export function isFormEmpty(form: JournalForm): boolean {
-  return (
-    form.mood === null &&
-    form.focusRating === null &&
-    form.urgeIntensity === null &&
-    form.triggers.length === 0 &&
-    form.note.trim() === ''
-  );
 }
 
 export function formsEqual(a: JournalForm, b: JournalForm): boolean {

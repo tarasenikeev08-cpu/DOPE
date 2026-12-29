@@ -108,7 +108,9 @@ describe('TrendsSection (wired to the real persistence layer)', () => {
       expect(text).toContain('0 of 30 days scored');
       expect(text).toContain('No check-ins yet');
       expect(text).toContain('No sessions played yet');
-      expect(text).toContain('Nothing recorded yet');
+      // Not "nothing recorded", which would imply something is recording.
+      expect(text).toContain('Not built yet');
+      expect(text).not.toContain('Nothing recorded yet');
       // Nothing pretends to be a number.
       expect(text).toContain('—');
     });

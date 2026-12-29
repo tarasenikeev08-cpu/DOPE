@@ -21,8 +21,8 @@ export const LABEL_MAX_LENGTH = 40;
  * Preset kinds. Picking one also suggests its label, so creating the common
  * blocks is a single tap rather than typing.
  *
- * `kind` is not decoration: Home treats no_phone / focus / wind_down as windows
- * where blocking is enforced, and `custom` as one where it is not.
+ * `kind` is not decoration: no_phone / focus / wind_down are the windows
+ * blocking will apply to once it is built, and `custom` is not one.
  */
 export const KIND_PRESETS: {
   kind: RoutineBlockKind;

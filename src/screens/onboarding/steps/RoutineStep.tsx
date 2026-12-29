@@ -18,6 +18,7 @@ import type { OnboardingNavigationProp } from '../../../navigation/types';
 import { colors, radius, spacing, typography } from '../../../theme';
 import { hp, touchHeight, wp } from '../../../utils/proportions';
 import { formatTimeWindow } from '../../../utils/formatTime';
+import { useStepSave } from '../useStepSave';
 
 export function RoutineStep() {
   const navigation =
@@ -27,7 +28,6 @@ export function RoutineStep() {
   const [selected, setSelected] = useState<string[]>(
     STARTER_BLOCKS.map(block => block.id),
   );
-  const [busy, setBusy] = useState(false);
   const [alreadyHave, setAlreadyHave] = useState<string[]>([]);
 
   useEffect(() => {
@@ -61,15 +61,10 @@ export function RoutineStep() {
 
   const goNext = () => navigation.navigate(OnboardingRoutes.Paywall);
 
-  const saveAndContinue = async () => {
-    setBusy(true);
-    try {
-      await applyStarterRoutine(data, selected);
-    } finally {
-      setBusy(false);
-      goNext();
-    }
-  };
+  const { busy, error, saveAndContinue } = useStepSave(
+    () => applyStarterRoutine(data, selected),
+    goNext,
+  );
 
   return (
     <OnboardingStepLayout
@@ -85,6 +80,7 @@ export function RoutineStep() {
       onPrimary={() => {
         saveAndContinue();
       }}
+      error={error}
       onSkip={goNext}
       onBack={() => navigation.goBack()}
     >

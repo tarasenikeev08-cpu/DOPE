@@ -31,7 +31,14 @@
  * crossing that caused it. Awaiting an accessibility read per tick would put
  * the feedback a frame or two behind the finger, which is worse than none.
  */
-import { AccessibilityInfo, NativeModules, Platform } from 'react-native';
+import { NativeModules, Platform } from 'react-native';
+import { prefersReducedMotion } from '../utils/reduceMotion';
+
+export {
+  startWatchingReduceMotion,
+  __setReduceMotionForTest,
+  __resetReduceMotionForTest as __resetHapticsForTest,
+} from '../utils/reduceMotion';
 
 type HapticsNativeModule = {
   /** Warms the Taptic Engine at the start of a gesture. */
@@ -39,14 +46,14 @@ type HapticsNativeModule = {
   /** One selection tick. */
   selectionChanged(): void;
   /** Lets the engine spin down at the end of a gesture. */
-  release(): void;
+  finish(): void;
 };
 
 /**
  * The shortest gap between two ticks.
  *
  * A drag reports at the display's refresh rate, and the rating slider's ten
- * steps sit about 33pt apart on a 300pt track — so a quick flick across the
+ * steps sit about 30pt apart on a 300pt track — so a quick flick across the
  * whole thing crosses nine of them in well under a second. Unthrottled that is
  * a buzz rather than nine ticks, and the Taptic Engine starts dropping and
  * overlapping them anyway.
@@ -78,61 +85,6 @@ export function isHapticsSupported(): boolean {
 }
 
 /**
- * Cached because the gate has to be read synchronously at tick time.
- *
- * THREE states, not two. `null` means "not read yet", and it blocks ticks just
- * as `true` does: until the setting is known, staying silent is the only safe
- * direction to be wrong in. A user who wanted ticks loses them for the
- * millisecond or two before the read resolves; the alternative is buzzing at
- * someone who asked for calm.
- *
- * In practice the read lands long before anyone can drag a slider — the
- * watcher starts at import time in App.tsx. This is about which way to fail,
- * not about a delay anyone will feel.
- */
-let reduceMotion: boolean | null = null;
-let watching = false;
-
-/** The gate, with "unknown" counted as "reducing". */
-function hapticsAllowed(): boolean {
-  return reduceMotion === false;
-}
-
-/**
- * Starts tracking Reduce Motion. Idempotent, and safe to call where the API is
- * unavailable — the flag simply stays at its silent default.
- */
-export function startWatchingReduceMotion(): void {
-  if (watching) {
-    return;
-  }
-  watching = true;
-  AccessibilityInfo.isReduceMotionEnabled?.()
-    .then(enabled => {
-      reduceMotion = enabled;
-    })
-    .catch(() => {
-      // An unreadable setting is not an app error. Default to silence.
-      reduceMotion = true;
-    });
-  AccessibilityInfo.addEventListener?.('reduceMotionChanged', enabled => {
-    reduceMotion = enabled;
-  });
-}
-
-/** Visible for tests. */
-export function __setReduceMotionForTest(value: boolean): void {
-  reduceMotion = value;
-  watching = true;
-}
-
-/** Visible for tests. Returns to the "not read yet" state. */
-export function __resetHapticsForTest(): void {
-  reduceMotion = null;
-  watching = false;
-}
-
-/**
  * One selection ticker per gesture.
  *
  * Holding the throttle per instance rather than in a module-level variable
@@ -155,7 +107,7 @@ export function createSelectionTicker(
 
   return {
     begin() {
-      if (!hapticsAllowed()) {
+      if (prefersReducedMotion()) {
         return;
       }
       // A fresh gesture always gets its first tick, however soon it follows
@@ -165,7 +117,7 @@ export function createSelectionTicker(
     },
 
     tick() {
-      if (!hapticsAllowed()) {
+      if (prefersReducedMotion()) {
         return false;
       }
       const module = nativeModule();
@@ -182,7 +134,7 @@ export function createSelectionTicker(
     },
 
     end() {
-      nativeModule()?.release();
+      nativeModule()?.finish?.();
     },
   };
 }

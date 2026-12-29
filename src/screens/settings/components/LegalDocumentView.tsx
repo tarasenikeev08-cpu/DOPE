@@ -52,7 +52,9 @@ export function LegalDocumentView({ document }: { document: LegalDocument }) {
 
           {document.sections.map(section => (
             <View key={section.heading} style={styles.section}>
-              <Text style={styles.heading}>{section.heading}</Text>
+              <Text style={styles.heading} accessibilityRole="header">
+                {section.heading}
+              </Text>
               {section.paragraphs.map(paragraph => (
                 <Text key={paragraph} style={styles.paragraph}>
                   {paragraph}

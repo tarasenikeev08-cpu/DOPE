@@ -33,6 +33,8 @@ export type OnboardingStepLayoutProps = {
   onSkip?: () => void;
   skipLabel?: string;
   onBack?: () => void;
+  /** Why the last save failed. Shown beside the button that retries it. */
+  error?: string | null;
   /** Small print under the actions, e.g. a privacy note. */
   footnote?: string;
 };
@@ -48,6 +50,7 @@ export function OnboardingStepLayout({
   onSkip,
   skipLabel = 'Skip',
   onBack,
+  error,
   footnote,
 }: OnboardingStepLayoutProps) {
   return (
@@ -109,7 +112,9 @@ export function OnboardingStepLayout({
       </View>
 
       <View style={styles.titleBlock}>
-        <Text style={styles.title}>{title}</Text>
+        <Text style={styles.title} accessibilityRole="header">
+          {title}
+        </Text>
         {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
       </View>
 
@@ -124,6 +129,11 @@ export function OnboardingStepLayout({
       </View>
 
       <View style={styles.actions}>
+        {error ? (
+          <Text style={styles.error} accessibilityRole="alert">
+            {error}
+          </Text>
+        ) : null}
         <Button
           label={primaryLabel}
           onPress={onPrimary}
@@ -183,6 +193,11 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     // Small, on top of the safe-area bottom inset the Screen now applies.
     paddingBottom: spacing.sm,
+  },
+  error: {
+    color: colors.danger,
+    fontSize: wp(typography.fontSize.label),
+    marginBottom: spacing.sm,
   },
   footnote: {
     color: colors.textMuted,

@@ -130,8 +130,6 @@ export function createFocusSessionRepository({
     },
 
     async end(id, options = {}) {
-      const endedAtMs = options.endedAtMs ?? time.now().getTime();
-
       return driver.transaction(async tx => {
         const session = await readOne(tx, id);
         if (!session) {
@@ -140,6 +138,12 @@ export function createFocusSessionRepository({
         if (session.endedAtMs !== null) {
           throw new Error(`Focus session ${id} has already ended`);
         }
+        // A clock set back mid-session would put "now" before the start. That
+        // is no measured time, not a reason to leave the session open forever
+        // and block every one after it.
+        const endedAtMs =
+          options.endedAtMs ??
+          Math.max(session.startedAtMs, time.now().getTime());
         if (endedAtMs < session.startedAtMs) {
           throw new RangeError(
             `endedAtMs (${endedAtMs}) is before startedAtMs (${session.startedAtMs})`,

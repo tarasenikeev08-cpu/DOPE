@@ -67,7 +67,13 @@ export interface ActivityRepository {
     status: ActivityAdoptionStatus,
   ): Promise<ActivityAdoption>;
   /**
-   * Moves every active adoption whose span has ended to `completed`. Cheap
+   * Moves every active adoption that has run its course to `completed`: a
+   * multi-day practice past its last day, and a one-day practice once its day
+   * is over. Without the second, a one-day practice ran forever, which barred
+   * every later commitment (rotation rule 3) and meant nothing ever counted
+   * toward unlocking the multi-day ones (rule 5).
+   *
+   * Two-minute practices are open-ended habits; the user stops those. Cheap
    * and idempotent; called when the day's list is read.
    */
   closeFinishedAdoptions(today?: LocalDate): Promise<number>;
@@ -275,8 +281,10 @@ export function createActivityRepository({
       const result = await driver.execute(
         `UPDATE activity_adoptions
          SET status = 'completed', updated_at_ms = ?
-         WHERE status = 'active' AND ends_on IS NOT NULL AND ends_on < ?`,
-        [time.now().getTime(), day],
+         WHERE status = 'active'
+           AND ((ends_on IS NOT NULL AND ends_on < ?)
+             OR (tier = 'one_day' AND started_on < ?))`,
+        [time.now().getTime(), day, day],
       );
       return result.rowsAffected;
     },

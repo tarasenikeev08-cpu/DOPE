@@ -266,7 +266,7 @@ describe('blocked-app attempts', () => {
     expect(blocked.subScore).toBeNull();
     expect(blocked.effectiveWeight).toBe(0);
     expect(blocked.points).toBe(0);
-    expect(blocked.note).toMatch(/not set up yet/i);
+    expect(blocked.note).toMatch(/not built yet/i);
   });
 
   it('does not inflate the score by counting absence as perfect control', () => {

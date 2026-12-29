@@ -44,6 +44,8 @@ export {
   type FocusScoreRefresher,
 } from './focusScoreRefresher';
 
+export { isSettling, settlingRange, type SettlingRange } from './settling';
+
 export {
   FocusScoreSyncProvider,
   msUntilNextLocalDay,

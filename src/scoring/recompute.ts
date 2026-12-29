@@ -7,8 +7,7 @@
  * formula stays readable, because the weights that produced it were saved
  * with it.
  *
- * NOTHING CALLS THIS YET. Deciding when to recompute — on launch, at day
- * rollover, after a check-in — is a wiring decision, and is the next step.
+ * When to recompute is decided in focusScoreRefresher.ts.
  */
 import type { DataLayer } from '../data';
 import type { FocusScoreBreakdown } from '../data/models';

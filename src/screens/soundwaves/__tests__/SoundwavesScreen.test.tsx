@@ -142,7 +142,7 @@ describe('SoundwavesScreen (wired to the real persistence layer)', () => {
   it('starts idle with the transport disabled', async () => {
     const root = await mount();
     expect(textOf(root)).toContain('Nothing playing');
-    expect(textOf(root)).toContain('Pick a tone below');
+    expect(textOf(root)).toContain('Pick a tone above');
     // Assert on every node carrying the transport's label: the Button
     // composite exposes `disabled`, the Pressable inside it exposes
     // accessibilityState, and both should say the control is unavailable.

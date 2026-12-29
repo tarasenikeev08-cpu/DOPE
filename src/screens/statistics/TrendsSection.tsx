@@ -64,8 +64,13 @@ export function TrendsSection() {
           <Card>
             <View style={styles.cardHead}>
               <Eyebrow>Focus score</Eyebrow>
-              <Text style={styles.latest}>
-                {model.focus.latest === null ? '—' : String(model.focus.latest)}
+              <Text
+                style={[
+                  styles.latest,
+                  model.focus.isSettling && styles.latestSettling,
+                ]}
+              >
+                {model.focus.latestLabel}
               </Text>
             </View>
             <Text style={styles.finding}>{model.focus.finding}</Text>
@@ -96,7 +101,7 @@ export function TrendsSection() {
             )}
 
             <Text style={styles.cardFoot}>
-              {model.focus.state === 'ready'
+              {model.focus.state === 'ready' && !model.focus.isSettling
                 ? `Average ${Math.round(model.focus.average ?? 0)} · Best ${
                     model.focus.best ?? 0
                   } · ${model.focus.coverage}`
@@ -187,6 +192,9 @@ const styles = StyleSheet.create({
     fontSize: wp(typography.fontSize.h3),
     fontWeight: typography.fontWeight.semibold,
     ...typography.tabularNums,
+  },
+  latestSettling: {
+    color: colors.settlingText,
   },
   finding: {
     flex: 1,

@@ -48,11 +48,24 @@ describe('catchUpRange', () => {
     });
   });
 
-  it('reaches back to the last stored score after a gap', async () => {
+  it('reaches back to the last score after a gap, if its day was unfinished', async () => {
+    harness.time.setNow(`${back(5)}T12:00:00Z`);
     await harness.data.focusScores.save({ localDate: back(5), score: 60 });
+    harness.time.setNow(`${TODAY}T12:00:00Z`);
 
     expect(await catchUpRange(harness.data)).toEqual({
       from: back(5),
+      to: TODAY,
+    });
+  });
+
+  it('starts after the last score when that day was already finished', async () => {
+    // Computed days later, so nothing about that day is still to come. Scoring
+    // it again could only judge it by a routine it never had.
+    await harness.data.focusScores.save({ localDate: back(5), score: 60 });
+
+    expect(await catchUpRange(harness.data)).toEqual({
+      from: back(4),
       to: TODAY,
     });
   });
@@ -231,6 +244,65 @@ describe('the widget snapshot', () => {
 
     expect(refresher.getState().lastError).toBeNull();
     expect(await harness.data.focusScores.getByDate(TODAY)).not.toBeNull();
+  });
+});
+
+describe('a finished day keeps its score', () => {
+  let harness: TestDataLayer;
+
+  beforeEach(async () => {
+    harness = await createTestDataLayer({
+      at: `${back(1)}T09:00:00Z`,
+      timeZone: 'UTC',
+    });
+  });
+
+  afterEach(() => harness.dispose());
+
+  /** Yesterday with one block done out of one, scored the next morning. */
+  async function scoredYesterday() {
+    const { data, time } = harness;
+    const block = await data.routine.saveBlock({
+      kind: 'custom',
+      label: 'Read',
+      startMinute: 540,
+      endMinute: 600,
+    });
+    await data.routine.setCompletion(block.id, 'done');
+    time.setNow(`${TODAY}T08:00:00Z`);
+    const refresher = createFocusScoreRefresher(data);
+    refresher.request('launch');
+    await refresher.whenIdle();
+    const before = await data.focusScores.getByDate(back(1));
+    expect(before).not.toBeNull();
+    return { refresher, before: before! };
+  }
+
+  it('when the routine is edited afterwards', async () => {
+    // "Editing the routine config must not retroactively rewrite past days."
+    const { refresher, before } = await scoredYesterday();
+    await harness.data.routine.saveBlock({
+      kind: 'custom',
+      label: 'Walk',
+      startMinute: 700,
+      endMinute: 730,
+    });
+    harness.time.setNow(`${TODAY}T09:00:00Z`);
+    refresher.request('foreground');
+    await refresher.whenIdle();
+
+    expect(await harness.data.focusScores.getByDate(back(1))).toEqual(before);
+  });
+
+  it('unless something about that day itself changed', async () => {
+    const { refresher, before } = await scoredYesterday();
+    harness.time.setNow(`${TODAY}T09:00:00Z`);
+    await harness.data.journal.upsert({ localDate: back(1), focusRating: 1 });
+    refresher.request('foreground');
+    await refresher.whenIdle();
+
+    const after = await harness.data.focusScores.getByDate(back(1));
+    expect(after?.score).not.toBe(before.score);
   });
 });
 

@@ -52,6 +52,7 @@ import { Eyebrow } from '../../../components/Eyebrow';
 import { colors, radius, spacing, typography } from '../../../theme';
 import { WARM_UP_DAYS } from '../../../scoring/focusScore';
 import { hp, wp } from '../../../utils/proportions';
+import { prefersReducedMotion } from '../../../utils/reduceMotion';
 import type { HomeFocusScore, TrendDirection } from '../homeViewModel';
 import { TrendSparkline } from './TrendSparkline';
 
@@ -127,7 +128,7 @@ export function FocusScoreHero({ focus }: FocusScoreHeroProps) {
   useEffect(() => {
     const justCollapsed = wasSettling.current && !showRange;
     wasSettling.current = showRange;
-    if (!justCollapsed && !isCollapseDay) {
+    if ((!justCollapsed && !isCollapseDay) || prefersReducedMotion()) {
       collapse.setValue(1);
       return;
     }
@@ -188,28 +189,28 @@ export function FocusScoreHero({ focus }: FocusScoreHeroProps) {
         accessibilityLabel, so it is never size-dependent.
       */}
       {/*
-        ONE SLOT, BOTH STATES. The settled numeral is 98pt and the settling
-        range is 56pt, so letting each size its own box moved everything below
-        the hero by about 19pt at the reference size — a jolt of the whole
-        lower stack at the exact moment the collapse animates. The slot
-        reserves the taller of the two and bottom-aligns its contents, so the
-        numeral's baseline, the state word and every card below it stay put.
+        ONE SLOT, BOTH STATES. Both are set at 98pt, but the range may shrink
+        to fit its line. The slot reserves the full height and bottom-aligns
+        its contents, so the state word and every row below it stay put when
+        the range closes into one number.
 
         minHeight, not height: large Dynamic Type must be able to grow it.
       */}
       <View style={styles.numeralSlot}>
         {showRange && scoreRange ? (
-          <View style={styles.rangeRow} testID="hero-range">
-            <Text style={styles.rangeNumeral} maxFontSizeMultiplier={1.3}>
-              {String(scoreRange.low)}
-            </Text>
-            <Text style={styles.rangeDash} maxFontSizeMultiplier={1.3}>
-              –
-            </Text>
-            <Text style={styles.rangeNumeral} maxFontSizeMultiplier={1.3}>
-              {String(scoreRange.high)}
-            </Text>
-          </View>
+          // One line of text, so that "88–100" at a large type size shrinks to
+          // fit as a whole instead of pushing a number off the screen.
+          <Text
+            style={[styles.numeral, styles.numeralSettling]}
+            testID="hero-range"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            maxFontSizeMultiplier={1.3}
+          >
+            {String(scoreRange.low)}
+            <Text style={styles.rangeDash}>–</Text>
+            {String(scoreRange.high)}
+          </Text>
         ) : (
           <Animated.View style={collapseStyle} testID="hero-numeral">
             <Text
@@ -291,25 +292,9 @@ const styles = StyleSheet.create({
   numeralSettling: {
     color: colors.settlingText,
   },
-  rangeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  rangeNumeral: {
-    color: colors.settlingText,
-    fontSize: wp(typography.fontSize.heroRange),
-    lineHeight: wp(typography.fontSize.heroRange) * 1.08,
-    fontWeight: typography.fontWeight.thin,
-    letterSpacing: typography.letterSpacing.hero,
-    ...typography.tabularNums,
-  },
   /** Dimmer than the numerals: it joins them, it is not one of them. */
   rangeDash: {
     color: colors.settlingDashText,
-    fontSize: wp(typography.fontSize.heroRange),
-    lineHeight: wp(typography.fontSize.heroRange) * 1.08,
-    fontWeight: typography.fontWeight.regular,
-    marginHorizontal: wp(10),
   },
   state: {
     color: colors.accentText,

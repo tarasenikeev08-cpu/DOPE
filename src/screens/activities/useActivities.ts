@@ -6,7 +6,7 @@
  * can roll over underneath either.
  */
 import { useCallback, useState } from 'react';
-import { useFocusEffect } from '@react-navigation/native';
+import { useDayFocusEffect } from '../../utils/useDayFocusEffect';
 import { useDataLayer } from '../../data/DataProvider';
 import type { DataLayer } from '../../data';
 import type { ActivityDefinition, ActivityTier } from '../../data/models';
@@ -136,7 +136,7 @@ export function useActivities(): [ActivitiesState, ActivitiesActions] {
     }
   }, [data]);
 
-  useFocusEffect(
+  useDayFocusEffect(
     useCallback(() => {
       let cancelled = false;
       readActivities(data)

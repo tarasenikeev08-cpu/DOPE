@@ -6,9 +6,19 @@
  * proof that persistence works through the UI.
  */
 import React from 'react';
-import { Alert, Text, type AlertButton } from 'react-native';
+import {
+  Alert,
+  AppState,
+  Text,
+  TextInput,
+  type AlertButton,
+  type AppStateStatus,
+} from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
-import { NavigationContainer } from '@react-navigation/native';
+import {
+  NavigationContainer,
+  createNavigationContainerRef,
+} from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DataProvider } from '../../../data/DataProvider';
@@ -23,6 +33,12 @@ const METRICS = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
   insets: { top: 47, left: 0, right: 0, bottom: 34 },
 };
+
+const Elsewhere = () => null;
+const navigation = createNavigationContainerRef<{
+  Journal: undefined;
+  Elsewhere: undefined;
+}>();
 
 type Instance = ReactTestRenderer.ReactTestInstance;
 
@@ -79,13 +95,14 @@ describe('JournalScreen (wired to the real persistence layer)', () => {
       tree = ReactTestRenderer.create(
         <DataProvider dataLayer={harness.data}>
           <SafeAreaProvider initialMetrics={METRICS}>
-            <NavigationContainer>
+            <NavigationContainer ref={navigation}>
               <Stack.Navigator>
                 <Stack.Screen
                   name="Journal"
                   component={JournalScreen}
                   options={{ headerShown: false }}
                 />
+                <Stack.Screen name="Elsewhere" component={Elsewhere} />
               </Stack.Navigator>
             </NavigationContainer>
           </SafeAreaProvider>
@@ -124,7 +141,9 @@ describe('JournalScreen (wired to the real persistence layer)', () => {
         current === null || current < target ? 'increment' : 'decrement';
       const slider = sliderByLabel(root, label);
       await ReactTestRenderer.act(async () => {
-        slider.props.onAccessibilityAction({ nativeEvent: { actionName: action } });
+        slider.props.onAccessibilityAction({
+          nativeEvent: { actionName: action },
+        });
       });
     }
     throw new Error(`could not drive "${label}" to ${target}`);
@@ -337,5 +356,91 @@ describe('JournalScreen (wired to the real persistence layer)', () => {
       sliderByLabel(remounted, 'Urges').props.accessibilityValue.text,
     ).toBe('1 of 10');
     expect((await harness.data.journal.getToday())?.urgeIntensity).toBe(1);
+  });
+
+  describe('keeping today honest', () => {
+    let appState: Array<(next: AppStateStatus) => void>;
+
+    beforeEach(() => {
+      appState = [];
+      jest.spyOn(AppState, 'addEventListener').mockImplementation(((
+        _type: string,
+        listener: (next: AppStateStatus) => void,
+      ) => {
+        appState.push(listener);
+        return {
+          remove: () => {
+            appState = appState.filter(entry => entry !== listener);
+          },
+        };
+      }) as never);
+      harness.time.setNow(new Date(2026, 2, 10, 23, 50));
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    const settle = () => ReactTestRenderer.act(async () => {});
+    const reopenApp = async () => {
+      await ReactTestRenderer.act(async () => {
+        appState.forEach(listener => listener('active'));
+      });
+      await settle();
+    };
+    const visitElsewhere = async () => {
+      await ReactTestRenderer.act(async () => navigation.navigate('Elsewhere'));
+      await ReactTestRenderer.act(async () => navigation.goBack());
+      await settle();
+    };
+
+    it('keeps unsaved changes through a visit to another screen', async () => {
+      const root = await mount();
+      await setRating(root, 'Mood', 6);
+      await visitElsewhere();
+      expect(ratingValue(root, 'Mood')).toBe(6);
+      expect(textOf(root)).toContain('Unsaved changes');
+    });
+
+    it('moves to the new day when the app is reopened next morning', async () => {
+      const root = await mount();
+      await setRating(root, 'Mood', 6);
+      await press(root, 'Save check-in');
+
+      harness.time.setNow(new Date(2026, 2, 11, 8, 0));
+      await reopenApp();
+
+      expect(ratingValue(root, 'Mood')).toBeNull();
+      expect(textOf(root)).toContain('Not checked in yet');
+    });
+
+    it('saves to the day on screen when midnight passes first', async () => {
+      const root = await mount();
+      await setRating(root, 'Mood', 6);
+      harness.time.setNow(new Date(2026, 2, 11, 0, 5));
+      await reopenApp();
+      await press(root, 'Save check-in');
+
+      expect((await harness.data.journal.getByDate('2026-03-10'))?.mood).toBe(
+        6,
+      );
+      expect(await harness.data.journal.getByDate('2026-03-11')).toBeNull();
+    });
+  });
+
+  it('keeps every change when two arrive before a render', async () => {
+    const root = await mount();
+    const mood = sliderByLabel(root, 'Mood');
+    const note = root.findByType(TextInput);
+    await ReactTestRenderer.act(async () => {
+      mood.props.onAccessibilityAction({
+        nativeEvent: { actionName: 'increment' },
+      });
+      note.props.onChangeText('typed at the same time');
+    });
+    expect(ratingValue(root, 'Mood')).toBe(1);
+    expect(root.findByType(TextInput).props.value).toBe(
+      'typed at the same time',
+    );
   });
 });

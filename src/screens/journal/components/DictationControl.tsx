@@ -94,9 +94,7 @@ export function DictationControl({
         accessibilityLabel="Dictate your note"
       />
 
-      {status === 'blocked' && message ? (
-        <Text style={styles.blocked}>{message}</Text>
-      ) : null}
+      {message ? <Text style={styles.blocked}>{message}</Text> : null}
 
       {heardNothing ? (
         <Text style={styles.blocked}>

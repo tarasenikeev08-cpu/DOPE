@@ -8,7 +8,7 @@
  * stores its history in SQLite rather than a key-value store.
  */
 import { useCallback, useState } from 'react';
-import { useFocusEffect } from '@react-navigation/native';
+import { useDayFocusEffect } from '../../utils/useDayFocusEffect';
 import { useDataLayer } from '../../data/DataProvider';
 import { useFocusScoreSync } from '../../scoring/FocusScoreSync';
 import type { DataLayer } from '../../data';
@@ -83,7 +83,7 @@ export function useStatistics(rangeDays: StatsRangeDays): StatisticsState {
     model: null,
   });
 
-  useFocusEffect(
+  useDayFocusEffect(
     useCallback(() => {
       let cancelled = false;
       // Keep showing the previous numbers while refetching, so switching range

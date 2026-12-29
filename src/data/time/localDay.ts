@@ -383,3 +383,19 @@ export function deviceTimeZone(): string {
     return 'UTC';
   }
 }
+
+/**
+ * Milliseconds until the next LOCAL midnight.
+ *
+ * Not `86_400_000 - elapsed`: a DST day is 23 or 25 hours long, and
+ * `startOfLocalDay` resolves the real offset for the date in question.
+ */
+export function msUntilNextLocalDay(nowMs: number, timeZone?: string): number {
+  const today = localDateFromMs(nowMs, timeZone);
+  const nextMidnight = startOfLocalDay(
+    addLocalDays(today, 1),
+    timeZone,
+  ).getTime();
+  // At least a tick, so a clock already past midnight cannot spin.
+  return Math.max(1_000, nextMidnight - nowMs);
+}

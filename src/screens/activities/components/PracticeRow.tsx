@@ -2,7 +2,7 @@
  * PracticeRow — one running practice, and how today went.
  *
  * Kept / Missed, with tapping the chosen one again clearing it — the same
- * idiom as the journal's RatingScale, and the reason it matters here is that
+ * idiom as the onboarding chips, and the reason it matters here is that
  * the data model distinguishes "not recorded" from "missed". Without a way
  * back to unrecorded, a mis-tap would be indistinguishable from a real slip,
  * and part 2's analysis would read it as one.

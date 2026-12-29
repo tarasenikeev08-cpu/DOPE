@@ -28,6 +28,12 @@ RCT_EXPORT_MODULE();
   return NO;
 }
 
+/// The recogniser reports back on the main queue, and both sides change the
+/// same session state. One queue for everything means they cannot collide.
+- (dispatch_queue_t)methodQueue {
+  return dispatch_get_main_queue();
+}
+
 - (NSArray<NSString *> *)supportedEvents {
   return @[ @"dictationPartial", @"dictationError" ];
 }

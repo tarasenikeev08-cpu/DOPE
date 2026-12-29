@@ -29,6 +29,7 @@ import { colors, radius, spacing, typography } from '../../theme';
 import { hp, touchHeight, wp } from '../../utils/proportions';
 import { Routes } from '../../navigation/routes';
 import type { RootStackNavigationProp } from '../../navigation/types';
+import { useFocusScoreSync } from '../../scoring/FocusScoreSync';
 import { deleteAllData } from './deleteAllData';
 
 /** Exactly what goes, in the user's words rather than table names. */
@@ -38,12 +39,14 @@ const ERASED = [
   'All focus and soundwave listening history',
   'Every Focus Score and the figures behind it',
   'Blocked-app open counts',
+  'The practices you took on, and how each day went',
   'Your settings and the answers you gave during onboarding',
 ];
 
 export function DeleteDataScreen() {
   const navigation = useNavigation<RootStackNavigationProp>();
   const data = useDataLayer();
+  const { whenIdle } = useFocusScoreSync();
   const [understood, setUnderstood] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -52,7 +55,7 @@ export function DeleteDataScreen() {
     setBusy(true);
     setError(null);
     try {
-      await deleteAllData(data);
+      await deleteAllData(data, whenIdle);
       // Back to a clean first run, without needing a relaunch.
       navigation.reset({ index: 0, routes: [{ name: Routes.Onboarding }] });
     } catch (cause) {
@@ -64,7 +67,7 @@ export function DeleteDataScreen() {
   const confirm = () => {
     Alert.alert(
       'Delete everything?',
-      'This erases all DOPE data on this device. It cannot be undone and there is no backup to restore from.',
+      'This erases all DOPE data on this device. It cannot be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -92,7 +95,7 @@ export function DeleteDataScreen() {
           </Text>
 
           <Card style={styles.card}>
-            <Eyebrow>What gets erased</Eyebrow>
+            <Eyebrow asHeading>What gets erased</Eyebrow>
             {ERASED.map(item => (
               <View key={item} style={styles.itemRow}>
                 <Text style={styles.itemMark}>·</Text>
@@ -102,11 +105,12 @@ export function DeleteDataScreen() {
           </Card>
 
           <Card style={styles.card}>
-            <Eyebrow>Worth knowing</Eyebrow>
+            <Eyebrow asHeading>Worth knowing</Eyebrow>
             <Text style={styles.note}>
-              Nothing is stored outside this device, so there is no copy for us
-              to recover — we never had one. After deleting, DOPE starts again
-              from scratch and will take you back through setup.
+              DOPE never sends your data anywhere, so there is no copy for us to
+              recover. If you back up this device, an earlier backup may still
+              contain it. After deleting, DOPE starts again from scratch and
+              takes you back through setup.
             </Text>
           </Card>
         </ScrollView>

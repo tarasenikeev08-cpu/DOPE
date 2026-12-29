@@ -44,7 +44,8 @@ export function ActivityLibraryScreen() {
         >
           <Text style={styles.lede}>
             Small practices to try alongside the app. Pick one, log it as you
-            go, and later you will be able to see what it did to your score.
+            go, and later you can compare the days you did it with the days you
+            did not.
           </Text>
 
           {state.status === 'error' && state.message ? (

@@ -1,10 +1,9 @@
 /**
  * The hero's numeral slot holds its height across both states.
  *
- * The settled numeral is 98pt and the settling range is 56pt. Letting each
- * size its own box moved everything below the hero by about 19pt at the
- * reference size — and it moved at the exact moment the collapse animated, so
- * the whole lower stack jolted as the number resolved.
+ * Both are set at 98pt, but the range is one line that may shrink to fit. If
+ * each sized its own box, everything below the hero would jump at the exact
+ * moment the range closes into one number.
  */
 import React from 'react';
 import { View } from 'react-native';
@@ -48,7 +47,10 @@ function slotStyle(focus: HomeFocusScore): Record<string, unknown> {
   const slot = tree.root
     .findAllByType(View)
     .map(node => flatten(node.props.style))
-    .find(style => style.minHeight !== undefined && style.justifyContent === 'flex-end');
+    .find(
+      style =>
+        style.minHeight !== undefined && style.justifyContent === 'flex-end',
+    );
   if (!slot) {
     throw new Error('no reserved numeral slot found');
   }
@@ -73,17 +75,34 @@ describe('the hero numeral slot', () => {
     expect(slotStyle(settling).justifyContent).toBe('flex-end');
   });
 
+  it('sets both states at the same size, and lets only the range shrink', () => {
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<FocusScoreHero focus={settling} />);
+    });
+    const range = tree.root.findAllByProps({ testID: 'hero-range' })[0];
+    expect(flatten(range.props.style).fontSize).toBe(
+      wp(typography.fontSize.hero),
+    );
+    expect(range.props.numberOfLines).toBe(1);
+    expect(range.props.adjustsFontSizeToFit).toBe(true);
+  });
+
   it('shows a range while settling and one numeral once settled', () => {
     let tree!: renderer.ReactTestRenderer;
     act(() => {
       tree = renderer.create(<FocusScoreHero focus={settling} />);
     });
-    expect(tree.root.findAllByProps({ testID: 'hero-range' }).length).toBeGreaterThan(0);
+    expect(
+      tree.root.findAllByProps({ testID: 'hero-range' }).length,
+    ).toBeGreaterThan(0);
 
     act(() => {
       tree.update(<FocusScoreHero focus={settled} />);
     });
     expect(tree.root.findAllByProps({ testID: 'hero-range' })).toHaveLength(0);
-    expect(tree.root.findAllByProps({ testID: 'hero-numeral' }).length).toBeGreaterThan(0);
+    expect(
+      tree.root.findAllByProps({ testID: 'hero-numeral' }).length,
+    ).toBeGreaterThan(0);
   });
 });

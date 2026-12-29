@@ -83,7 +83,10 @@ RCT_EXPORT_METHOD(selectionChanged) {
 }
 
 /// Lets the engine spin down at the end of a gesture.
-RCT_EXPORT_METHOD(release) {
+///
+/// Not called `release`: under ARC that name belongs to NSObject, and defining
+/// it is a compile error.
+RCT_EXPORT_METHOD(finish) {
   self.generator = nil;
 }
 

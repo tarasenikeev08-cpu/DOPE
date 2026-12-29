@@ -52,7 +52,7 @@ const STATEMENTS: string[] = [
   // IDENTICAL to 001's table except for the three bounds. Every column is
   // repeated verbatim, including time_zone and utc_offset_minutes, which the
   // day-keying logic reads — rebuilding a table is a chance to lose a column
-  // by accident, so journalEntriesColumns.test.ts pins the whole set.
+  // by accident, so journalSchema.test.ts pins the whole set.
   //
   // Urges start at 1, not 0: every rating input is now the same 1–10 slider,
   // and 1 IS "none" — the screen's anchor label says so.

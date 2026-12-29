@@ -131,7 +131,7 @@ function Section({
   const rows = React.Children.toArray(children);
   return (
     <View style={styles.section}>
-      <Eyebrow>{label}</Eyebrow>
+      <Eyebrow asHeading>{label}</Eyebrow>
       <Card style={styles.card}>
         {rows.map((row, index) => (
           <View key={index}>

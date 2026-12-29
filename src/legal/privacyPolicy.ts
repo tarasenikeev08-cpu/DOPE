@@ -42,12 +42,14 @@ export const PRIVACY_POLICY: LegalDocument = {
         'All of the following is held in a local database inside the app’s private storage:',
       ],
       bullets: [
-        'Daily check-ins: mood, focus and urge ratings, trigger tags, and an optional note you type.',
+        'Daily check-ins: mood, focus and urge ratings, trigger tags, and an optional note you type or dictate.',
         'Your routine: the blocks you configure, and which ones you tick off each day.',
         'Focus sessions: when you started and stopped playing a soundwave, and which track.',
         'A per-day count of attempts to open a blocked app. A count only — never which app.',
+        'Practices: the ones you take on or turn down, and how each day of them went.',
         'Computed Focus Scores and the inputs each one was derived from.',
         'App settings, and the answers you gave during onboarding.',
+        'For the home-screen widget: a small copy of your latest score, today’s routine count and one short line of text. It never includes journal text, ratings or tags.',
       ],
     },
     {
@@ -77,7 +79,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         'You can speak a journal entry instead of typing it. When you do, DOPE uses the microphone and Apple’s speech recognition to turn what you say into text.',
         'Apple’s speech recognition can work in two ways: on your device, or by sending the audio to Apple’s servers. DOPE forces the on-device path and nothing else. Your voice is not sent to Apple, to us, or to anyone.',
         'On-device recognition is not available for every language or on every device. Where it is not available, DOPE switches dictation off and tells you so. It does not quietly fall back to sending the audio away — that is the whole reason the setting is forced rather than preferred.',
-        'The recording itself is never written down. Audio goes from the microphone straight into the recogniser and is gone; there is no file, no buffer kept afterwards, and nothing to delete. Only the text reaches the journal, and only after you have read it and tapped save — you can edit or clear it first, and if you say nothing is kept at all.',
+        'The recording itself is never written down. Audio goes from the microphone straight into the recogniser and is gone; there is no file, no buffer kept afterwards, and nothing to delete. Only the text reaches the journal, and only when you tap save. You can edit or clear it first.',
       ],
       bullets: [
         'Microphone: used only while the Listening panel is open, never in the background.',
@@ -95,7 +97,7 @@ export const PRIVACY_POLICY: LegalDocument = {
     {
       heading: 'Deleting your data',
       paragraphs: [
-        'Settings → Delete my data erases every record listed above, immediately and permanently. It cannot be undone, and there is no copy anywhere else for us to restore from.',
+        'Settings → Delete my data erases every record listed above, immediately and permanently. It cannot be undone, and we hold no copy to restore from. A backup of your device made earlier may still contain it; see “Device backups” above.',
         'Deleting the app from your device also removes its database.',
       ],
     },

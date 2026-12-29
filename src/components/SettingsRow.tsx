@@ -64,14 +64,27 @@ export function SettingsRow({
   );
 
   if (!onPress || disabled) {
-    return <View style={styles.row}>{body}</View>;
+    // One stop for a screen reader, not three loose fragments.
+    return (
+      <View
+        style={styles.row}
+        accessible
+        accessibilityLabel={[value ? `${label}: ${value}` : label, detail]
+          .filter(Boolean)
+          .join('. ')}
+      >
+        {body}
+      </View>
+    );
   }
 
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={detail ? `${label}. ${detail}` : label}
+      accessibilityLabel={[value ? `${label}: ${value}` : label, detail]
+        .filter(Boolean)
+        .join('. ')}
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
     >
       {body}

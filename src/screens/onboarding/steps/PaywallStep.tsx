@@ -10,7 +10,7 @@
  * ever appearing again, and resets navigation to the app so back cannot return
  * into onboarding.
  */
-import React, { useState } from 'react';
+import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { OnboardingStepLayout } from '../components/OnboardingStepLayout';
@@ -26,19 +26,16 @@ import type {
 } from '../../../navigation/types';
 import { colors, spacing, typography } from '../../../theme';
 import { hp, wp } from '../../../utils/proportions';
+import { useStepSave } from '../useStepSave';
 
 export function PaywallStep() {
   const navigation =
     useNavigation<OnboardingNavigationProp<'OnboardingPaywall'>>();
   const data = useDataLayer();
-  const [busy, setBusy] = useState(false);
 
-  const finish = async () => {
-    setBusy(true);
-    try {
-      await data.settings.completeOnboarding();
-    } finally {
-      setBusy(false);
+  const { busy, error, saveAndContinue } = useStepSave(
+    () => data.settings.completeOnboarding(),
+    () => {
       // Reset the ROOT stack rather than navigate: onboarding must not sit
       // behind the app on the back stack once it is done. Typed getParent
       // because this screen's own navigator only knows the onboarding routes.
@@ -49,8 +46,8 @@ export function PaywallStep() {
       navigation
         .getParent<NativeStackNavigationProp<RootStackParamList>>()
         ?.reset({ index: 0, routes: [{ name: Routes.Main }] });
-    }
-  };
+    },
+  );
 
   return (
     <OnboardingStepLayout
@@ -60,8 +57,9 @@ export function PaywallStep() {
       primaryLabel="Start using DOPE"
       primaryDisabled={busy}
       onPrimary={() => {
-        finish();
+        saveAndContinue();
       }}
+      error={error}
       onBack={() => navigation.goBack()}
       footnote="No payment details are collected anywhere in this build."
     >

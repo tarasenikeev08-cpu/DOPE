@@ -32,7 +32,7 @@ export const DISCLAIMER: LegalDocument = {
     {
       heading: 'The Focus Score is a behavioural index',
       paragraphs: [
-        'The Focus Score is a number between 0 and 100 calculated from information you give DOPE and actions you take in it. Its inputs are: how often a blocked app was opened, how much of your routine you completed, the focus and urge ratings you entered yourself, and how long you spent in focus sessions.',
+        'The Focus Score is a number between 0 and 100 calculated from information you give DOPE and actions you take in it. Its inputs are: how much of your routine you completed, how long you spent in focus sessions, and the focus and urge ratings you entered yourself. How often a blocked app was opened will become an input when blocking is available; it is not one today.',
         'It is a summary of your own logged behaviour and nothing more. It does not measure dopamine, neurotransmitters, brain activity, or any other physiological or neurological quantity, and it is not capable of doing so. No sensor is involved.',
         'The score is not validated against any clinical scale, and should not be read as an assessment of your health, attention, cognition or wellbeing. Comparing it between people is meaningless.',
       ],

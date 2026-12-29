@@ -7,7 +7,7 @@
  * plays soundwaves on other tabs, and the local day can roll over underneath it.
  */
 import { useCallback, useState } from 'react';
-import { useFocusEffect } from '@react-navigation/native';
+import { useDayFocusEffect } from '../../utils/useDayFocusEffect';
 import { useDataLayer } from '../../data/DataProvider';
 import { useFocusScoreSync } from '../../scoring/FocusScoreSync';
 import type { DataLayer } from '../../data';
@@ -22,10 +22,10 @@ function minuteOfDay(at: Date): number {
 }
 
 export async function loadHomeData(data: DataLayer): Promise<HomeViewModel> {
-  const today = todayLocal();
+  const today = data.today();
   const from = addLocalDays(today, -(HOME_TREND_DAYS - 1));
 
-  const [scoreSeries, blocks, completions, focusToday, journalToday, settings] =
+  const [scoreSeries, blocks, completions, focusToday, journalToday] =
     await Promise.all([
       data.focusScores.getSeries(from, today),
       // Weekday mask applied, so a weekday-only block is absent at the weekend.
@@ -33,19 +33,17 @@ export async function loadHomeData(data: DataLayer): Promise<HomeViewModel> {
       data.routine.getCompletions(today),
       data.focusSessions.totalInRange(today, today),
       data.journal.getByDate(today),
-      data.settings.getAll(),
     ]);
 
   return deriveHomeViewModel({
     today,
     from,
-    nowMinute: minuteOfDay(new Date()),
+    nowMinute: minuteOfDay(new Date(data.nowMs())),
     scoreSeries,
     blocks,
     completions,
     focusTodayMs: focusToday.totalMs,
     journalToday,
-    blockerIntentCount: settings.blockerIntent.length,
   });
 }
 
@@ -61,7 +59,6 @@ export function emptyHomeViewModel(): HomeViewModel {
     completions: [],
     focusTodayMs: 0,
     journalToday: null,
-    blockerIntentCount: 0,
   });
 }
 
@@ -82,7 +79,7 @@ export function useHomeData(): HomeState {
     model: null,
   });
 
-  useFocusEffect(
+  useDayFocusEffect(
     useCallback(() => {
       let cancelled = false;
       // Keep showing the previous numbers while refetching, so returning to

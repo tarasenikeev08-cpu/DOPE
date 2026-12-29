@@ -11,10 +11,9 @@
 import { DatabaseSync } from 'node:sqlite';
 import {
   isReadStatement,
-  runInTransaction,
+  serialiseDriver,
   SqlError,
   type SqlDriver,
-  type SqlExecutor,
   type SqlParam,
   type SqlResult,
   type SqlRow,
@@ -60,14 +59,10 @@ export function createNodeSqliteDriver(
     }
   };
 
-  const driver: SqlDriver = {
+  return serialiseDriver({
     execute,
-    transaction: <T>(fn: (tx: SqlExecutor) => Promise<T>) =>
-      runInTransaction(driver, fn),
     close: async () => {
       db.close();
     },
-  };
-
-  return driver;
+  });
 }

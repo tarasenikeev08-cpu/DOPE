@@ -12,6 +12,8 @@ import {
   RATING_MAX,
   RATING_MIN,
   RatingSlider,
+  THUMB_SIZE,
+  fractionForTouch,
   fractionForValue,
   magnetisedFraction,
   valueForFraction,
@@ -60,33 +62,42 @@ function track(tree: ReactTestRenderer.ReactTestRenderer): Instance {
  * A synthetic touch PanResponder will accept.
  *
  * PanResponder reads the responder system's touch history to compute its
- * centroid, so an event with only `locationX` on it throws on `touchBank`.
- * The track's own handlers take their position from `locationX` and `pageX`,
- * but the history still has to be well-formed for the wrapper to run.
+ * centroid and distance, so the history has to be well-formed, including the
+ * position before this event.
  */
-function touchEvent(x: number, timeStamp = 0) {
+type Point = { x: number; y?: number };
+let clock = 0;
+
+function touchEvent(at: Point, from: Point = at) {
+  clock += 16;
   const touch = {
     touchActive: true,
-    startPageX: x,
-    startPageY: 0,
-    currentPageX: x,
-    currentPageY: 0,
-    previousPageX: x,
-    previousPageY: 0,
-    startTimeStamp: timeStamp,
-    currentTimeStamp: timeStamp,
-    previousTimeStamp: timeStamp,
+    startPageX: from.x,
+    startPageY: from.y ?? 0,
+    currentPageX: at.x,
+    currentPageY: at.y ?? 0,
+    previousPageX: from.x,
+    previousPageY: from.y ?? 0,
+    startTimeStamp: clock - 16,
+    currentTimeStamp: clock,
+    previousTimeStamp: clock - 16,
   };
   return {
     nativeEvent: {
-      locationX: x,
-      locationY: 0,
-      pageX: x,
-      pageY: 0,
+      locationX: at.x,
+      locationY: at.y ?? 0,
+      pageX: at.x,
+      pageY: at.y ?? 0,
       identifier: 1,
-      timestamp: timeStamp,
+      timestamp: clock,
       touches: [
-        { identifier: 1, pageX: x, pageY: 0, locationX: x, locationY: 0 },
+        {
+          identifier: 1,
+          pageX: at.x,
+          pageY: at.y ?? 0,
+          locationX: at.x,
+          locationY: at.y ?? 0,
+        },
       ],
       changedTouches: [],
       target: 1,
@@ -95,25 +106,72 @@ function touchEvent(x: number, timeStamp = 0) {
       touchBank: [undefined, touch],
       numberActiveTouches: 1,
       indexOfSingleActiveTouch: 1,
-      mostRecentTimeStamp: timeStamp,
+      mostRecentTimeStamp: clock,
     },
   };
 }
 
-/** Lays the track out and delivers a touch at `x` within it. */
-async function touchAt(
+const WIDTH = 300;
+
+/** The x a finger has to be at for a position on the scale. */
+const xFor = (fraction: number) =>
+  THUMB_SIZE / 2 + fraction * (WIDTH - THUMB_SIZE);
+const xForValue = (value: number) => xFor(fractionForValue(value));
+
+async function layOut(tree: ReactTestRenderer.ReactTestRenderer) {
+  await act(async () => {
+    track(tree).props.onLayout({ nativeEvent: { layout: { width: WIDTH } } });
+  });
+}
+
+/**
+ * One gesture through the handlers the component installs: down at the first
+ * point, through the rest, then `end`.
+ */
+async function gesture(
   tree: ReactTestRenderer.ReactTestRenderer,
-  x: number,
-  width = 300,
+  points: Point[],
+  end: 'lift' | 'stolen' | 'held' = 'lift',
 ) {
-  const node = track(tree);
+  const [start, ...moves] = points;
   await act(async () => {
-    node.props.onLayout({ nativeEvent: { layout: { width } } });
+    track(tree).props.onStartShouldSetResponder?.(touchEvent(start));
+    track(tree).props.onResponderGrant?.(touchEvent(start));
   });
-  await act(async () => {
-    node.props.onStartShouldSetResponder?.(touchEvent(x));
-    node.props.onResponderGrant?.(touchEvent(x));
-  });
+  let last = start;
+  for (const point of moves) {
+    // Re-read every time: a parent re-renders the slider as the value changes.
+    const event = touchEvent(point, last);
+    await act(async () => {
+      track(tree).props.onResponderMove?.(event);
+    });
+    last = point;
+  }
+  if (end !== 'held') {
+    await act(async () => {
+      const event = touchEvent(last);
+      if (end === 'lift') {
+        track(tree).props.onResponderRelease?.(event);
+      } else {
+        track(tree).props.onResponderTerminate?.(event);
+      }
+    });
+  }
+}
+
+/** Lays the track out and taps at `x` within it. */
+async function touchAt(tree: ReactTestRenderer.ReactTestRenderer, x: number) {
+  await layOut(tree);
+  await gesture(tree, [{ x }]);
+}
+
+/** Where the thumb is drawn, in points from the left of the track. */
+function thumbX(tree: ReactTestRenderer.ReactTestRenderer): number {
+  const thumb = tree.root.findAllByProps({ testID: 'rating-thumb-focus' })[0];
+  const [{ translateX }] = flatten(thumb.props.style).transform as [
+    { translateX: { __getValue(): number } },
+  ];
+  return translateX.__getValue();
 }
 
 describe('the value mapping', () => {
@@ -200,7 +258,7 @@ describe('a touch on the track', () => {
     // The check-in has to stay fast: setting a rating must not cost more than
     // the single tap the old boxes needed.
     const { tree, onChange } = render({ value: null });
-    return touchAt(tree, 0, 300).then(() => {
+    return touchAt(tree, 0).then(() => {
       expect(onChange).toHaveBeenCalledWith(RATING_MIN);
       expect(onChange).toHaveBeenCalledTimes(1);
     });
@@ -208,14 +266,14 @@ describe('a touch on the track', () => {
 
   it('maps the far end of the track to the top of the scale', async () => {
     const { tree, onChange } = render({ value: null });
-    await touchAt(tree, 300, 300);
+    await touchAt(tree, 300);
     expect(onChange).toHaveBeenCalledWith(RATING_MAX);
   });
 
   it('reports a whole number, never the raw position', async () => {
     const { tree, onChange } = render({ value: null });
     // Deliberately between two steps.
-    await touchAt(tree, 147, 300);
+    await touchAt(tree, 147);
     const reported = onChange.mock.calls.map(call => call[0]);
     expect(reported.every(Number.isInteger)).toBe(true);
   });
@@ -224,30 +282,172 @@ describe('a touch on the track', () => {
     // This is what stops the control feeling notched AND stops it writing to
     // the form on every frame.
     const { tree, onChange } = render({ value: 6 });
-    const node = track(tree);
-    await act(async () => {
-      node.props.onLayout({ nativeEvent: { layout: { width: 300 } } });
-    });
-    const atSix = fractionForValue(6) * 300;
-    await act(async () => {
-      node.props.onResponderGrant?.(touchEvent(atSix));
-    });
+    await layOut(tree);
+    const atSix = xForValue(6);
+    await gesture(tree, [{ x: atSix }, { x: atSix + 8 }, { x: atSix - 8 }]);
     expect(onChange).not.toHaveBeenCalled();
   });
 
   it('ignores a touch before the track has been laid out', async () => {
     // Width 0 would divide by zero and report NaN into the form.
     const { tree, onChange } = render({ value: null });
-    const node = track(tree);
-    await act(async () => {
-      node.props.onResponderGrant?.(touchEvent(10));
-    });
+    await gesture(tree, [{ x: 10 }]);
     expect(onChange).not.toHaveBeenCalled();
   });
 
   it('does not respond at all while disabled', () => {
     const { tree } = render({ value: 4, disabled: true });
     expect(track(tree).props.onStartShouldSetResponder?.()).toBeFalsy();
+  });
+});
+
+describe('where the touch lands', () => {
+  it('puts the ends of the scale where the thumb actually stops', () => {
+    expect(fractionForTouch(THUMB_SIZE / 2, WIDTH)).toBe(0);
+    expect(fractionForTouch(WIDTH - THUMB_SIZE / 2, WIDTH)).toBe(1);
+    expect(fractionForTouch(WIDTH / 2, WIDTH)).toBeCloseTo(0.5, 10);
+  });
+
+  it('answers something sane on a track narrower than its thumb', () => {
+    expect(fractionForTouch(5, THUMB_SIZE)).toBe(0);
+  });
+
+  it('keeps the thumb under the finger from one end to the other', async () => {
+    const { tree } = render({ value: 5 });
+    await layOut(tree);
+    for (const at of [40, 90, 150, 210, 260]) {
+      await gesture(tree, [{ x: 150 }, { x: 160 }, { x: at }], 'held');
+      // Magnetism may lead or lag by a point. Nothing else may.
+      expect(Math.abs(thumbX(tree) + THUMB_SIZE / 2 - at)).toBeLessThan(1);
+    }
+  });
+
+  it('lets neither the track nor the thumb take the touch', () => {
+    // React Native measures a touch from the corner of whichever view it hit.
+    // When the thumb took it, grabbing the thumb threw the value toward 1.
+    const { tree } = render({ value: 8 });
+    const host = tree.root.findAll(
+      node =>
+        typeof node.type === 'string' &&
+        node.props.accessibilityRole === 'adjustable',
+    )[0];
+    const children = host.children as Instance[];
+    expect(children).toHaveLength(2);
+    for (const child of children) {
+      expect(child.props.pointerEvents).toBe('none');
+    }
+  });
+});
+
+describe('a scroll is not an answer', () => {
+  it('records nothing when a scroll starts on the slider', async () => {
+    for (const end of ['lift', 'stolen'] as const) {
+      const { tree, onChange } = render({ value: null });
+      await layOut(tree);
+      await gesture(
+        tree,
+        [{ x: 200 }, { x: 201, y: 12 }, { x: 260, y: 90 }],
+        end,
+      );
+      expect(onChange).not.toHaveBeenCalled();
+    }
+  });
+
+  it('records nothing when the page takes the touch before it moves', async () => {
+    const { tree, onChange } = render({ value: null });
+    await layOut(tree);
+    await gesture(tree, [{ x: 200 }], 'stolen');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('says nothing on touch-down alone', async () => {
+    const { tree, onChange } = render({ value: null });
+    await layOut(tree);
+    await gesture(tree, [{ x: 200 }], 'held');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('follows a sideways drag, including one that later drifts', async () => {
+    const { tree, onChange } = render({ value: null });
+    await layOut(tree);
+    await gesture(tree, [
+      { x: xForValue(2) },
+      { x: xForValue(4), y: 3 },
+      { x: xForValue(7), y: 80 },
+    ]);
+    expect(onChange.mock.calls).toEqual([[4], [7]]);
+  });
+
+  it('holds the page still for the length of a drag, and only a drag', async () => {
+    const onDragActiveChange = jest.fn();
+    const { tree } = render({ value: 5, onDragActiveChange });
+    await layOut(tree);
+
+    await gesture(tree, [{ x: 150 }]);
+    await gesture(tree, [{ x: 150 }, { x: 150, y: 40 }]);
+    expect(onDragActiveChange).not.toHaveBeenCalled();
+
+    for (const end of ['lift', 'stolen'] as const) {
+      onDragActiveChange.mockClear();
+      await gesture(tree, [{ x: 150 }, { x: 170 }, { x: 200 }], end);
+      expect(onDragActiveChange.mock.calls).toEqual([[true], [false]]);
+    }
+  });
+
+  it('gives up the touch when asked, unless it is being dragged', async () => {
+    const { tree } = render({ value: 5 });
+    await layOut(tree);
+    const mayTake = () =>
+      track(tree).props.onResponderTerminationRequest(touchEvent({ x: 0 }));
+    await gesture(tree, [{ x: 150 }], 'held');
+    expect(mayTake()).toBe(true);
+    await gesture(tree, [{ x: 150 }, { x: 180 }], 'held');
+    expect(mayTake()).toBe(false);
+  });
+});
+
+describe('re-rendering during a drag', () => {
+  it('keeps one responder and calls the newest onChange', async () => {
+    const first = jest.fn();
+    const second = jest.fn();
+    const { tree } = render({ value: 5, onChange: first });
+    await layOut(tree);
+    const before = track(tree).props.onResponderMove;
+    act(() => {
+      tree.update(
+        <RatingSlider
+          label="Focus"
+          value={5}
+          anchorLabel="Scattered → Locked in"
+          onChange={second}
+          onClear={jest.fn()}
+        />,
+      );
+    });
+    expect(track(tree).props.onResponderMove).toBe(before);
+    await gesture(tree, [{ x: xForValue(8) }]);
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledWith(8);
+  });
+
+  it('moves the thumb when the value changes from outside', async () => {
+    const { tree } = render({ value: 2 });
+    await layOut(tree);
+    act(() => {
+      tree.update(
+        <RatingSlider
+          label="Focus"
+          value={9}
+          anchorLabel="Scattered → Locked in"
+          onChange={jest.fn()}
+          onClear={jest.fn()}
+        />,
+      );
+    });
+    expect(thumbX(tree)).toBeCloseTo(
+      fractionForValue(9) * (WIDTH - THUMB_SIZE),
+      5,
+    );
   });
 });
 
@@ -375,7 +575,7 @@ describe('haptic feedback', () => {
     (NativeModules as Record<string, unknown>).HapticsBridge = {
       prepare: () => ticks.push('prepare'),
       selectionChanged: () => ticks.push('tick'),
-      release: () => ticks.push('release'),
+      finish: () => ticks.push('finish'),
     };
     __setReduceMotionForTest(false);
   });
@@ -389,13 +589,13 @@ describe('haptic feedback', () => {
     // Without this the first tick of a drag lands a frame late, which reads
     // as the control stuttering rather than as feedback.
     const { tree } = render({ value: null });
-    await touchAt(tree, 0, 300);
+    await touchAt(tree, 0);
     expect(ticks[0]).toBe('prepare');
   });
 
   it('ticks when the value crosses into a new integer', async () => {
     const { tree, onChange } = render({ value: null });
-    await touchAt(tree, 300, 300);
+    await touchAt(tree, 300);
     expect(onChange).toHaveBeenCalledWith(RATING_MAX);
     expect(ticks).toContain('tick');
   });
@@ -404,24 +604,19 @@ describe('haptic feedback', () => {
     // The tick marks a boundary going past. No boundary, no tick — which is
     // also what stops a slow drag buzzing continuously.
     const { tree } = render({ value: 6 });
-    const node = track(tree);
-    await act(async () => {
-      node.props.onLayout({ nativeEvent: { layout: { width: 300 } } });
-    });
-    const atSix = fractionForValue(6) * 300;
-    await act(async () => {
-      node.props.onResponderGrant?.(touchEvent(atSix));
-    });
+    await layOut(tree);
+    const atSix = xForValue(6);
+    await gesture(tree, [{ x: atSix }, { x: atSix + 8 }, { x: atSix - 8 }]);
     expect(ticks.filter(t => t === 'tick')).toHaveLength(0);
   });
 
   it('fires nothing when Reduce Motion is on', async () => {
     __setReduceMotionForTest(true);
     const { tree, onChange } = render({ value: null });
-    await touchAt(tree, 300, 300);
+    await touchAt(tree, 300);
     // The value still changes — only the feedback is suppressed.
     expect(onChange).toHaveBeenCalledWith(RATING_MAX);
-    expect(ticks.filter(t => t !== 'release')).toEqual([]);
+    expect(ticks.filter(t => t !== 'finish')).toEqual([]);
   });
 
   it('still works with no haptics bridge in the build', async () => {
@@ -429,7 +624,7 @@ describe('haptic feedback', () => {
     // state the slider lives in rather than crashes in.
     delete (NativeModules as Record<string, unknown>).HapticsBridge;
     const { tree, onChange } = render({ value: null });
-    await touchAt(tree, 300, 300);
+    await touchAt(tree, 300);
     expect(onChange).toHaveBeenCalledWith(RATING_MAX);
   });
 
@@ -450,11 +645,8 @@ describe('haptic feedback', () => {
 
   it('lets the engine spin down when the gesture ends', async () => {
     const { tree } = render({ value: 4 });
-    await touchAt(tree, 150, 300);
-    await act(async () => {
-      track(tree).props.onResponderRelease?.(touchEvent(150));
-    });
-    expect(ticks).toContain('release');
+    await touchAt(tree, 150);
+    expect(ticks).toContain('finish');
   });
 
   it('does not tick on an accessibility action', () => {
@@ -482,8 +674,12 @@ describe('magnetism', () => {
   const STEPS = RATING_MAX - RATING_MIN;
   /** Every strength that matters, including both extremes. */
   const STRENGTHS = [0, 0.2, MAGNETISM, 0.7, 1];
-  const midpoints = Array.from({ length: STEPS }, (_, i) =>
-    (fractionForValue(RATING_MIN + i) + fractionForValue(RATING_MIN + i + 1)) / 2,
+  const midpoints = Array.from(
+    { length: STEPS },
+    (_, i) =>
+      (fractionForValue(RATING_MIN + i) +
+        fractionForValue(RATING_MIN + i + 1)) /
+      2,
   );
 
   it('ships well under maximum, as the brief asks', () => {
@@ -513,7 +709,10 @@ describe('magnetism', () => {
     // boundary between two numbers does not move, at any strength.
     for (const strength of STRENGTHS) {
       for (const midpoint of midpoints) {
-        expect(magnetisedFraction(midpoint, strength)).toBeCloseTo(midpoint, 10);
+        expect(magnetisedFraction(midpoint, strength)).toBeCloseTo(
+          midpoint,
+          10,
+        );
       }
     }
   });
@@ -623,7 +822,7 @@ describe('magnetism', () => {
     const fifth = fractionForValue(5);
     const offDetent = fifth + 0.6 * (0.5 / STEPS);
     const { tree, onChange } = render({ value: null });
-    await touchAt(tree, offDetent * 300, 300);
+    await touchAt(tree, xFor(offDetent));
     expect(onChange).toHaveBeenLastCalledWith(5);
   });
 
@@ -632,14 +831,14 @@ describe('magnetism', () => {
     (NativeModules as Record<string, unknown>).HapticsBridge = {
       prepare: () => {},
       selectionChanged: () => {},
-      release: () => {},
+      finish: () => {},
     };
     __setReduceMotionForTest(false);
     try {
       const { tree, onChange } = render({ value: null });
       // Just past the 5/6 boundary: the value must be 6, warp or no warp.
       const boundary = midpoints[4];
-      await touchAt(tree, (boundary + 0.001) * 300, 300);
+      await touchAt(tree, xFor(boundary + 0.001));
       expect(onChange).toHaveBeenLastCalledWith(6);
     } finally {
       delete (NativeModules as Record<string, unknown>).HapticsBridge;

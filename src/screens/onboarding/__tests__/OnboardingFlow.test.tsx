@@ -122,6 +122,24 @@ describe('Onboarding flow (wired to the real persistence layer)', () => {
     });
   });
 
+  describe('when an answer cannot be saved', () => {
+    it('stays on the step, says so, and lets the user try again', async () => {
+      const root = await mount();
+      await press(root, 'Begin');
+      const set = jest
+        .spyOn(harness.data.settings, 'set')
+        .mockRejectedValueOnce(new Error('disk full'));
+
+      await press(root, 'Continue');
+      expect(textOf(root)).toContain('could not be saved');
+      expect(textOf(root)).not.toContain('What should be blocked?');
+
+      await press(root, 'Continue');
+      expect(textOf(root)).toContain('What should be blocked?');
+      set.mockRestore();
+    });
+  });
+
   describe('walking the whole flow', () => {
     it('saves each answer and finishes on Home', async () => {
       const root = await mount();

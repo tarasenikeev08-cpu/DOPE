@@ -70,6 +70,8 @@ export type DataLayer = {
    * about where a day starts.
    */
   timeZone(): string | undefined;
+  /** The current instant, per this data layer's clock. */
+  nowMs(): number;
   /** Today's local day, per this data layer's clock. */
   today(): LocalDate;
 
@@ -122,6 +124,9 @@ export async function createDataLayer({
   // Foreign keys are OFF by default in SQLite and routine completions rely on
   // them, so this must happen before anything reads or writes.
   await driver.execute('PRAGMA foreign_keys = ON');
+  // SQLite normally just marks deleted rows as free space, leaving the text of
+  // a deleted note readable in the file. This overwrites it.
+  await driver.execute('PRAGMA secure_delete = ON');
 
   const migration = await runMigrations(driver, MIGRATIONS, {
     now: () => time.now().getTime(),
@@ -167,9 +172,19 @@ export async function createDataLayer({
           await tx.execute(`DELETE FROM ${table}`);
         }
       });
+      // The rows are gone by here. This rebuilds the file so nothing written
+      // before secure_delete was on survives in its free pages, which is what
+      // "erases everything" has to mean. A failure here is not a failed delete.
+      try {
+        await driver.execute('PRAGMA wal_checkpoint(TRUNCATE)');
+        await driver.execute('VACUUM');
+      } catch {
+        // Out of disk space, most likely. secure_delete already covered it.
+      }
     },
 
     timeZone: () => time.timeZone(),
+    nowMs: () => time.now().getTime(),
     today: () => time.today(),
 
     countRecordsByTable,
@@ -180,6 +195,8 @@ export async function createDataLayer({
 }
 
 let instance: DataLayer | null = null;
+/** An open already under way, so a second caller joins it. */
+let opening: Promise<DataLayer> | null = null;
 
 export type InitializeDataOptions = {
   /** Inject a driver (tests). Omitted in production: op-sqlite is used. */
@@ -198,7 +215,13 @@ export async function initializeData(
   if (instance) {
     return instance;
   }
+  opening ??= openData(options).finally(() => {
+    opening = null;
+  });
+  return opening;
+}
 
+async function openData(options: InitializeDataOptions): Promise<DataLayer> {
   let driver = options.driver;
   if (!driver) {
     // Lazy require: this pulls in a native module, so it must never load in

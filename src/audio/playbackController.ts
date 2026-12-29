@@ -68,7 +68,7 @@ export function createPlaybackController(deps: {
     error: null,
   };
   const listeners = new Set<() => void>();
-  let prepared = false;
+  let preparing: Promise<void> | null = null;
   // Session writes are serialised: a fast play/pause/play must not race into
   // two open sessions, which the repository would reject outright.
   let queue: Promise<void> = Promise.resolve();
@@ -105,10 +105,35 @@ export function createPlaybackController(deps: {
     }
 
     if (!isPlaying && snapshot.sessionId !== null) {
-      const sessionId = snapshot.sessionId;
-      update({ sessionId: null });
-      await data.focusSessions.end(sessionId);
+      // Written first, announced second: the Focus Score is recomputed when
+      // sessionId clears, and has to find the finished session when it looks.
+      try {
+        await data.focusSessions.end(snapshot.sessionId);
+      } finally {
+        update({ sessionId: null });
+      }
     }
+  }
+
+  async function prepareOnce(): Promise<void> {
+    await engine.prepare();
+
+    const open = await data.focusSessions.getOpenSession();
+    if (!open) {
+      return;
+    }
+
+    if (engine.getStatus() === 'playing') {
+      // Audio survived; adopt the session rather than starting a second.
+      update({ sessionId: open.id, trackId: open.trackId ?? null });
+      return;
+    }
+
+    // Orphaned by a kill or crash: it has no end time, so it measures no
+    // time at all. Discarding it is the honest option — ending it "now"
+    // would bill the user for hours they may have spent asleep, and ending
+    // it at its start would add a 0-minute session to their statistics.
+    await data.focusSessions.delete(open.id);
   }
 
   engine.subscribe(status => {
@@ -127,29 +152,15 @@ export function createPlaybackController(deps: {
       };
     },
 
-    async prepare() {
-      if (prepared) {
-        return;
+    prepare() {
+      if (!preparing) {
+        preparing = prepareOnce().catch((cause: unknown) => {
+          // Not remembered: the next visit to the screen may try again.
+          preparing = null;
+          throw cause;
+        });
       }
-      prepared = true;
-      await engine.prepare();
-
-      const open = await data.focusSessions.getOpenSession();
-      if (!open) {
-        return;
-      }
-
-      if (engine.getStatus() === 'playing') {
-        // Audio survived; adopt the session rather than starting a second.
-        update({ sessionId: open.id, trackId: open.trackId ?? null });
-        return;
-      }
-
-      // Orphaned by a kill or crash: it has no end time, so it measures no
-      // time at all. Discarding it is the honest option — ending it "now"
-      // would bill the user for hours they may have spent asleep, and ending
-      // it at its start would add a 0-minute session to their statistics.
-      await data.focusSessions.delete(open.id);
+      return preparing;
     },
 
     async playTrack(track) {
@@ -180,20 +191,27 @@ export function createPlaybackController(deps: {
 
 // ── Module singleton ────────────────────────────────────────────────────────
 
-let singleton: PlaybackController | null = null;
+let singleton: Promise<PlaybackController> | null = null;
 
 /**
  * The app-wide controller. Created once, with the real engine; falls back to a
  * silent engine if the native player cannot be set up, so a broken audio stack
  * leaves an inert player rather than an unusable screen.
+ *
+ * The PROMISE is what is remembered. The score watcher and the Soundwaves
+ * screen both ask at launch, and remembering only the finished controller gave
+ * each its own — so sessions recorded by one were invisible to the other.
  */
-export async function getPlaybackController(
+export function getPlaybackController(
   data: DataLayer,
 ): Promise<PlaybackController> {
-  if (singleton) {
-    return singleton;
+  if (!singleton) {
+    singleton = createController(data);
   }
+  return singleton;
+}
 
+async function createController(data: DataLayer): Promise<PlaybackController> {
   let engine: AudioEngine;
   try {
     // Lazy: pulls in the native module, so it must not load under test.
@@ -202,14 +220,12 @@ export async function getPlaybackController(
   } catch {
     engine = createSilentAudioEngine();
   }
-
-  singleton = createPlaybackController({ data, engine });
-  return singleton;
+  return createPlaybackController({ data, engine });
 }
 
 /** Test seam: installs a controller, or clears the singleton. */
 export function setPlaybackControllerForTesting(
   controller: PlaybackController | null,
 ): void {
-  singleton = controller;
+  singleton = controller ? Promise.resolve(controller) : null;
 }

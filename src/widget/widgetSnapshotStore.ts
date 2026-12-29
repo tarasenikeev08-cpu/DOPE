@@ -8,6 +8,7 @@
  * that feeds it, and the setup is manual, so "not wired up yet" is a state
  * this code has to live in rather than crash in.
  */
+import { isSettling } from '../scoring/settling';
 import { NativeModules, Platform } from 'react-native';
 import type { DataLayer } from '../data';
 import { buildWidgetSnapshot, type WidgetSnapshot } from './widgetSnapshot';
@@ -68,12 +69,12 @@ export async function readWidgetSnapshotInputs(
   return {
     localDate: latest?.localDate ?? today,
     score: latest?.score ?? null,
-    isProvisional: (latest?.breakdown.confidence ?? 1) < 1,
+    isProvisional: latest !== null && isSettling(latest),
     routineDone: done,
     routineScheduled: blocks.length,
     hasJournalToday: journalToday !== null,
     focusMinutesToday: Math.round(focusToday / 60_000),
-    writtenAtMs: Date.now(),
+    writtenAtMs: data.nowMs(),
   };
 }
 

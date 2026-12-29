@@ -48,6 +48,38 @@ describe('focus trend', () => {
     expect(focus.finding).toContain('a trend needs two');
   });
 
+  it('does not report the formula letting go as an improvement', () => {
+    // Identical behaviour every day. The score climbs only because the warm-up
+    // hold on it loosens.
+    const day = (localDate: string, value: number, warmUpFactor: number) => ({
+      ...score(localDate, value),
+      breakdown: { rawValue: 85, breadthFactor: 1, warmUpFactor },
+    });
+    const { focus } = deriveStatistics({
+      ...EMPTY,
+      scores: [day('2026-06-10', 55, 1 / 7), day('2026-06-11', 60, 2 / 7)],
+      averageScore: 57.5,
+    });
+    expect(focus.change).toBeNull();
+    expect(focus.direction).toBeNull();
+    expect(focus.finding).toBe('Still settling — too early for a trend');
+    // The same band the Home hero shows, not a bare 60.
+    expect(focus.latestLabel).toBe('60–85');
+
+    // Once settled, it is measured from the first settled day, not the first.
+    const later = deriveStatistics({
+      ...EMPTY,
+      scores: [
+        day('2026-06-10', 55, 1 / 7),
+        day('2026-06-14', 80, 1),
+        day('2026-06-15', 85, 1),
+      ],
+      averageScore: 73,
+    }).focus;
+    expect(later.change).toBe(5);
+    expect(later.latestLabel).toBe('85');
+  });
+
   it('measures change from the first to the last scored day', () => {
     const { focus } = deriveStatistics({
       ...EMPTY,

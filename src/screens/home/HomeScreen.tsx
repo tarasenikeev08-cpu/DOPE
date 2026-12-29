@@ -8,8 +8,8 @@
  *
  * LAYOUT — the Ember proportions principle:
  *  - every size is a % of the 390×844 reference, via wp()/hp();
- *  - exactly ONE `{ flex: 1 }` spacer, between the hero and the lower stack.
- *    The hero sits high, the cards anchor the bottom, and all slack collects
+ *  - exactly ONE `{ flex: 1 }` spacer, between the hero and the data rows.
+ *    The hero sits high, the rows anchor the bottom, and all slack collects
  *    in the middle — which is what stops the screen looking top-heavy.
  */
 import React from 'react';
@@ -20,15 +20,13 @@ import { ScreenHeader } from '../../components/layout/ScreenHeader';
 import { TrendsSection } from '../statistics/TrendsSection';
 import { useFirstPaneHeight } from './useFirstPaneHeight';
 import { Eyebrow } from '../../components/Eyebrow';
-import { colors, spacing, typography } from '../../theme';
+import { colors, typography } from '../../theme';
 import { hp, wp } from '../../utils/proportions';
 import { Routes } from '../../navigation/routes';
 import type { MainTabNavigationProp } from '../../navigation/types';
 import { emptyHomeViewModel, useHomeData } from './useHomeData';
 import { FocusScoreHero } from './components/FocusScoreHero';
-import { BlockStatusCard } from './components/BlockStatusCard';
-import { RoutineProgressCard } from './components/RoutineProgressCard';
-import { QuickEntryTiles } from './components/QuickEntryTiles';
+import { TodayRows } from './components/TodayRows';
 
 export function HomeScreen() {
   const navigation = useNavigation<MainTabNavigationProp<'Home'>>();
@@ -90,18 +88,12 @@ export function HomeScreen() {
           <View style={styles.gap} />
 
           <View style={styles.stack}>
-            <BlockStatusCard
-              blocker={model.blocker}
-              onPress={() => navigation.navigate(Routes.BlockerSetup)}
-            />
-            <RoutineProgressCard
-              routine={model.routine}
-              onPress={() => navigation.navigate(Routes.Routine)}
-            />
-            <QuickEntryTiles
-              quick={model.quick}
-              onJournalPress={() => navigation.navigate(Routes.Journal)}
-              onSoundwavesPress={() => navigation.navigate(Routes.Soundwaves)}
+            <TodayRows
+              model={model}
+              onRoutine={() => navigation.navigate(Routes.Routine)}
+              onFocusTime={() => navigation.navigate(Routes.Soundwaves)}
+              onCheckIn={() => navigation.navigate(Routes.Journal)}
+              onBlocking={() => navigation.navigate(Routes.BlockerSetup)}
             />
           </View>
         </View>
@@ -173,7 +165,6 @@ const styles = StyleSheet.create({
     minHeight: hp(16),
   },
   stack: {
-    gap: spacing.md,
     paddingBottom: hp(10),
   },
 });

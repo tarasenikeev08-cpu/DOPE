@@ -33,35 +33,19 @@ import React, {
 import { AppState } from 'react-native';
 import { useDataLayer } from '../data/DataProvider';
 import type { DataLayer } from '../data';
-import {
-  addLocalDays,
-  localDateFromMs,
-  startOfLocalDay,
-} from '../data/time/localDay';
+import { msUntilNextLocalDay } from '../data/time/localDay';
 import {
   createFocusScoreRefresher,
   type FocusScoreRefresher,
 } from './focusScoreRefresher';
 
-/**
- * Milliseconds until the next LOCAL midnight.
- *
- * Not `86_400_000 - elapsed`: a DST day is 23 or 25 hours long, and
- * `startOfLocalDay` resolves the real offset for the date in question.
- */
-export function msUntilNextLocalDay(nowMs: number, timeZone?: string): number {
-  const today = localDateFromMs(nowMs, timeZone);
-  const nextMidnight = startOfLocalDay(
-    addLocalDays(today, 1),
-    timeZone,
-  ).getTime();
-  // At least a tick, so a clock already past midnight cannot spin.
-  return Math.max(1_000, nextMidnight - nowMs);
-}
+export { msUntilNextLocalDay };
 
 export type FocusScoreSyncValue = {
   /** Recompute today. Call after saving an input. */
   refresh: () => void;
+  /** Resolves once no recompute is running, so its writes have all landed. */
+  whenIdle: () => Promise<void>;
   /** Increments when stored scores changed, so readers can re-query. */
   version: number;
   /** Non-null if the last run failed. */
@@ -153,6 +137,7 @@ export function FocusScoreSyncProvider({
   const value = useMemo<FocusScoreSyncValue>(
     () => ({
       refresh: () => refresher.request('input'),
+      whenIdle: () => refresher.whenIdle(),
       version: refresherState.changeCount,
       error: refresherState.lastError,
     }),
@@ -174,6 +159,7 @@ export function useFocusScoreSync(): FocusScoreSyncValue {
   return (
     useContext(FocusScoreContext) ?? {
       refresh: () => undefined,
+      whenIdle: () => Promise.resolve(),
       version: 0,
       error: null,
     }

@@ -44,22 +44,24 @@ const GRAIN_OPACITY = 0.025;
 /** How far down the screen the fall-off reaches. */
 const FALLOFF_HEIGHT = '46%' as const;
 
-type ScreenTextureProps = {
-  /** The fall-off behind the hero. Home only; it belongs to the score. */
-  falloff?: boolean;
-};
-
-export function ScreenTexture({ falloff = false }: ScreenTextureProps) {
+/** The fall-off behind the hero. Mount it BEFORE the content, so it sits under. */
+export function ScreenFalloff() {
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      {falloff ? (
-        <Image
-          source={require('../../assets/texture/hero-falloff.png')}
-          style={[styles.falloff, { height: FALLOFF_HEIGHT }]}
-          resizeMode="stretch"
-          fadeDuration={0}
-        />
-      ) : null}
+      <Image
+        source={require('../../assets/texture/hero-falloff.png')}
+        style={[styles.falloff, { height: FALLOFF_HEIGHT }]}
+        resizeMode="stretch"
+        fadeDuration={0}
+      />
+    </View>
+  );
+}
+
+/** The grain. Mount it AFTER the content: it is a texture on everything. */
+export function ScreenGrain() {
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
       <Image
         source={require('../../assets/texture/grain.png')}
         style={[StyleSheet.absoluteFill, { opacity: GRAIN_OPACITY }]}

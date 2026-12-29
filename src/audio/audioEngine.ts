@@ -72,3 +72,49 @@ export function createStatusBroadcaster(initial: PlaybackStatus = 'idle') {
     },
   };
 }
+
+/** Longer than the gap a looping track leaves; shorter than anyone notices. */
+export const LOOP_GAP_MS = 300;
+
+/**
+ * Hides the gap between one pass of a looping track and the next.
+ *
+ * The iOS player pauses for a few hundredths of a second each time a track
+ * repeats. Taken literally, that would end the listening session and start a
+ * new one on every loop. So a pause nobody asked for is held back briefly and
+ * dropped if playback resumes.
+ */
+export function createLoopGapFilter(status: {
+  get(): PlaybackStatus;
+  set(next: PlaybackStatus): void;
+}) {
+  let pending: ReturnType<typeof setTimeout> | null = null;
+
+  const cancel = () => {
+    if (pending !== null) {
+      clearTimeout(pending);
+      pending = null;
+    }
+  };
+
+  return {
+    /** What the player reports on its own. */
+    report(next: PlaybackStatus) {
+      cancel();
+      const mayBeLoop = next === 'paused' || next === 'loading';
+      if (status.get() === 'playing' && mayBeLoop) {
+        pending = setTimeout(() => {
+          pending = null;
+          status.set(next);
+        }, LOOP_GAP_MS);
+        return;
+      }
+      status.set(next);
+    },
+    /** What the app itself asked for. Takes effect at once. */
+    force(next: PlaybackStatus) {
+      cancel();
+      status.set(next);
+    },
+  };
+}

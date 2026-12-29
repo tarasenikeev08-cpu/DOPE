@@ -13,7 +13,6 @@ import type {
 } from '../models';
 import {
   assertLocalDate,
-  toLocalDate,
   utcOffsetMinutes,
   type LocalDate,
 } from '../time/localDay';
@@ -274,6 +273,3 @@ export function createJournalRepository({
     },
   };
 }
-
-/** Exported for tests that need the same day-key rule the repository uses. */
-export const journalDayKey = toLocalDate;

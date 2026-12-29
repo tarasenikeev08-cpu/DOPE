@@ -17,6 +17,7 @@ import type {
   LocalDate,
 } from '../../data/models';
 import { enumerateLocalDates } from '../../data/time/localDay';
+import { isSettling, settlingRange } from '../../scoring/settling';
 
 export const RANGE_OPTIONS = [
   { days: 7, label: '7 days' },
@@ -47,9 +48,12 @@ export type FocusTrend = {
   scoredCount: number;
   totalDays: number;
   latest: number | null;
+  /** How to print the latest score: a band while it is settling. */
+  latestLabel: string;
+  isSettling: boolean;
   average: number | null;
   best: number | null;
-  /** First scored day to last scored day. */
+  /** First settled day to last. null until there are two settled days. */
   change: number | null;
   direction: TrendDirection | null;
   /** States the finding, not the chart type. */
@@ -143,8 +147,24 @@ function deriveFocusTrend(
   const values = scored.map(record => record.score);
   const latest = values.length ? values[values.length - 1] : null;
   const best = values.length ? Math.max(...values) : null;
+
+  // Only settled days are compared, as on Home. A settling score is held near
+  // 50 and released a little each day, so it climbs on identical behaviour;
+  // calling that "up 12 points" would be reporting the formula.
+  const latestRecord = scored.length ? scored[scored.length - 1] : null;
+  const settling = latestRecord !== null && isSettling(latestRecord);
+  const settled = scored.filter(record => !isSettling(record));
   const change =
-    values.length >= 2 ? values[values.length - 1] - values[0] : null;
+    !settling && settled.length >= 2
+      ? settled[settled.length - 1].score - settled[0].score
+      : null;
+  const range = latestRecord ? settlingRange(latestRecord) : null;
+  const latestLabel =
+    latest === null
+      ? '—'
+      : range && range.low !== range.high
+      ? `${range.low}–${range.high}`
+      : String(latest);
 
   // One point is a number, not a trend — never chart it.
   const state: FocusTrendState =
@@ -154,8 +174,11 @@ function deriveFocusTrend(
     if (state === 'empty') {
       return 'No scores recorded yet';
     }
-    if (state === 'single' || change === null) {
+    if (state === 'single') {
       return 'One day scored — a trend needs two';
+    }
+    if (change === null) {
+      return 'Still settling — too early for a trend';
     }
     if (change > 0) {
       return `Up ${change} ${change === 1 ? 'point' : 'points'}`;
@@ -174,6 +197,8 @@ function deriveFocusTrend(
     scoredCount: values.length,
     totalDays: days.length,
     latest,
+    latestLabel,
+    isSettling: settling,
     best,
     average: averageScore,
     change,

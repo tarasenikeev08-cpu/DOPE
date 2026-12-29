@@ -14,10 +14,16 @@
  *            the most recent stored score, capped at 14 days. For launch,
  *            foreground and day rollover.
  *
- * Why catchUp always includes yesterday: a score computed at lunchtime is a
- * score for an unfinished day. Whatever happened after it was written has to
- * be folded in once, and the next launch (or the midnight tick) is when that
+ * Why catchUp revisits yesterday: a score computed at lunchtime is a score
+ * for an unfinished day. Whatever happened after it was written has to be
+ * folded in once, and the next launch (or the midnight tick) is when that
  * happens.
+ *
+ * Why only once: past days are judged against the routine as it stands now, so
+ * recomputing a finished day after the user edits their routine would change
+ * its score for something they did not do that day. Once a day has been scored
+ * after it ended it is final, unless one of its own inputs changed later (a
+ * session that ran past midnight, a check-in saved for that date).
  *
  * Why it is capped: there is no history of routine configuration, so days
  * much older than the cap cannot be scored faithfully anyway (see
@@ -28,7 +34,11 @@
  * which owns the triggers.
  */
 import type { DataLayer } from '../data';
-import { addLocalDays, compareLocalDates } from '../data/time/localDay';
+import {
+  addLocalDays,
+  compareLocalDates,
+  startOfLocalDay,
+} from '../data/time/localDay';
 import type { LocalDate } from '../data/time/localDay';
 import { publishWidgetSnapshot } from '../widget';
 import { recomputeFocusScores, type RecomputeOutcome } from './recompute';
@@ -59,6 +69,8 @@ export type FocusScoreRefresher = {
   request(reason: FocusScoreRefreshReason): void;
   /** Awaitable, for tests and for a caller that needs the result. */
   run(reason: FocusScoreRefreshReason): Promise<RecomputeOutcome | null>;
+  /** Resolves once nothing is running or queued. */
+  whenIdle(): Promise<void>;
   subscribe(listener: () => void): () => void;
   getState(): FocusScoreRefreshState;
 };
@@ -67,9 +79,33 @@ function scopeOf(reason: FocusScoreRefreshReason): RefreshScope {
   return reason === 'input' ? 'today' : 'catchUp';
 }
 
+/** Whether a past day's stored score already accounts for the whole day. */
+async function isFinal(data: DataLayer, day: LocalDate): Promise<boolean> {
+  const stored = await data.focusScores.getByDate(day);
+  if (!stored) {
+    return false;
+  }
+  const dayEnd = startOfLocalDay(addLocalDays(day, 1), data.timeZone());
+  if (stored.computedAtMs < dayEnd.getTime()) {
+    return false;
+  }
+
+  const [entry, completions, sessions] = await Promise.all([
+    data.journal.getByDate(day),
+    data.routine.getCompletions(day),
+    data.focusSessions.listByDate(day),
+  ]);
+  const lastInputMs = Math.max(
+    entry?.updatedAtMs ?? 0,
+    ...completions.map(completion => completion.updatedAtMs),
+    ...sessions.map(session => session.endedAtMs ?? 0),
+  );
+  return lastInputMs <= stored.computedAtMs;
+}
+
 /**
- * The range a catch-up should cover: back to the day after the latest stored
- * score, always including yesterday, never more than CATCH_UP_MAX_DAYS.
+ * The range a catch-up should cover: back to the latest stored score, or to
+ * yesterday if that day is not final yet, never more than CATCH_UP_MAX_DAYS.
  */
 export async function catchUpRange(
   data: DataLayer,
@@ -81,7 +117,14 @@ export async function catchUpRange(
   const latest = await data.focusScores.getLatest();
   // No score at all: a first launch, or data restored without scores.
   const start = latest ? latest.localDate : earliest;
-  const from = compareLocalDates(start, yesterday) < 0 ? start : yesterday;
+  const from =
+    compareLocalDates(start, yesterday) < 0
+      ? (await isFinal(data, start))
+        ? addLocalDays(start, 1)
+        : start
+      : (await isFinal(data, yesterday))
+      ? today
+      : yesterday;
 
   return {
     from: compareLocalDates(from, earliest) < 0 ? earliest : from,
@@ -192,6 +235,11 @@ export function createFocusScoreRefresher(
       run(reason).catch(() => undefined);
     },
     run,
+    async whenIdle() {
+      while (inFlight) {
+        await inFlight;
+      }
+    },
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

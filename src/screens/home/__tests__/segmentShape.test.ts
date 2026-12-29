@@ -5,7 +5,7 @@
  * 1.18:1 in greyscale — the one comparison the bar exists to make, and it
  * was carried by hue alone. Height now carries it too.
  */
-import { SEGMENT_SHAPE } from '../components/RoutineProgressCard';
+import { SEGMENT_SHAPE } from '../components/RoutineSegments';
 import type { RoutineSegmentStatus } from '../homeViewModel';
 
 const ALL: RoutineSegmentStatus[] = [

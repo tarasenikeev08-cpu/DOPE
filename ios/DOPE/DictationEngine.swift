@@ -186,6 +186,7 @@ public final class DictationEngine: NSObject {
       try session.setCategory(.record, mode: .measurement, options: .duckOthers)
       try session.setActive(true, options: .notifyOthersOnDeactivation)
     } catch {
+      teardown()
       return DictationBlocker.recogniserUnavailable.rawValue
     }
 
@@ -208,7 +209,9 @@ public final class DictationEngine: NSObject {
     }
 
     task = recognizer.recognitionTask(with: request) { [weak self] result, error in
-      guard let self else { return }
+      // A task that was cancelled still reports back, late. Without this check
+      // its error would tear down whichever session had started since.
+      guard let self, self.request === request else { return }
 
       if let result {
         self.latestTranscript = result.bestTranscription.formattedString
