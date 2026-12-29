@@ -143,6 +143,20 @@ describe('focus score', () => {
     expect(footnoteFor('2026-06-15', ['2026-06-14', '2026-06-15'])).toBeNull();
   });
 
+  it('does not compare yesterday with yesterday before today has a score', () => {
+    const { focus } = deriveHomeViewModel({
+      ...EMPTY,
+      today: '2026-06-15',
+      from: '2026-06-01',
+      scoreSeries: [score('2026-06-13', 70), score('2026-06-14', 61)],
+    });
+    expect(focus.footnote).toBe('From yesterday.');
+    expect(focus.trend).toMatchObject({
+      delta: 9,
+      comparisonLabel: 'vs previous',
+    });
+  });
+
   it('shows a single score but refuses to call it a trend', () => {
     const { focus } = deriveHomeViewModel({
       ...EMPTY,

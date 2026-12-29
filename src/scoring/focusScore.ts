@@ -138,19 +138,33 @@
  * one 19. It pulls bad days up by exactly as much as it pulls good days down.
  *
  * ══════════════════════════════════════════════════════════════════════════
+ * TODAY: a day is not failed before it happens
+ * ══════════════════════════════════════════════════════════════════════════
+ * While a day is still going, only what has come due is counted:
+ *
+ *   · A routine block counts once its end time has passed, or as soon as the
+ *     user has marked it either way.
+ *   · Focus time counts once there is some.
+ *
+ * When the day ends everything counts, so a finished day scores the same as it
+ * always did. Without this, a steady 80 read as 0 at seven in the morning:
+ * every unticked block and unplayed session was already a failure.
+ *
+ * ══════════════════════════════════════════════════════════════════════════
  * DAYS THAT ARE NOT SCORED AT ALL
  * ══════════════════════════════════════════════════════════════════════════
  * A day where no component is present gets no score, rather than a low one.
  * Not opening the app is not a behavioural signal, and neither is a first
- * soundwave session from a user with no practice yet. But a day with blocks
- * SCHEDULED and nothing ticked is scored, and scores badly: the routine is a
+ * soundwave session from a user with no practice yet, and neither is a morning
+ * on which nothing has come due. But a day whose blocks have PASSED with
+ * nothing ticked is scored, and scores badly: the routine is a
  * commitment the user made in advance, and not keeping it is exactly what this
  * index is supposed to notice.
  */
 import type { LocalDate } from '../data/time/localDay';
 
 /** Bump when the formula changes, so stored scores stay interpretable. */
-export const FOCUS_SCORE_VERSION = 3;
+export const FOCUS_SCORE_VERSION = 4;
 
 /** The neutral value an un-hedged score is pulled toward. */
 export const BASELINE_SCORE = 50;
@@ -311,7 +325,12 @@ const JOURNAL_URGES_MAX = 10;
 
 export type FocusScoreInputs = {
   localDate: LocalDate;
-  /** Enabled blocks scheduled for this weekday. 0 means no routine applies. */
+  /** False only for today. An unfinished day is scored on what is due so far. */
+  isDayOver: boolean;
+  /**
+   * Enabled blocks scheduled for this weekday that have come due: all of them
+   * once the day is over. 0 means there is nothing to judge.
+   */
   scheduledBlocks: number;
   /** Of those scheduled blocks, how many are marked done. */
   completedBlocks: number;
@@ -440,10 +459,14 @@ function candidates(inputs: FocusScoreInputs): Candidate[] {
           state: 'absent',
           rawValue: null,
           subScore: null,
-          note: 'No routine blocks scheduled for this day',
+          note: inputs.isDayOver
+            ? 'No routine blocks scheduled for this day'
+            : 'No routine blocks due yet today',
         },
 
-    inputs.hasFocusPractice && typical !== null
+    inputs.hasFocusPractice &&
+    typical !== null &&
+    (inputs.isDayOver || focusMinutes > 0)
       ? {
           id: 'focusTime',
           state: 'present',
@@ -456,7 +479,10 @@ function candidates(inputs: FocusScoreInputs): Candidate[] {
           state: 'absent',
           rawValue: focusMinutes > 0 ? focusMinutes : null,
           subScore: null,
-          note: 'Not enough soundwave sessions yet to have a practice to measure',
+          note:
+            inputs.hasFocusPractice && typical !== null
+              ? 'No focus time yet today'
+              : 'Not enough soundwave sessions yet to have a practice to measure',
         },
 
     inputs.journalFocusRating !== null

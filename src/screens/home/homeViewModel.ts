@@ -176,13 +176,15 @@ function deriveFocusScore(
   if (latest && previous && !isSettling(latest) && !isSettling(previous)) {
     const delta = latest.score - previous.score;
     // Only call it "yesterday" when it actually is: with sparse data the
-    // previous scored day can be a week back.
-    const isConsecutive =
-      enumerateLocalDates(previous.localDate, latest.localDate).length === 2;
+    // previous scored day can be a week back, and before today has a score the
+    // number on show is yesterday's own.
+    const isYesterday =
+      latest.localDate === today &&
+      previous.localDate === addLocalDays(today, -1);
     trend = {
       direction: delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat',
       delta: Math.abs(delta),
-      comparisonLabel: isConsecutive ? 'vs yesterday' : 'vs previous',
+      comparisonLabel: isYesterday ? 'vs yesterday' : 'vs previous',
     };
   }
 

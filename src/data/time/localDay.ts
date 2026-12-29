@@ -384,6 +384,13 @@ export function deviceTimeZone(): string {
   }
 }
 
+/** Wall-clock minutes since local midnight, 0–1439, as a clock shows them. */
+export function localMinuteOfDay(ms: number, timeZone?: string): number {
+  const local =
+    Math.floor(ms / 60_000) + utcOffsetMinutes(new Date(ms), timeZone);
+  return ((local % 1440) + 1440) % 1440;
+}
+
 /**
  * Milliseconds until the next LOCAL midnight.
  *

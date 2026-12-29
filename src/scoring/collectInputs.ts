@@ -23,6 +23,7 @@ import {
   addLocalDays,
   localDateFromMs,
   localDateWeekday,
+  localMinuteOfDay,
   type LocalDate,
 } from '../data/time/localDay';
 import {
@@ -193,6 +194,17 @@ export async function collectFocusScoreInputs(
         )
       : [];
 
+  // Today is judged only on what has come due. A block the user has already
+  // marked is settled whatever the clock says.
+  const isDayOver = localDate < data.today();
+  const nowMinute = localMinuteOfDay(data.nowMs(), data.timeZone());
+  const markedIds = new Set(completions.map(completion => completion.blockId));
+  const due = isDayOver
+    ? scheduled
+    : scheduled.filter(
+        block => block.endMinute <= nowMinute || markedIds.has(block.id),
+      );
+
   const scheduledIds = new Set(scheduled.map(block => block.id));
   const completedBlocks = completions.filter(
     completion =>
@@ -201,7 +213,8 @@ export async function collectFocusScoreInputs(
 
   return {
     localDate,
-    scheduledBlocks: scheduled.length,
+    isDayOver,
+    scheduledBlocks: due.length,
     completedBlocks,
     focusMs,
     ...readFocusPractice(window, localDate),

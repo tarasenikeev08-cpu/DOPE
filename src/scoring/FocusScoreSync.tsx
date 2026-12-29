@@ -1,7 +1,7 @@
 /**
  * Where the Focus Score engine is actually driven from.
  *
- * Mounted once, inside DataProvider. It owns the four triggers:
+ * Mounted once, inside DataProvider. It owns the five triggers:
  *
  *   LAUNCH       On mount — a catch-up, so a day the app was closed for still
  *                gets scored, and yesterday gets its final value.
@@ -15,6 +15,9 @@
  *                delay comes from the step-2 local-day helpers, so DST and
  *                travel are handled in one place rather than assumed to be
  *                86,400,000 ms.
+ *   DUE          Every quarter hour. A routine block starts to count when it
+ *                ends, which happens on the clock and not on a tap. Block
+ *                times move in 15-minute steps, so this lands on each end.
  *   INPUT        A check-in saved, a routine block ticked, a focus session
  *                ended. Today only, which is six small queries.
  *
@@ -40,6 +43,13 @@ import {
 } from './focusScoreRefresher';
 
 export { msUntilNextLocalDay };
+
+const QUARTER_HOUR_MS = 15 * 60_000;
+
+/** Every zone's offset is a multiple of 15 minutes, so no zone is needed. */
+export function msUntilNextQuarterHour(nowMs: number): number {
+  return Math.max(1_000, QUARTER_HOUR_MS - (nowMs % QUARTER_HOUR_MS));
+}
 
 export type FocusScoreSyncValue = {
   /** Recompute today. Call after saving an input. */
@@ -124,6 +134,19 @@ export function FocusScoreSyncProvider({
       }
     };
   }, [refresher, data]);
+
+  // DUE.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const arm = () => {
+      timer = setTimeout(() => {
+        refresher.request('input');
+        arm();
+      }, msUntilNextQuarterHour(Date.now()));
+    };
+    arm();
+    return () => clearTimeout(timer);
+  }, [refresher]);
 
   // INPUT, from outside React.
   useEffect(() => {

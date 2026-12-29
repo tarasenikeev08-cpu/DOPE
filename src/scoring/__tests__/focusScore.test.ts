@@ -34,6 +34,7 @@ const MINUTE = 60_000;
 function inputs(over: Partial<FocusScoreInputs> = {}): FocusScoreInputs {
   return {
     localDate: '2026-06-15',
+    isDayOver: true,
     scheduledBlocks: 0,
     completedBlocks: 0,
     focusMs: 0,
