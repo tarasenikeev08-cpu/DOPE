@@ -16,7 +16,7 @@ import { useDataLayer } from '../../data/DataProvider';
 import { useFocusScoreSync } from '../../scoring/FocusScoreSync';
 import type { DataLayer } from '../../data';
 import type { LocalDate, RoutineBlock } from '../../data/models';
-import { todayLocal } from '../../data/time/localDay';
+import { localMinuteOfDay, todayLocal } from '../../data/time/localDay';
 import {
   deriveChecklist,
   reorderedIds,
@@ -29,6 +29,8 @@ export type RoutineSnapshot = {
   /** Enabled blocks, in configured order. */
   blocks: RoutineBlock[];
   checklist: TodayChecklist;
+  /** When this was read, so the bar can mark the block that is on now. */
+  nowMinute: number;
 };
 
 async function readRoutine(data: DataLayer): Promise<RoutineSnapshot> {
@@ -44,6 +46,7 @@ async function readRoutine(data: DataLayer): Promise<RoutineSnapshot> {
     today,
     blocks,
     checklist: deriveChecklist(todayBlocks, completions, blocks.length),
+    nowMinute: localMinuteOfDay(data.nowMs(), data.timeZone()),
   };
 }
 

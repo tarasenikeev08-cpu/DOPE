@@ -9,6 +9,10 @@
  * routine and no journal, so every field below has an explicit empty state and
  * nothing is ever divided by a count that might be zero.
  */
+import {
+  routineSegmentStatus,
+  type RoutineSegmentMark,
+} from '../../utils/routineSegment';
 import type {
   FocusScoreRecord,
   JournalEntry,
@@ -52,6 +56,8 @@ export type SparklinePoint = {
   localDate: LocalDate;
   /** null means no score that day — a gap, NOT a zero. */
   score: number | null;
+  /** That day's score was still settling, so its bar is steel. */
+  isSettling: boolean;
   isCurrent: boolean;
 };
 
@@ -79,6 +85,11 @@ export type HomeFocusScore = {
   daysOfData: number | null;
   /** The band the score could settle in. null once settled. See settling.ts. */
   scoreRange: { low: number; high: number } | null;
+  /**
+   * The last range there was, on the one day it closes into a number; null on
+   * every other day. The gauge plays the collapse from here.
+   */
+  settledFrom: { low: number; high: number } | null;
 };
 
 /**
@@ -96,18 +107,9 @@ export type HomeBlockerStatus = {
   phase: BlockingPhase;
 };
 
-export type RoutineSegmentStatus =
-  | 'done'
-  | 'active'
-  | 'pending'
-  | 'skipped'
-  | 'missed';
-
-export type RoutineSegment = {
-  id: string;
+export type RoutineSegment = RoutineSegmentMark & {
   label: string;
   timeLabel: string;
-  status: RoutineSegmentStatus;
 };
 
 export type HomeRoutineProgress = {
@@ -122,9 +124,13 @@ export type HomeRoutineProgress = {
 };
 
 export type HomeQuickEntries = {
+  /** The full sentence, for a screen reader. */
   journalCaption: string;
   journalDone: boolean;
+  /** What the card shows large. */
+  journalValue: string;
   soundwavesCaption: string;
+  focusTime: { value: string; unit?: string };
 };
 
 export type HomeViewModel = {
@@ -160,9 +166,7 @@ function deriveFocusScore(
   const scored = [...series].sort((a, b) =>
     a.localDate < b.localDate ? -1 : 1,
   );
-  const byDate = new Map(
-    scored.map(record => [record.localDate, record.score]),
-  );
+  const byDate = new Map(scored.map(record => [record.localDate, record]));
 
   const latest = scored.length ? scored[scored.length - 1] : null;
   const previous = scored.length > 1 ? scored[scored.length - 2] : null;
@@ -195,7 +199,10 @@ function deriveFocusScore(
   const sparkline: SparklinePoint[] = enumerateLocalDates(from, today).map(
     localDate => ({
       localDate,
-      score: byDate.get(localDate) ?? null,
+      score: byDate.get(localDate)?.score ?? null,
+      isSettling: scored.some(
+        record => record.localDate === localDate && isSettling(record),
+      ),
       isCurrent: localDate === latest?.localDate,
     }),
   );
@@ -205,6 +212,15 @@ function deriveFocusScore(
   const daysOfData = latest?.breakdown.daysOfData ?? null;
 
   const scoreRange = latest ? settlingRange(latest) : null;
+  // Real ends, from the previous scored day's own warm-up arithmetic. Only for
+  // today's score: tomorrow morning still shows it, and has already seen it.
+  const settledFrom =
+    previous &&
+    latest?.localDate === today &&
+    !isWarmingUp &&
+    isSettling(previous)
+      ? settlingRange(previous) ?? { low: previous.score, high: previous.score }
+      : null;
 
   // The line under the state word. The spec fixes both readings: the settled
   // state names the measure, the settling state names how much data it rests
@@ -254,6 +270,7 @@ function deriveFocusScore(
     isWarmingUp,
     daysOfData,
     scoreRange,
+    settledFrom,
   };
 }
 
@@ -277,23 +294,16 @@ function deriveRoutineProgress(
 
   const byBlockId = new Map(completions.map(c => [c.blockId, c]));
 
-  const segments: RoutineSegment[] = ordered.map(block => {
-    const recorded = byBlockId.get(block.id);
-    let status: RoutineSegmentStatus;
-    if (recorded) {
-      status = recorded.status;
-    } else if (nowMinute >= block.startMinute && nowMinute < block.endMinute) {
-      status = 'active';
-    } else {
-      status = 'pending';
-    }
-    return {
-      id: block.id,
-      label: block.label,
-      timeLabel: formatTimeOfDay(block.startMinute),
-      status,
-    };
-  });
+  const segments: RoutineSegment[] = ordered.map(block => ({
+    id: block.id,
+    label: block.label,
+    timeLabel: formatTimeOfDay(block.startMinute),
+    status: routineSegmentStatus(
+      block,
+      byBlockId.get(block.id)?.status ?? null,
+      nowMinute,
+    ),
+  }));
 
   // Nothing recorded for these. One whose time has passed cannot be "next", so
   // it is counted instead: the note has to say so, not "Routine complete".
@@ -325,8 +335,14 @@ function deriveQuickEntries(
   return {
     journalDone: journalToday !== null,
     journalCaption: journalToday ? 'Checked in' : 'Not checked in',
+    journalValue: journalToday ? 'Done' : 'Not yet',
     soundwavesCaption:
       minutes > 0 ? `${formatDuration(minutes)} today` : 'Nothing played yet',
+    // "48 min" splits into a numeral and its unit; "1h 35m" is already both.
+    focusTime:
+      minutes < 60
+        ? { value: String(minutes), unit: 'min' }
+        : { value: formatDuration(minutes) },
   };
 }
 

@@ -63,6 +63,10 @@ describe('focus trend', () => {
     expect(focus.change).toBeNull();
     expect(focus.direction).toBeNull();
     expect(focus.finding).toBe('Still settling — too early for a trend');
+    // Each settling day's own bar is marked, so the chart draws it in steel.
+    expect(
+      focus.slots.filter(slot => slot.isSettling).map(slot => slot.localDate),
+    ).toEqual(['2026-06-10', '2026-06-11']);
     // The same band the Home hero shows, not a bare 60.
     expect(focus.latestLabel).toBe('60–85');
 

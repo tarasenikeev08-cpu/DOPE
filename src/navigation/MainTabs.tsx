@@ -1,42 +1,58 @@
 /**
- * Main bottom-tab navigator — the 4 core in-app destinations.
+ * Main bottom-tab navigator — the four in-app destinations.
  *
- * Statistics was the fifth. It is now the lower half of Home, reached by
- * scrolling rather than by a tab: it was a secondary, read-only surface, and
- * splitting "today" from "how today compares" across two tabs made the user
- * navigate to answer one question. Nothing that was a primary action moved.
+ * Statistics is not one of them: it is the lower half of Home, reached by
+ * scrolling. "Today" and "how today compares" are one question.
+ *
+ * ══════════════════════════════════════════════════════════════════════════
+ * A FLOATING PILL, BUILT FROM THE STOCK BAR
+ * ══════════════════════════════════════════════════════════════════════════
+ * Everything that floats it is style. The library's own bar still does the
+ * roles, the large-content viewer and the press handling. It only announces
+ * "Home, tab, 1 of 4" when the label is a plain string, and these are not (see
+ * the end of this note), so `tabOptions` says it instead.
+ *
+ * Content scrolls underneath, so every tab adds `useTabBarClearance()` to its
+ * bottom padding. The scrim behind the pill fades that content to black before
+ * it reaches the bar: without it, a half-covered line of text sits in the gap
+ * under the pill.
  *
  * ══════════════════════════════════════════════════════════════════════════
  * ICONS ABOVE LABELS, AND THE ACTIVE STATE IS NOT JUST A COLOUR
  * ══════════════════════════════════════════════════════════════════════════
- * Every tab had the same 8pt dot, so the only thing separating four
- * destinations was a word in 11px. Each now has its own silhouette, and the
- * active state changes the silhouette as well as the tint: solid when
- * focused, a hairline rule or outline when not. Same solid-versus-thin idiom
- * the routine bar and the trend charts use, so one mark means one thing
- * across the app.
+ * Each tab lights in its own section's hue, and its icon goes from thin to
+ * solid. The hue says which section; the weight says it is on. Same
+ * solid-versus-thin idiom the routine bar uses.
  *
- * Drawn from Views rather than an icon library. No library is installed and
- * adding one would mean a pod install for four small geometric marks.
+ * Drawn from Views rather than an icon library: four small geometric marks.
  *
  * ══════════════════════════════════════════════════════════════════════════
  * 9px LABELS AND DYNAMIC TYPE
  * ══════════════════════════════════════════════════════════════════════════
- * The spec sets labels at 9px. Measured against the ~28pt label box in a 49pt
- * bar, the icon + gap + label stack grows 21.0pt at the default size to
- * 40.1pt at AX5 — it overflows from AX2 up, and nothing was capping it.
- * `maxFontSizeMultiplier` 1.6 holds the label at 14.4pt, which fits.
- *
- * React Navigation has no option for that cap, so `tabBarLabel` renders its
- * own Text. The inactive tint is also lifted from the spec's #5F5952, which
- * measured 2.70:1 — at 9px that is well under the 4.5:1 floor.
+ * In a bar 46 high, the icon, the gap and an uncapped label overflow from AX2
+ * up. `maxFontSizeMultiplier` 1.6 holds the label at 14.4pt, which fits.
+ * React Navigation has no option for that cap, so `tabBarLabel` renders its own
+ * Text. Long-pressing a tab still shows iOS's large-content viewer.
  */
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import {
+  createBottomTabNavigator,
+  type BottomTabBarButtonProps,
+  type BottomTabNavigationOptions,
+} from '@react-navigation/bottom-tabs';
+import { PlatformPressable } from '@react-navigation/elements';
 import type { MainTabParamList } from './types';
 import { Routes } from './routes';
-import { colors, typography } from '../theme';
+import {
+  colors,
+  radius,
+  sections,
+  typography,
+  type SectionName,
+} from '../theme';
+import { TAB_BAR } from './tabBarMetrics';
 import { HomeScreen } from '../screens/home/HomeScreen';
 import { RoutineScreen } from '../screens/routine/RoutineScreen';
 import { SoundwavesScreen } from '../screens/soundwaves/SoundwavesScreen';
@@ -46,22 +62,16 @@ const Tab = createBottomTabNavigator<MainTabParamList>();
 
 type IconProps = { focused: boolean; color: string };
 
-/** A bar that is solid when focused and a hairline rule when it is not. */
-function Bar({
-  focused,
-  color,
-  width,
-  height,
-}: IconProps & { width: number; height: number }) {
-  return (
-    <View
-      style={[
-        styles.bar,
-        { width, height: focused ? height : 1, backgroundColor: color },
-      ]}
-    />
-  );
-}
+/** A rule that is solid when focused and a hairline when it is not. */
+const Rule = ({ focused, color }: IconProps) => (
+  <View
+    style={[
+      styles.rule,
+      focused ? styles.ruleFocused : null,
+      { backgroundColor: color },
+    ]}
+  />
+);
 
 /** Home — one filled block, or an outline of it. */
 const HomeIcon = ({ focused, color }: IconProps) => (
@@ -79,25 +89,23 @@ const HomeIcon = ({ focused, color }: IconProps) => (
 /** Routine — three stacked rules, the shape of a list of blocks. */
 const RoutineIcon = ({ focused, color }: IconProps) => (
   <View style={[styles.iconBox, styles.stack]}>
-    <Bar focused={focused} color={color} width={16} height={3} />
-    <Bar focused={focused} color={color} width={16} height={3} />
-    <Bar focused={focused} color={color} width={16} height={3} />
+    <Rule focused={focused} color={color} />
+    <Rule focused={focused} color={color} />
+    <Rule focused={focused} color={color} />
   </View>
 );
 
 /** Sound — an upright level meter. */
 const SoundIcon = ({ focused, color }: IconProps) => (
   <View style={[styles.iconBox, styles.meter]}>
-    {[8, 16, 11].map((h, i) => (
+    {[styles.meterLow, styles.meterHigh, styles.meterMid].map((level, i) => (
       <View
         key={i}
         style={[
           styles.meterBar,
-          {
-            height: h,
-            width: focused ? 3 : 1,
-            backgroundColor: color,
-          },
+          level,
+          focused ? styles.meterBarFocused : null,
+          { backgroundColor: color },
         ]}
       />
     ))}
@@ -111,7 +119,8 @@ const JournalIcon = ({ focused, color }: IconProps) => (
       <View
         style={[
           styles.pageLine,
-          { backgroundColor: color, height: focused ? 3 : 1 },
+          focused ? styles.pageLineFocused : null,
+          { backgroundColor: color },
         ]}
       />
     </View>
@@ -132,65 +141,135 @@ const renderTabLabel =
       </Text>
     );
 
+const TAB_COUNT = 4;
+
+function tabOptions(
+  title: string,
+  position: number,
+  icon: (props: IconProps) => React.JSX.Element,
+  section: SectionName,
+): BottomTabNavigationOptions {
+  return {
+    title,
+    tabBarIcon: icon,
+    tabBarLabel: renderTabLabel(title),
+    tabBarAccessibilityLabel: `${title}, tab, ${position} of ${TAB_COUNT}`,
+    tabBarActiveTintColor: sections[section].ink,
+  };
+}
+
+/** The library's own button, with the icon and label centred in the pill. */
+const TabButton = ({ style, ...rest }: BottomTabBarButtonProps) => (
+  <PlatformPressable {...rest} style={[style, styles.button]} />
+);
+
+/** The pill, and the fade behind it. */
+const TabBarBackground = () => (
+  <>
+    <View style={styles.scrim}>
+      <Svg width="100%" height="100%">
+        <Defs>
+          <LinearGradient id="tabScrim" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={colors.background} stopOpacity="0" />
+            <Stop
+              offset="0.25"
+              stopColor={colors.background}
+              stopOpacity="0.95"
+            />
+            <Stop offset="1" stopColor={colors.background} stopOpacity="1" />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#tabScrim)" />
+      </Svg>
+    </View>
+    <View style={styles.pill} />
+  </>
+);
+
 export function MainTabs() {
   return (
     <Tab.Navigator
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.tabActive,
         tabBarInactiveTintColor: colors.tabInactive,
         tabBarStyle: styles.tabBar,
+        tabBarItemStyle: styles.cell,
+        tabBarIconStyle: styles.iconBox,
+        // Beside the icon is the default on a wide screen, and the cells would
+        // stop being equal.
+        tabBarLabelPosition: 'below-icon',
+        tabBarBackground: TabBarBackground,
+        tabBarButton: TabButton,
         sceneStyle: { backgroundColor: colors.background },
       }}
     >
       <Tab.Screen
         name={Routes.Home}
         component={HomeScreen}
-        options={{
-          title: 'Home',
-          tabBarIcon: HomeIcon,
-          tabBarLabel: renderTabLabel('Home'),
-        }}
+        options={tabOptions('Home', 1, HomeIcon, 'home')}
       />
       <Tab.Screen
         name={Routes.Routine}
         component={RoutineScreen}
-        options={{
-          title: 'Routine',
-          tabBarIcon: RoutineIcon,
-          tabBarLabel: renderTabLabel('Routine'),
-        }}
-      />
-      <Tab.Screen
-        name={Routes.Soundwaves}
-        component={SoundwavesScreen}
-        options={{
-          title: 'Sound',
-          tabBarIcon: SoundIcon,
-          tabBarLabel: renderTabLabel('Sound'),
-        }}
+        options={tabOptions('Routine', 2, RoutineIcon, 'routine')}
       />
       <Tab.Screen
         name={Routes.Journal}
         component={JournalScreen}
-        options={{
-          title: 'Journal',
-          tabBarIcon: JournalIcon,
-          tabBarLabel: renderTabLabel('Journal'),
-        }}
+        options={tabOptions('Journal', 3, JournalIcon, 'journal')}
+      />
+      <Tab.Screen
+        name={Routes.Soundwaves}
+        component={SoundwavesScreen}
+        options={tabOptions('Sound', 4, SoundIcon, 'sound')}
       />
     </Tab.Navigator>
   );
 }
 
+/**
+ * How far above the pill the fade begins. No more than the gap a pinned card
+ * leaves above the bar, or the fade eats the card's bottom edge.
+ */
+const SCRIM_RISE = 8;
+
 const styles = StyleSheet.create({
   tabBar: {
-    backgroundColor: colors.background,
-    borderTopColor: colors.border,
+    position: 'absolute',
+    // `start`/`end`, because the library sets those and they beat left/right.
+    start: TAB_BAR.inset,
+    end: TAB_BAR.inset,
+    bottom: TAB_BAR.lift,
+    height: TAB_BAR.height,
+    paddingBottom: 0,
+    paddingHorizontal: 0,
+    borderTopWidth: 0,
+    elevation: 0,
+  },
+  scrim: {
+    position: 'absolute',
+    left: -TAB_BAR.inset,
+    right: -TAB_BAR.inset,
+    top: -SCRIM_RISE,
+    bottom: -TAB_BAR.lift,
+  },
+  pill: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: radius.pill,
+    backgroundColor: colors.tabBar,
+  },
+  cell: {
+    flex: 1,
+    height: TAB_BAR.height,
+  },
+  button: {
+    justifyContent: 'center',
+    padding: 0,
   },
   tabLabel: {
+    marginTop: 2,
     fontSize: typography.fontSize.tab,
-    fontWeight: typography.fontWeight.medium,
+    fontWeight: typography.fontWeight.semibold,
     letterSpacing: typography.letterSpacing.tab,
   },
   iconBox: {
@@ -202,7 +281,7 @@ const styles = StyleSheet.create({
   block: {
     width: 15,
     height: 15,
-    borderRadius: 3,
+    borderRadius: radius.xs,
   },
   blockOutline: {
     borderWidth: 1.5,
@@ -211,9 +290,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 3,
   },
-  bar: {
-    borderRadius: 1.5,
+  rule: {
+    width: 16,
+    height: 1,
+    borderRadius: radius.pill,
     alignSelf: 'center',
+  },
+  ruleFocused: {
+    height: 3,
   },
   meter: {
     flexDirection: 'row',
@@ -222,17 +306,34 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   meterBar: {
-    borderRadius: 1.5,
+    width: 1,
+    borderRadius: radius.pill,
+  },
+  meterBarFocused: {
+    width: 3,
+  },
+  meterLow: {
+    height: 8,
+  },
+  meterHigh: {
+    height: 16,
+  },
+  meterMid: {
+    height: 11,
   },
   page: {
     width: 14,
     height: 17,
     borderWidth: 1.5,
-    borderRadius: 2,
+    borderRadius: radius.xs,
     justifyContent: 'center',
     paddingHorizontal: 2,
   },
   pageLine: {
-    borderRadius: 1,
+    height: 1,
+    borderRadius: radius.pill,
+  },
+  pageLineFocused: {
+    height: 3,
   },
 });

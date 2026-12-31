@@ -26,6 +26,10 @@ import WidgetKit
 //                       glance, before any caption. Showing it dimmed with a
 //                       date would still mislead, so it is withheld.
 //
+// Routine progress, focus time and the nudge are NOT the score's: they belong to
+// the day the snapshot was written, and all three are phrased as today's. Once
+// that day is over they are withheld at once. See `isActivityCurrent`.
+//
 // The alternative — hiding the score the moment it is a day old — was rejected
 // because it would blank the widget for anyone who checks in every other day,
 // which is most people.
@@ -85,12 +89,17 @@ struct DopeEntry: TimelineEntry {
   /// nil before the app has ever written a snapshot.
   let snapshot: DopeWidgetSnapshot?
   let freshness: SnapshotFreshness?
+  /// The routine, focus time and nudge in the snapshot are still today's.
+  var isActivityCurrent = false
 
   static func make(snapshot: DopeWidgetSnapshot?, at date: Date) -> DopeEntry {
     DopeEntry(
       date: date,
       snapshot: snapshot,
-      freshness: snapshot.map { SnapshotFreshness.of($0, now: date) }
+      freshness: snapshot.map { SnapshotFreshness.of($0, now: date) },
+      isActivityCurrent: snapshot.map {
+        Calendar.current.isDate($0.writtenAt, inSameDayAs: date)
+      } ?? false
     )
   }
 
@@ -167,8 +176,21 @@ struct DopeFocusWidget: Widget {
       DopeWidgetView(entry: entry)
     }
     .configurationDisplayName("Focus Score")
-    .description("Your Focus Score, routine progress and what is left today.")
+    .description("Your Focus Score, routine progress, focus time and what is left today.")
     .supportedFamilies([.systemSmall, .systemMedium])
+    .withoutSystemMargins()
+  }
+}
+
+private extension WidgetConfiguration {
+  /// iOS 17 adds its own margins to every widget. The views here set their own,
+  /// so without this the padding would be applied twice.
+  func withoutSystemMargins() -> some WidgetConfiguration {
+    if #available(iOSApplicationExtension 17.0, *) {
+      return self.contentMarginsDisabled()
+    } else {
+      return self
+    }
   }
 }
 

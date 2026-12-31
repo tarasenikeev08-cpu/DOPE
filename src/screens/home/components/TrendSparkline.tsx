@@ -1,13 +1,13 @@
 /**
- * TrendSparkline — compact bar sparkline for the Focus Score series.
+ * TrendSparkline — the last seven days, as seven chunky bars under the arc.
  *
- * Plain Views, no SVG dependency: at this size bars read more clearly than a
- * line anyway, and it keeps the native surface area at zero.
+ * Scaling follows sparkline convention: normalised to the week's own min and
+ * max rather than 0 to 100, because the point is the SHAPE of the week, not the
+ * level, which the arc above already states. A floor keeps the lowest bar
+ * visible instead of collapsing it to nothing.
  *
- * Scaling follows sparkline convention — normalised to the series' own min/max
- * rather than the absolute 0–100 range, because the point is the SHAPE of the
- * trend, not the absolute level (the numeral above already states that). A
- * floor keeps the lowest bar visible instead of collapsing it to nothing.
+ * A day whose score was still settling is steel, like the arc on that day. The
+ * hue is reinforcement: the state is a word on the hero, not a colour here.
  *
  * A day with no score draws a baseline tick, never a zero-height bar: a missing
  * day and a score of zero mean completely different things. With fewer than two
@@ -15,11 +15,14 @@
  */
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { colors, radius } from '../../../theme';
+import { scoreOpacity } from '../../../components/scoreBars';
+import { colors, radius, spacing, useSection } from '../../../theme';
 import { hp, wp } from '../../../utils/proportions';
 import type { SparklinePoint } from '../homeViewModel';
 
-const FLOOR = 0.18; // lowest bar still occupies 18% of the height
+/** The lowest bar still stands this tall. */
+const FLOOR = 0.22;
+const DAYS_SHOWN = 7;
 
 type TrendSparklineProps = {
   points: SparklinePoint[];
@@ -28,9 +31,9 @@ type TrendSparklineProps = {
 /**
  * The sparkline's text alternative.
  *
- * Deliberately terser than the Statistics chart's: the hero numeral right
- * above already announces today's score, so repeating it would make VoiceOver
- * say the number twice. This describes only the shape.
+ * Deliberately terser than the Trends chart's: the hero numeral right above
+ * already announces today's score, so repeating it would make VoiceOver say the
+ * number twice. This describes only the shape.
  *
  * It also deliberately does NOT start with "Focus score": the hero wraps this
  * component in its own `accessible` group, which on iOS collapses children
@@ -53,7 +56,9 @@ export function describeSparkline(points: SparklinePoint[]): string {
 }
 
 export function TrendSparkline({ points }: TrendSparklineProps) {
-  const scores = points
+  const section = useSection();
+  const week = points.slice(-DAYS_SHOWN);
+  const scores = week
     .map(point => point.score)
     .filter((score): score is number => score !== null);
 
@@ -68,10 +73,10 @@ export function TrendSparkline({ points }: TrendSparklineProps) {
     <View
       accessible
       accessibilityRole="image"
-      accessibilityLabel={describeSparkline(points)}
+      accessibilityLabel={describeSparkline(week)}
       style={styles.row}
     >
-      {points.map(point => {
+      {week.map(point => {
         if (point.score === null || !hasShape) {
           return (
             <View key={point.localDate} style={styles.slot}>
@@ -79,28 +84,29 @@ export function TrendSparkline({ points }: TrendSparklineProps) {
             </View>
           );
         }
+        const ink = point.isSettling ? colors.settlingText : section.ink;
         const ratio = span === 0 ? 1 : (point.score - min) / span;
-        const heightPercent = (FLOOR + ratio * (1 - FLOOR)) * 100;
         return (
           <View key={point.localDate} style={styles.slot}>
             <View
+              testID="sparkline-bar"
               style={[
                 styles.bar,
                 {
-                  height: `${heightPercent}%`,
-                  backgroundColor: point.isCurrent
-                    ? colors.trendBarCurrent
-                    : colors.trendBar,
+                  height: `${(FLOOR + ratio * (1 - FLOOR)) * 100}%`,
+                  backgroundColor: ink,
+                  opacity: scoreOpacity(point.score, scores),
                 },
               ]}
             />
             {/*
-              A SECOND CHANNEL for "today". Hue alone separated the current
-              bar from the rest by 1.46:1 in greyscale — visible, but not
-              reliably so at this width. The underline is a position cue and
-              needs no colour vision at all.
+              Brightness now says which day was best, so "today" needs its own
+              channel. The underline is a position cue and needs no colour
+              vision at all.
             */}
-            {point.isCurrent ? <View style={styles.currentMark} /> : null}
+            {point.isCurrent ? (
+              <View style={[styles.currentMark, { backgroundColor: ink }]} />
+            ) : null}
           </View>
         );
       })}
@@ -109,24 +115,15 @@ export function TrendSparkline({ points }: TrendSparklineProps) {
 }
 
 const styles = StyleSheet.create({
-  currentMark: {
-    // Below the baseline and out of the flow, so the marked bar stands on the
-    // same line as the rest and its height still compares.
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: -hp(4),
-    height: hp(2),
-    borderRadius: radius.pill,
-    backgroundColor: colors.trendBarCurrent,
-  },
   row: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    height: hp(44),
+    alignSelf: 'center',
+    width: wp(224),
+    height: hp(36),
     // Room for the mark beneath the current bar.
-    marginBottom: hp(4),
-    gap: wp(3),
+    marginBottom: hp(spacing.sm),
+    gap: wp(spacing.sm),
   },
   slot: {
     flex: 1,
@@ -135,12 +132,23 @@ const styles = StyleSheet.create({
   },
   bar: {
     width: '100%',
-    borderRadius: radius.sm / 4,
-    minHeight: hp(3),
+    borderRadius: radius.sm,
+    minHeight: hp(spacing.sm),
+  },
+  currentMark: {
+    // Below the baseline and out of the flow, so the marked bar stands on the
+    // same line as the rest and its height still compares.
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: -hp(spacing.sm),
+    height: wp(3),
+    borderRadius: radius.pill,
   },
   missing: {
     width: '100%',
-    height: StyleSheet.hairlineWidth,
+    height: wp(2),
+    borderRadius: radius.pill,
     backgroundColor: colors.border,
   },
 });

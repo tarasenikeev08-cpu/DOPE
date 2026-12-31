@@ -146,8 +146,8 @@ describe('HomeScreen (wired to the real persistence layer)', () => {
       // Blocking: truthfully not set up.
       expect(text).toContain('Not built yet');
       // Quick entries.
-      expect(text).toContain('Not checked in');
-      expect(text).toContain('Nothing played yet');
+      expect(text).toContain('Not yet');
+      expect(text).toContain('0 min');
     });
 
     it('shows no NaN, undefined or null anywhere', async () => {
@@ -312,8 +312,8 @@ describe('HomeScreen (wired to the real persistence layer)', () => {
     it('acknowledges today’s check-in', async () => {
       await harness.data.journal.upsert({ mood: 4 });
       const text = textOf(await mount());
-      expect(text).toContain('Checked in');
-      expect(text).not.toContain('Not checked in');
+      expect(text).toContain('Done');
+      expect(text).not.toContain('Not yet');
     });
 
     it('reports today’s listening time from real sessions', async () => {
@@ -326,12 +326,12 @@ describe('HomeScreen (wired to the real persistence layer)', () => {
       harness.time.advanceMs(35 * 60_000);
       await harness.data.focusSessions.end(session.id);
 
-      expect(textOf(await mount())).toContain('35 min today');
+      expect(textOf(await mount())).toContain('35 min');
     });
 
     it('ignores a session that is still running', async () => {
       await harness.data.focusSessions.start({ kind: 'soundwave' });
-      expect(textOf(await mount())).toContain('Nothing played yet');
+      expect(textOf(await mount())).toContain('0 min');
     });
   });
 

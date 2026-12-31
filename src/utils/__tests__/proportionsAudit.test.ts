@@ -51,11 +51,14 @@ const APPROVED =
   /\b(wp|hp|wpct|hpct|touchHeight|touchWidth|spacing|radius|typography|MIN_TOUCH_TARGET|Math\.(max|min|round)|useProportions|StyleSheet\.hairlineWidth)\b/;
 
 /**
- * Files exempt, with the reason. The tab bar is the only one: its height is
- * fixed by the OS at 49pt, so the marks inside it are absolute for the same
- * reason a touch target is — they sit in a box the app does not control.
+ * Files exempt, with the reason. The tab bar is the only one: its size, inset
+ * and lift are specified in points, because a thumb and a home indicator are
+ * the same size on every phone.
  */
-const EXEMPT = new Set(['navigation/MainTabs.tsx']);
+const EXEMPT = new Set([
+  'navigation/MainTabs.tsx',
+  'navigation/tabBarMetrics.ts',
+]);
 
 function sourceFiles(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {

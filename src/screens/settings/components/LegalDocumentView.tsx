@@ -29,8 +29,8 @@ export function LegalDocumentView({ document }: { document: LegalDocument }) {
           showsVerticalScrollIndicator={false}
         >
           {document.isDraft ? (
-            <Card style={styles.draft}>
-              <Eyebrow color={colors.warning}>Draft — for review</Eyebrow>
+            <Card attention style={styles.draft}>
+              <Eyebrow color={colors.attentionText}>Draft — for review</Eyebrow>
               <Text style={styles.draftText}>
                 This text has not been reviewed or published yet. It must be
                 checked before release.
@@ -77,16 +77,15 @@ export function LegalDocumentView({ document }: { document: LegalDocument }) {
 const styles = StyleSheet.create({
   body: {
     flex: 1,
-    minHeight: hp(12),
+    minHeight: hp(spacing.md),
   },
   scroll: {
     paddingTop: spacing.md,
-    paddingBottom: hp(32),
+    paddingBottom: hp(spacing.xl),
     gap: spacing.md,
   },
   draft: {
     gap: spacing.xs,
-    borderColor: colors.warning,
   },
   draftText: {
     color: colors.textSecondary,
@@ -94,8 +93,8 @@ const styles = StyleSheet.create({
     lineHeight: wp(typography.fontSize.micro) * typography.lineHeight.normal,
   },
   placeholders: {
-    marginTop: hp(4),
-    gap: hp(2),
+    marginTop: hp(spacing.xs),
+    gap: hp(spacing.xs),
   },
   placeholder: {
     color: colors.textMuted,
@@ -114,7 +113,7 @@ const styles = StyleSheet.create({
   },
   section: {
     gap: spacing.sm,
-    marginTop: hp(8),
+    marginTop: hp(spacing.sm),
   },
   heading: {
     color: colors.textPrimary,

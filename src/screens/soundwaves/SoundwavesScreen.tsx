@@ -17,6 +17,7 @@ import { ScreenHeader } from '../../components/layout/ScreenHeader';
 import { Card } from '../../components/Card';
 import { Eyebrow } from '../../components/Eyebrow';
 import { colors, spacing, typography } from '../../theme';
+import { useTabBarClearance } from '../../navigation/tabBarMetrics';
 import { hp, wp } from '../../utils/proportions';
 import {
   findTrack,
@@ -30,6 +31,7 @@ import { useSoundwavePlayer } from './useSoundwavePlayer';
 
 export function SoundwavesScreen() {
   const { snapshot, controller, ready } = useSoundwavePlayer();
+  const clearance = useTabBarClearance();
 
   const activeTrack: SoundwaveTrack | null =
     snapshot.trackId === null ? null : findTrack(snapshot.trackId);
@@ -49,7 +51,7 @@ export function SoundwavesScreen() {
   };
 
   return (
-    <Screen edges={['top', 'left', 'right']}>
+    <Screen section="sound" edges={['top', 'left', 'right']}>
       <ScreenHeader title="Soundwaves" subtitle="Plays in the background" />
 
       {/* THE single flex region */}
@@ -62,8 +64,8 @@ export function SoundwavesScreen() {
             <Eyebrow>Placeholder library</Eyebrow>
             <Text style={styles.noticeText}>
               These are synthesised stand-in tones so the player works end to
-              end. The real tracks and their frequencies are still to be
-              specified.
+              end. The frequencies are the stand-ins&rsquo; own. The real tracks
+              are still to be chosen.
             </Text>
           </Card>
 
@@ -78,27 +80,23 @@ export function SoundwavesScreen() {
                   <Eyebrow>{group.label}</Eyebrow>
                   <Text style={styles.groupHint}>{group.description}</Text>
                 </View>
-                <Card style={styles.list}>
-                  {tracks.map((track, index) => (
-                    <View key={track.id}>
-                      {index > 0 ? <View style={styles.divider} /> : null}
-                      <TrackRow
-                        track={track}
-                        isActive={snapshot.trackId === track.id}
-                        isPlaying={isPlaying && snapshot.trackId === track.id}
-                        disabled={!ready}
-                        onPress={() => selectTrack(track)}
-                      />
-                    </View>
-                  ))}
-                </Card>
+                {tracks.map(track => (
+                  <TrackRow
+                    key={track.id}
+                    track={track}
+                    isActive={snapshot.trackId === track.id}
+                    isPlaying={isPlaying && snapshot.trackId === track.id}
+                    disabled={!ready}
+                    onPress={() => selectTrack(track)}
+                  />
+                ))}
               </View>
             );
           })}
         </ScrollView>
       </View>
 
-      <View style={styles.footer}>
+      <View style={{ paddingBottom: clearance + spacing.sm }}>
         <NowPlayingBar
           track={activeTrack}
           status={snapshot.status}
@@ -116,12 +114,12 @@ export function SoundwavesScreen() {
 const styles = StyleSheet.create({
   body: {
     flex: 1,
-    minHeight: hp(12),
+    minHeight: hp(spacing.md),
   },
   scroll: {
     paddingTop: spacing.md,
     paddingBottom: spacing.md,
-    gap: spacing.md,
+    gap: spacing.lg,
   },
   notice: {
     gap: spacing.xs,
@@ -136,21 +134,13 @@ const styles = StyleSheet.create({
   },
   groupHead: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: spacing.md,
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   groupHint: {
     color: colors.textMuted,
     fontSize: wp(typography.fontSize.micro),
-  },
-  list: {
-    paddingVertical: hp(4),
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.border,
-  },
-  footer: {
-    paddingBottom: hp(10),
   },
 });

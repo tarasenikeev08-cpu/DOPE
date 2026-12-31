@@ -10,6 +10,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '../../../components/Button';
 import { Card } from '../../../components/Card';
+import { Eyebrow } from '../../../components/Eyebrow';
 import { TierChip } from '../../../components/TierChip';
 import { defaultSpanDays } from '../../../activities/library';
 import type { ActivityDefinition } from '../../../data/models';
@@ -56,7 +57,7 @@ export function ActivityCard({
       */}
       {activity.whatToExpect ? (
         <View style={styles.expect}>
-          <Text style={styles.expectLabel}>What to expect</Text>
+          <Eyebrow color={colors.attentionText}>What to expect</Eyebrow>
           <Text style={styles.expectText}>{activity.whatToExpect}</Text>
         </View>
       ) : null}
@@ -124,17 +125,11 @@ const styles = StyleSheet.create({
     ...typography.tabularNums,
   },
   expect: {
-    gap: hp(2),
+    gap: hp(spacing.xs),
     borderLeftWidth: 2,
-    borderLeftColor: colors.warning,
+    borderLeftColor: colors.attentionText,
     paddingLeft: spacing.sm,
-    marginTop: hp(2),
-  },
-  expectLabel: {
-    color: colors.warning,
-    fontSize: wp(typography.fontSize.micro),
-    fontWeight: typography.fontWeight.semibold,
-    letterSpacing: typography.letterSpacing.wide,
+    marginTop: hp(spacing.xs),
   },
   expectText: {
     color: colors.textMuted,
@@ -145,12 +140,12 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: wp(typography.fontSize.micro),
     fontWeight: typography.fontWeight.medium,
-    marginTop: hp(2),
+    marginTop: hp(spacing.xs),
   },
   actions: {
     flexDirection: 'row',
     gap: spacing.sm,
-    marginTop: hp(2),
+    marginTop: hp(spacing.xs),
   },
   action: {
     flex: 1,

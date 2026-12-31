@@ -16,7 +16,13 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Screen } from '../../../components/layout/Screen';
 import { Button } from '../../../components/Button';
 import { Eyebrow } from '../../../components/Eyebrow';
-import { colors, radius, spacing, typography } from '../../../theme';
+import {
+  colors,
+  radius,
+  spacing,
+  typography,
+  useSection,
+} from '../../../theme';
 import { hp, wp } from '../../../utils/proportions';
 import { ONBOARDING_STEP_COUNT } from '../onboardingContent';
 
@@ -57,7 +63,7 @@ export function OnboardingStepLayout({
     // 'bottom' included, unlike the tab screens: onboarding is a full-screen
     // flow with no tab bar beneath it, so without the bottom inset the primary
     // action — the only way forward — sits in the home-indicator region.
-    <Screen edges={['top', 'left', 'right', 'bottom']}>
+    <Screen section="home" edges={['top', 'left', 'right', 'bottom']}>
       <View style={styles.header}>
         {onBack ? (
           <Pressable
@@ -104,10 +110,7 @@ export function OnboardingStepLayout({
         accessibilityLabel={`Step ${step} of ${ONBOARDING_STEP_COUNT}`}
       >
         {Array.from({ length: ONBOARDING_STEP_COUNT }, (_, index) => (
-          <View
-            key={index}
-            style={[styles.tick, index < step && styles.tickDone]}
-          />
+          <Tick key={index} done={index < step} />
         ))}
       </View>
 
@@ -145,35 +148,47 @@ export function OnboardingStepLayout({
   );
 }
 
+/** Inside Screen, so it can ask which section it is in. */
+function Tick({ done }: { done: boolean }) {
+  const section = useSection();
+  return (
+    <View
+      style={[
+        styles.tick,
+        done ? { backgroundColor: section.fill } : styles.tickPending,
+      ]}
+    />
+  );
+}
+
 const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: hp(36),
+    minHeight: hp(spacing.xl),
   },
   progress: {
     flexDirection: 'row',
-    gap: wp(5),
-    marginTop: hp(4),
+    gap: wp(spacing.xs),
+    marginTop: hp(spacing.xs),
   },
   tick: {
     flex: 1,
-    height: hp(3),
+    height: hp(spacing.xs),
     borderRadius: radius.pill,
+  },
+  tickPending: {
     backgroundColor: colors.progressTrack,
   },
-  tickDone: {
-    backgroundColor: colors.progressFill,
-  },
   titleBlock: {
-    marginTop: hp(24),
+    marginTop: hp(spacing.lg),
     gap: spacing.sm,
   },
   title: {
     color: colors.textPrimary,
     fontSize: wp(typography.fontSize.h1),
-    fontWeight: typography.fontWeight.bold,
+    fontWeight: typography.fontWeight.semibold,
     letterSpacing: typography.letterSpacing.tight,
   },
   subtitle: {
@@ -183,10 +198,10 @@ const styles = StyleSheet.create({
   },
   body: {
     flex: 1,
-    minHeight: hp(12),
+    minHeight: hp(spacing.md),
   },
   scroll: {
-    paddingTop: hp(20),
+    paddingTop: hp(spacing.lg),
     paddingBottom: spacing.md,
   },
   actions: {

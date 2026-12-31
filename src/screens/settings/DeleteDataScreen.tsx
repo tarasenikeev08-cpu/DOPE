@@ -23,9 +23,10 @@ import { useNavigation } from '@react-navigation/native';
 import { Screen } from '../../components/layout/Screen';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
+import { CheckMark } from '../../components/CheckMark';
 import { Eyebrow } from '../../components/Eyebrow';
 import { useDataLayer } from '../../data/DataProvider';
-import { colors, radius, spacing, typography } from '../../theme';
+import { colors, spacing, typography } from '../../theme';
 import { hp, touchHeight, wp } from '../../utils/proportions';
 import { Routes } from '../../navigation/routes';
 import type { RootStackNavigationProp } from '../../navigation/types';
@@ -128,9 +129,7 @@ export function DeleteDataScreen() {
             pressed && styles.consentPressed,
           ]}
         >
-          <View style={[styles.box, understood && styles.boxChecked]}>
-            {understood ? <Text style={styles.check}>✓</Text> : null}
-          </View>
+          <CheckMark checked={understood} attention />
           <Text style={styles.consentLabel}>
             I understand this cannot be undone
           </Text>
@@ -141,6 +140,7 @@ export function DeleteDataScreen() {
         <Button
           label={busy ? 'Deleting…' : 'Delete everything permanently'}
           onPress={confirm}
+          destructive
           // Step one gates step two: the dialog cannot even be reached until
           // the consent box is ticked.
           disabled={!understood || busy}
@@ -153,18 +153,19 @@ export function DeleteDataScreen() {
 const styles = StyleSheet.create({
   body: {
     flex: 1,
-    minHeight: hp(12),
+    minHeight: hp(spacing.md),
   },
   scroll: {
     paddingTop: spacing.md,
     paddingBottom: spacing.md,
-    gap: spacing.md,
+    gap: spacing.sm,
   },
   lede: {
     color: colors.textPrimary,
     fontSize: wp(typography.fontSize.body),
     fontWeight: typography.fontWeight.medium,
     lineHeight: wp(typography.fontSize.body) * typography.lineHeight.normal,
+    marginBottom: spacing.sm,
   },
   card: {
     gap: spacing.sm,
@@ -190,7 +191,7 @@ const styles = StyleSheet.create({
   },
   actions: {
     gap: spacing.md,
-    paddingBottom: hp(10),
+    paddingBottom: hp(spacing.sm),
   },
   consentRow: {
     flexDirection: 'row',
@@ -200,25 +201,6 @@ const styles = StyleSheet.create({
   },
   consentPressed: {
     opacity: 0.7,
-  },
-  box: {
-    width: wp(26),
-    height: wp(26),
-    borderRadius: radius.sm,
-    borderWidth: 1.5,
-    borderColor: colors.borderStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  boxChecked: {
-    backgroundColor: colors.danger,
-    borderColor: colors.danger,
-  },
-  check: {
-    color: colors.textOnAccent,
-    fontSize: wp(15),
-    fontWeight: typography.fontWeight.bold,
-    lineHeight: wp(15) * typography.lineHeight.tight,
   },
   consentLabel: {
     flex: 1,

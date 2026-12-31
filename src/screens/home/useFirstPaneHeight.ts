@@ -16,7 +16,10 @@
  * the real viewport instead of assuming it, which also means the composition
  * is correct on every device rather than only on the reference one.
  *
- *   pane = window height − top safe-area inset − tab bar − seam peek
+ *   pane = window height − top safe-area inset − tab bar clearance − seam peek
+ *
+ * The clearance is the floating bar AND the gap beneath it: content scrolls
+ * under both, so neither is space a card can be read in.
  *
  * `minHeight`, not `height`: at large Dynamic Type the today content may need
  * more than a screenful, and it must be allowed to grow and scroll rather
@@ -25,22 +28,19 @@
  * scrolls. Home did not scroll at all before this, so that is a repair as
  * well as a consequence.
  */
-import { useContext } from 'react';
 import { useWindowDimensions } from 'react-native';
-import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTabBarClearance } from '../../navigation/tabBarMetrics';
 import { hp } from '../../utils/proportions';
 
 /**
  * How much of the next section is left showing below the fold.
  *
  * This is the scroll affordance, and it is a layout constant rather than a
- * decoration: the seam's rule and its label land inside this strip, so a user
- * who never scrolls still SEES that a titled section begins here. Enough for
- * the hairline and the eyebrow, with the caption below it cut off — a cut
- * line is a stronger "there is more" signal than a complete one.
+ * decoration: the seam's title lands inside this strip, so a user who never
+ * scrolls still SEES that a section begins here.
  */
-export const SEAM_PEEK = hp(44);
+export const SEAM_PEEK = hp(56);
 
 /**
  * A guard against a pane of zero or negative height in a pathological window
@@ -63,8 +63,8 @@ export function firstPaneHeight(viewport: {
   topInset: number;
   tabBarHeight: number;
 }): number {
-  // The tab bar already covers the bottom inset, so it is not subtracted
-  // twice. Screen applies the top inset, so the pane starts below it.
+  // The bar floats inside the bottom inset, so the inset is not subtracted
+  // as well. Screen applies the top inset, so the pane starts below it.
   const available =
     viewport.windowHeight -
     viewport.topInset -
@@ -77,12 +77,7 @@ export function firstPaneHeight(viewport: {
 export function useFirstPaneHeight(): number {
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  /**
-   * Undefined outside a bottom-tab navigator, which is how this screen is
-   * rendered in focused tests. `useBottomTabBarHeight()` would throw there;
-   * reading the context directly degrades to "no tab bar", which is true.
-   */
-  const tabBarHeight = useContext(BottomTabBarHeightContext) ?? 0;
+  const tabBarHeight = useTabBarClearance();
 
   return firstPaneHeight({
     windowHeight: height,

@@ -12,6 +12,7 @@ const base: WidgetSnapshotInputs = {
   localDate: '2026-12-08',
   score: 81,
   isProvisional: false,
+  range: null,
   routineDone: 2,
   routineScheduled: 4,
   hasJournalToday: false,
@@ -33,9 +34,11 @@ describe('buildWidgetSnapshot', () => {
     const snapshot = buildWidgetSnapshot(inputs());
 
     expect(Object.keys(snapshot).sort()).toEqual([
+      'focusTime',
       'isProvisional',
       'localDate',
       'nudge',
+      'range',
       'routine',
       'score',
       'version',
@@ -83,6 +86,32 @@ describe('buildWidgetSnapshot', () => {
     expect(
       buildWidgetSnapshot(inputs({ isProvisional: true })).isProvisional,
     ).toBe(true);
+  });
+
+  it('carries the range while settling, and only then', () => {
+    const range = { low: 43, high: 57 };
+    expect(
+      buildWidgetSnapshot(inputs({ isProvisional: true, range })).range,
+    ).toEqual(range);
+    expect(
+      buildWidgetSnapshot(inputs({ isProvisional: false, range })).range,
+    ).toBeNull();
+  });
+
+  it('sends one number as one number, not as a range of nothing', () => {
+    const snapshot = buildWidgetSnapshot(
+      inputs({ isProvisional: true, range: { low: 50, high: 50 } }),
+    );
+    expect(snapshot.range).toBeNull();
+    expect(snapshot.isProvisional).toBe(true);
+  });
+
+  it('writes focus time the way the app does', () => {
+    const time = (focusMinutesToday: number) =>
+      buildWidgetSnapshot(inputs({ focusMinutesToday })).focusTime;
+    expect(time(0)).toBe('0 min');
+    expect(time(25)).toBe('25 min');
+    expect(time(85)).toBe('1h 25m');
   });
 
   it('truncates the timestamp to whole milliseconds', () => {

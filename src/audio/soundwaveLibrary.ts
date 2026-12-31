@@ -25,8 +25,20 @@ export type SoundwaveTrack = {
   source: AudioSource;
   loop: boolean;
   /**
-   * The real acoustic parameters, once chosen. `null` means TBD — the UI shows
-   * a "placeholder" marker rather than inventing numbers.
+   * The tone you actually hear, in Hz, and the number the Sound screen shows.
+   *
+   * It describes THIS audio file: for the stand-ins below it is the carrier
+   * the generator wrote, and soundwaveLibrary.test.ts measures each file to
+   * prove it. It is not the binaural beat, which is a difference between two
+   * ears rather than a pitch.
+   *
+   * `null` for anything without one pitch (rain, ambient). The screen shows an
+   * em dash; never put a representative number here.
+   */
+  toneHz: number | null;
+  /**
+   * The real acoustic parameters, once chosen. `null` means they are still to
+   * be specified, which is what `isPlaceholder` tells the user.
    */
   specifiedHz: { carrier: number; beat: number } | null;
   /** True while this is a synthesised stand-in rather than a real track. */
@@ -50,6 +62,7 @@ export const SOUNDWAVE_LIBRARY: readonly SoundwaveTrack[] = [
     group: 'focus',
     source: require('../../assets/audio/placeholder-deep-focus.wav'),
     loop: true,
+    toneHz: 200,
     specifiedHz: null,
     isPlaceholder: true,
   },
@@ -60,6 +73,7 @@ export const SOUNDWAVE_LIBRARY: readonly SoundwaveTrack[] = [
     group: 'focus',
     source: require('../../assets/audio/placeholder-flow.wav'),
     loop: true,
+    toneHz: 180,
     specifiedHz: null,
     isPlaceholder: true,
   },
@@ -70,6 +84,7 @@ export const SOUNDWAVE_LIBRARY: readonly SoundwaveTrack[] = [
     group: 'unwind',
     source: require('../../assets/audio/placeholder-calm.wav'),
     loop: true,
+    toneHz: 160,
     specifiedHz: null,
     isPlaceholder: true,
   },
@@ -80,6 +95,7 @@ export const SOUNDWAVE_LIBRARY: readonly SoundwaveTrack[] = [
     group: 'unwind',
     source: require('../../assets/audio/placeholder-wind-down.wav'),
     loop: true,
+    toneHz: 140,
     specifiedHz: null,
     isPlaceholder: true,
   },
@@ -91,4 +107,14 @@ export function findTrack(id: string): SoundwaveTrack | null {
 
 export function tracksInGroup(group: SoundwaveGroup): SoundwaveTrack[] {
   return SOUNDWAVE_LIBRARY.filter(track => track.group === group);
+}
+
+/** "200 hertz", or that there is no single one, for a screen reader. */
+export function describeTone({ toneHz }: SoundwaveTrack): string {
+  return toneHz === null ? 'no single frequency' : `${toneHz} hertz`;
+}
+
+/** What is shown for `toneHz`. An em dash where there is no frequency. */
+export function toneNumeral({ toneHz }: SoundwaveTrack): string {
+  return toneHz === null ? '—' : String(toneHz);
 }

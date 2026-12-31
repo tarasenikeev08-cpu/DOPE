@@ -16,6 +16,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Card } from '../../components/Card';
 import { Eyebrow } from '../../components/Eyebrow';
 import { EmptyState } from '../../components/EmptyState';
+import { Stat } from '../../components/Stat';
 import { colors, spacing, typography } from '../../theme';
 import { hp, wp } from '../../utils/proportions';
 import { formatLocalDateShort } from '../../utils/formatDate';
@@ -62,17 +63,19 @@ export function TrendsSection() {
         <>
           {/* ── Focus Score over time: the headline ───────────────────────── */}
           <Card>
-            <View style={styles.cardHead}>
-              <Eyebrow>Focus score</Eyebrow>
-              <Text
-                style={[
-                  styles.latest,
-                  model.focus.isSettling && styles.latestSettling,
-                ]}
-              >
-                {model.focus.latestLabel}
-              </Text>
-            </View>
+            <Stat
+              label="Focus score"
+              value={model.focus.latestLabel}
+              size="md"
+              // Steel overrides the section hue here, as it does on the arc.
+              labelColor={
+                model.focus.isSettling ? colors.settlingText : undefined
+              }
+              valueColor={
+                model.focus.isSettling ? colors.settlingText : undefined
+              }
+              style={styles.cardHead}
+            />
             <Text style={styles.finding}>{model.focus.finding}</Text>
 
             {model.focus.state === 'ready' ? (
@@ -111,10 +114,8 @@ export function TrendsSection() {
 
           {/* ── Trigger patterns ──────────────────────────────────────────── */}
           <Card>
-            <View style={styles.cardHead}>
-              <Eyebrow>Triggers</Eyebrow>
-              <Text style={styles.finding}>{model.triggers.finding}</Text>
-            </View>
+            <Eyebrow style={styles.cardHead}>Triggers</Eyebrow>
+            <Text style={styles.finding}>{model.triggers.finding}</Text>
 
             {model.triggers.state === 'ready' ? (
               <View style={styles.chartBlock}>
@@ -165,7 +166,7 @@ export function TrendsSection() {
 
 const styles = StyleSheet.create({
   section: {
-    gap: spacing.md,
+    gap: spacing.sm,
   },
   rangeRow: {
     flexDirection: 'row',
@@ -181,30 +182,16 @@ const styles = StyleSheet.create({
     fontSize: wp(typography.fontSize.micro),
   },
   cardHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-    marginBottom: hp(6),
-  },
-  latest: {
-    color: colors.textPrimary,
-    fontSize: wp(typography.fontSize.h3),
-    fontWeight: typography.fontWeight.semibold,
-    ...typography.tabularNums,
-  },
-  latestSettling: {
-    color: colors.settlingText,
+    marginBottom: hp(spacing.sm),
   },
   finding: {
-    flex: 1,
     color: colors.textSecondary,
     fontSize: wp(typography.fontSize.label),
     lineHeight: wp(typography.fontSize.label) * typography.lineHeight.normal,
   },
   chartBlock: {
-    marginTop: hp(10),
-    marginBottom: hp(8),
+    marginTop: hp(spacing.md),
+    marginBottom: hp(spacing.sm),
   },
   cardFoot: {
     color: colors.textMuted,

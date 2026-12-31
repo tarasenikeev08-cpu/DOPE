@@ -1,20 +1,22 @@
 /**
- * DOPE — Spacing scale (4pt base)
+ * DOPE — Spacing scale, on an 8-point grid.
  *
- * Fixed scale for small, consistent gaps (padding, stack gaps, hairlines).
- * For LAYOUT-level sizing (hero blocks, screen gutters, large gaps) use the
- * proportion helpers in `src/utils/proportions.ts` so sizes track the
- * 390×844 reference screen — the Ember proportions principle.
+ * `xs` is the one half step, for two lines of text that belong together.
+ * `card` is the one deliberate exception: card padding is 20.
+ *
+ * For layout that should track the screen, pass a token through `wp()`/`hp()`
+ * from `src/utils/proportions.ts` rather than writing a number.
  */
 export const spacing = {
   none: 0,
   xs: 4,
   sm: 8,
-  md: 12,
-  lg: 16,
-  xl: 24,
-  xxl: 32,
-  xxxl: 48,
+  md: 16,
+  lg: 24,
+  xl: 32,
+  xxl: 48,
+  /** Card padding. */
+  card: 20,
 } as const;
 
 export type SpacingToken = keyof typeof spacing;

@@ -23,7 +23,6 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '../../../components/Button';
-import { Card } from '../../../components/Card';
 import { Eyebrow } from '../../../components/Eyebrow';
 import { SectionHeading } from '../../../components/SectionHeading';
 import type {
@@ -80,25 +79,19 @@ export function PracticesSection({
     <View style={styles.section}>
       <SectionHeading>Practices</SectionHeading>
 
-      {today.length > 0 ? (
-        <Card style={styles.logCard}>
-          {today.map((view, index) => (
-            <View key={view.adoption.id}>
-              {index > 0 ? <View style={styles.divider} /> : null}
-              <PracticeRow
-                view={view}
-                disabled={busy}
-                onSet={status => onSet(view.adoption.id, status)}
-                onClear={() => onClear(view.adoption.id)}
-              />
-            </View>
-          ))}
-        </Card>
-      ) : null}
+      {today.map(view => (
+        <PracticeRow
+          key={view.adoption.id}
+          view={view}
+          disabled={busy}
+          onSet={status => onSet(view.adoption.id, status)}
+          onClear={() => onClear(view.adoption.id)}
+        />
+      ))}
 
       {suggestion ? (
         <View style={styles.suggestion}>
-          <Eyebrow asHeading style={styles.suggestionLead}>
+          <Eyebrow asHeading>
             {today.length > 0 ? 'Also worth trying' : 'Worth trying'}
           </Eyebrow>
           <ActivityCard
@@ -144,24 +137,12 @@ export function PracticesSection({
 const styles = StyleSheet.create({
   section: {
     // A new subject, so further from the note above than the fields are apart.
-    marginTop: hp(28),
+    marginTop: hp(spacing.xl),
     gap: spacing.sm,
   },
-  logCard: {
-    paddingVertical: hp(2),
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.border,
-  },
   suggestion: {
-    gap: spacing.xs,
-  },
-  suggestionLead: {
-    color: colors.textMuted,
-    fontSize: wp(typography.fontSize.micro),
-    fontWeight: typography.fontWeight.medium,
-    letterSpacing: typography.letterSpacing.wide,
+    marginTop: hp(spacing.sm),
+    gap: spacing.sm,
   },
   links: {
     flexDirection: 'row',

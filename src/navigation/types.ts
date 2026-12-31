@@ -4,7 +4,7 @@
  * Structure:
  *   RootStack
  *     ├─ Onboarding      (full-screen flow — initial route in the scaffold)
- *     ├─ Main            (bottom tabs: Home / Routine / Soundwaves / Journal)
+ *     ├─ Main            (bottom tabs: Home / Routine / Journal / Soundwaves)
  *     ├─ BlockerSetup    (pushed — native Screen Time module lands here later)
  *     └─ Settings        (pushed — legal, delete data, manage blocks/routine)
  *
@@ -20,8 +20,8 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 export type MainTabParamList = {
   Home: undefined;
   Routine: undefined;
-  Soundwaves: undefined;
   Journal: undefined;
+  Soundwaves: undefined;
 };
 
 export type OnboardingParamList = {

@@ -52,11 +52,7 @@ type ScreenHeaderProps = {
   trailing?: React.ReactNode;
 };
 
-export function ScreenHeader({
-  title,
-  subtitle,
-  trailing,
-}: ScreenHeaderProps) {
+export function ScreenHeader({ title, subtitle, trailing }: ScreenHeaderProps) {
   return (
     <View
       style={[styles.header, trailing ? styles.alignCentre : styles.alignBase]}
@@ -82,9 +78,14 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    // Reserved band — see the note above.
+    // Reserved band — see the note above. At the largest type sizes the
+    // companion does not fit beside the title and goes underneath.
     minHeight: hp(40),
-    gap: spacing.md,
+    flexWrap: 'wrap',
+    columnGap: spacing.md,
+    rowGap: hp(spacing.xs),
+    // Inside the reserved band at ordinary sizes; keeps the gap once it grows.
+    paddingBottom: hp(spacing.sm),
   },
   alignBase: {
     alignItems: 'baseline',
@@ -103,7 +104,6 @@ const styles = StyleSheet.create({
   subtitle: {
     color: colors.textLabel,
     fontSize: wp(typography.fontSize.micro),
-    letterSpacing: typography.letterSpacing.label,
     flexShrink: 1,
     textAlign: 'right',
   },

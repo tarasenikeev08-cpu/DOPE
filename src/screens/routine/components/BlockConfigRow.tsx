@@ -7,7 +7,14 @@
  */
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, radius, spacing, typography } from '../../../theme';
+import { Card } from '../../../components/Card';
+import {
+  colors,
+  radius,
+  spacing,
+  typography,
+  useSection,
+} from '../../../theme';
 import { hp, touchHeight, touchWidth, wp } from '../../../utils/proportions';
 import { formatTimeWindow } from '../../../utils/formatTime';
 import { EVERY_DAY, type RoutineBlock } from '../../../data/models';
@@ -34,8 +41,11 @@ export function BlockConfigRow({
   const window = formatTimeWindow(block.startMinute, block.endMinute);
   const days = block.daysOfWeek === EVERY_DAY ? 'Every day' : 'Weekdays';
 
+  const section = useSection();
+  const pressedArrow = { backgroundColor: section.cardPressed };
+
   return (
-    <View style={styles.row}>
+    <Card style={styles.row}>
       <Pressable
         onPress={onEdit}
         disabled={disabled}
@@ -60,7 +70,7 @@ export function BlockConfigRow({
           accessibilityState={{ disabled: disabled || !canMoveUp }}
           style={({ pressed }) => [
             styles.arrow,
-            pressed && canMoveUp && styles.arrowPressed,
+            pressed && canMoveUp && pressedArrow,
           ]}
         >
           <Text style={[styles.arrowGlyph, !canMoveUp && styles.arrowDisabled]}>
@@ -75,7 +85,7 @@ export function BlockConfigRow({
           accessibilityState={{ disabled: disabled || !canMoveDown }}
           style={({ pressed }) => [
             styles.arrow,
-            pressed && canMoveDown && styles.arrowPressed,
+            pressed && canMoveDown && pressedArrow,
           ]}
         >
           <Text
@@ -85,7 +95,7 @@ export function BlockConfigRow({
           </Text>
         </Pressable>
       </View>
-    </View>
+    </Card>
   );
 }
 
@@ -94,13 +104,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    minHeight: touchHeight(60),
+    // The arrows and the label bring their own 44pt of height, so the card
+    // gives back the padding they already contain.
+    paddingVertical: spacing.sm,
+    paddingRight: spacing.sm,
   },
   main: {
     flex: 1,
     justifyContent: 'center',
-    gap: hp(2),
-    paddingVertical: hp(8),
+    gap: hp(spacing.xs),
+    minHeight: touchHeight(52),
   },
   mainPressed: {
     opacity: 0.7,
@@ -118,17 +131,14 @@ const styles = StyleSheet.create({
   },
   arrows: {
     flexDirection: 'row',
-    gap: wp(4),
+    gap: wp(spacing.xs),
   },
   arrow: {
     minWidth: touchWidth(40),
     minHeight: touchHeight(44),
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radius.md,
-  },
-  arrowPressed: {
-    backgroundColor: colors.surfaceElevated,
+    borderRadius: radius.pill,
   },
   arrowGlyph: {
     color: colors.textSecondary,

@@ -1,15 +1,13 @@
 /**
- * Home — today at a glance, anchored by the Focus Score.
+ * Home — today at a glance, anchored by the score arc.
  *
- * WIRED to the real persistence layer. The mock data this screen shipped with
- * in step 3 is gone; every figure now comes from a repository read (see
- * useHomeData.ts), funnelled through the same `deriveHomeViewModel` the shell
- * used — which is what made the swap a drop-in.
+ * Every figure comes from a repository read (see useHomeData.ts), funnelled
+ * through `deriveHomeViewModel`.
  *
- * LAYOUT — the Ember proportions principle:
+ * LAYOUT — the proportions principle:
  *  - every size is a % of the 390×844 reference, via wp()/hp();
- *  - exactly ONE `{ flex: 1 }` spacer, between the hero and the data rows.
- *    The hero sits high, the rows anchor the bottom, and all slack collects
+ *  - exactly ONE `{ flex: 1 }` spacer, between the hero and the cards.
+ *    The hero sits high, the cards anchor the bottom, and all slack collects
  *    in the middle — which is what stops the screen looking top-heavy.
  */
 import React from 'react';
@@ -20,13 +18,14 @@ import { ScreenHeader } from '../../components/layout/ScreenHeader';
 import { TrendsSection } from '../statistics/TrendsSection';
 import { useFirstPaneHeight } from './useFirstPaneHeight';
 import { Eyebrow } from '../../components/Eyebrow';
-import { colors, typography } from '../../theme';
+import { colors, spacing, typography } from '../../theme';
 import { hp, wp } from '../../utils/proportions';
 import { Routes } from '../../navigation/routes';
 import type { MainTabNavigationProp } from '../../navigation/types';
 import { emptyHomeViewModel, useHomeData } from './useHomeData';
 import { FocusScoreHero } from './components/FocusScoreHero';
-import { TodayRows } from './components/TodayRows';
+import { TodayCards } from './components/TodayCards';
+import { useTabBarClearance } from '../../navigation/tabBarMetrics';
 
 export function HomeScreen() {
   const navigation = useNavigation<MainTabNavigationProp<'Home'>>();
@@ -37,13 +36,14 @@ export function HomeScreen() {
   const model = state.model ?? emptyHomeViewModel();
 
   const paneHeight = useFirstPaneHeight();
+  const clearance = useTabBarClearance();
 
   return (
     // The tab bar owns the bottom inset, so this screen does not pad it again.
-    <Screen edges={['top', 'left', 'right']} falloff>
+    <Screen section="home" edges={['top', 'left', 'right']}>
       <ScrollView
         style={styles.flex}
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={{ paddingBottom: clearance + hp(spacing.lg) }}
         showsVerticalScrollIndicator={false}
       >
         {/*
@@ -88,7 +88,7 @@ export function HomeScreen() {
           <View style={styles.gap} />
 
           <View style={styles.stack}>
-            <TodayRows
+            <TodayCards
               model={model}
               onRoutine={() => navigation.navigate(Routes.Routine)}
               onFocusTime={() => navigation.navigate(Routes.Soundwaves)}
@@ -100,28 +100,27 @@ export function HomeScreen() {
 
         {/*
           ── THE SEAM ──────────────────────────────────────────────────────
-          The pane above is a peek shorter than the viewport, so this rule and
-          its label sit just below the fold line and are visible without
-          scrolling. That IS the scroll affordance: a titled section visibly
-          beginning, with its caption cut off by the screen edge. No chevron,
-          no button, nothing that reads as a control — a cut line says "there
-          is more" more honestly than an arrow asking to be tapped.
+          The pane above is a peek shorter than the space over the tab bar, so
+          this heading sits just inside it and is visible without scrolling.
+          That IS the scroll affordance: a titled section visibly beginning. No
+          chevron, no button, nothing that reads as a control.
 
-          It is also a real section header rather than a decoration, so the
-          reading order stays sensible: VoiceOver meets "Trends", then the
-          caption, then the charts.
+          On a small phone or at a large type size the pane is taller than the
+          screen and the seam is further down. There the card cut off by the
+          fold does the same job.
+
+          One grouped header element: a role without `accessible` leaves the
+          title and the caption as separate stops.
         */}
         <View
           style={styles.seam}
-          // One grouped header element: a role without `accessible` leaves
-          // the rule, the label and the caption as three separate stops,
-          // which reads as debris rather than the start of a section.
           accessible
           accessibilityRole="header"
           accessibilityLabel="Trends. How the last weeks have gone."
         >
-          <View style={styles.seamRule} />
-          <Eyebrow>Trends</Eyebrow>
+          <Text style={styles.seamTitle} maxFontSizeMultiplier={1.8}>
+            Trends
+          </Text>
           <Text style={styles.seamCaption}>How the last weeks have gone.</Text>
         </View>
 
@@ -135,36 +134,30 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
-  scroll: {
-    // No flexGrow: the pane's own minHeight already fills the viewport, and
-    // flexGrow here would stretch the content container and re-introduce a
-    // second place where space is distributed.
-    paddingBottom: hp(32),
-  },
   pane: {
     // Everything the proportions principle governs lives inside this.
     justifyContent: 'flex-start',
   },
-  seam: {
-    marginTop: hp(28),
-    marginBottom: hp(12),
-    gap: hp(6),
+  gap: {
+    flex: 1,
+    minHeight: hp(spacing.md),
   },
-  seamRule: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.border,
-    marginBottom: hp(10),
+  stack: {
+    paddingBottom: hp(spacing.sm),
+  },
+  seam: {
+    marginTop: hp(spacing.md),
+    marginBottom: hp(spacing.md),
+    gap: hp(spacing.xs),
+  },
+  seamTitle: {
+    color: colors.textPrimary,
+    fontSize: wp(typography.fontSize.h3),
+    fontWeight: typography.fontWeight.semibold,
+    letterSpacing: typography.letterSpacing.tight,
   },
   seamCaption: {
     color: colors.textMuted,
     fontSize: wp(typography.fontSize.micro),
-    lineHeight: wp(typography.fontSize.micro) * typography.lineHeight.normal,
-  },
-  gap: {
-    flex: 1,
-    minHeight: hp(16),
-  },
-  stack: {
-    paddingBottom: hp(10),
   },
 });

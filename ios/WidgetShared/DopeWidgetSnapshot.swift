@@ -44,6 +44,18 @@ public struct DopeWidgetRoutine: Codable, Equatable {
   }
 }
 
+/// The band a settling score could land in. The app works it out; the widget
+/// only draws it.
+public struct DopeWidgetRange: Codable, Equatable {
+  public let low: Int
+  public let high: Int
+
+  public init(low: Int, high: Int) {
+    self.low = low
+    self.high = high
+  }
+}
+
 /// The payload. Mirrors `WidgetSnapshot` in src/widget/widgetSnapshot.ts.
 ///
 /// Every field is a primitive or nil, and `version` is checked on read: the
@@ -61,12 +73,16 @@ public struct DopeWidgetSnapshot: Codable, Equatable {
   public let score: Int?
   /// The scoring engine was still hedging this number (warm-up, or thin data).
   public let isProvisional: Bool
+  /// nil once settled, and when both ends are the same number.
+  public let range: DopeWidgetRange?
   /// nil when no routine was scheduled that day.
   public let routine: DopeWidgetRoutine?
+  /// The day's focus time, ready to show: "25 min", "1h 5m".
+  public let focusTime: String
   /// One short line of ready-made copy. The widget does no formatting.
   public let nudge: String
 
-  public static let currentVersion = 1
+  public static let currentVersion = 2
 
   public init(
     version: Int = DopeWidgetSnapshot.currentVersion,
@@ -74,7 +90,9 @@ public struct DopeWidgetSnapshot: Codable, Equatable {
     localDate: String,
     score: Int?,
     isProvisional: Bool,
+    range: DopeWidgetRange?,
     routine: DopeWidgetRoutine?,
+    focusTime: String,
     nudge: String
   ) {
     self.version = version
@@ -82,7 +100,9 @@ public struct DopeWidgetSnapshot: Codable, Equatable {
     self.localDate = localDate
     self.score = score
     self.isProvisional = isProvisional
+    self.range = range
     self.routine = routine
+    self.focusTime = focusTime
     self.nudge = nudge
   }
 

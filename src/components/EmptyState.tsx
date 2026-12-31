@@ -7,7 +7,7 @@
  */
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, radius, spacing, typography } from '../theme';
+import { colors, radius, spacing, typography, useSection } from '../theme';
 import { hp, wp } from '../utils/proportions';
 
 export type EmptyStateProps = {
@@ -18,9 +18,14 @@ export type EmptyStateProps = {
 };
 
 export function EmptyState({ title, message, minHeight }: EmptyStateProps) {
+  const section = useSection();
   return (
     <View
-      style={[styles.well, minHeight ? { minHeight } : null]}
+      style={[
+        styles.well,
+        { borderColor: section.line },
+        minHeight ? { minHeight } : null,
+      ]}
       accessible
       accessibilityLabel={message ? `${title}. ${message}` : title}
     >
@@ -36,13 +41,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,
-    paddingHorizontal: wp(16),
-    paddingVertical: hp(14),
+    paddingHorizontal: wp(spacing.md),
+    paddingVertical: hp(spacing.md),
     borderRadius: radius.md,
     borderWidth: 1,
     borderStyle: 'dashed',
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceSunken,
   },
   title: {
     color: colors.textSecondary,

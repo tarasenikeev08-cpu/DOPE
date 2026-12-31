@@ -14,14 +14,14 @@
  * Two tiers now, which is enough and no more:
  *
  *   SectionHeading       h3, semibold, primary ink   — names a section
- *   Eyebrow asHeading    micro, tracked, label ink   — names a group inside it
+ *   Eyebrow asHeading    10px, tracked, section hue  — names a group inside it
  *
  * Both carry accessibilityRole="header". A plain Eyebrow still does not, so a
  * label that merely names the value beside it is not promoted to a heading.
  */
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, typography } from '../theme';
+import { colors, spacing, typography } from '../theme';
 import { hp, wp } from '../utils/proportions';
 
 type SectionHeadingProps = {
@@ -47,7 +47,7 @@ export function SectionHeading({ children, blurb }: SectionHeadingProps) {
 
 const styles = StyleSheet.create({
   group: {
-    gap: hp(4),
+    gap: hp(spacing.xs),
   },
   heading: {
     color: colors.textPrimary,

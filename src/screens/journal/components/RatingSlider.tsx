@@ -100,9 +100,16 @@ import {
   View,
   type AccessibilityActionEvent,
 } from 'react-native';
-import { Eyebrow } from '../../../components/Eyebrow';
+import { Card } from '../../../components/Card';
+import { Stat } from '../../../components/Stat';
 import { createSelectionTicker } from '../../../haptics';
-import { colors, radius, spacing, typography } from '../../../theme';
+import {
+  colors,
+  radius,
+  spacing,
+  typography,
+  useSection,
+} from '../../../theme';
 import { MIN_TOUCH_TARGET, hp, wp } from '../../../utils/proportions';
 import { prefersReducedMotion } from '../../../utils/reduceMotion';
 
@@ -140,7 +147,7 @@ const SETTLE_MS = 120;
  */
 export const MAGNETISM = 0.3;
 
-const TRACK_HEIGHT = hp(4);
+const TRACK_HEIGHT = hp(spacing.sm);
 /** Exported for tests, which have to know where the ends of the scale are. */
 export const THUMB_SIZE = wp(26);
 
@@ -432,40 +439,45 @@ export function RatingSlider({
   });
 
   const isSet = value !== null;
+  const section = useSection();
 
   return (
-    <View>
+    <Card style={styles.card}>
       <View style={styles.labelRow}>
-        <Eyebrow>{label}</Eyebrow>
+        {/*
+          The pairing holds its place before there is a rating, so answering
+          does not make the card taller. A dash is not a number: nothing here
+          suggests a midpoint the user did not choose.
+        */}
+        <Stat
+          label={label}
+          value={isSet ? String(value) : '—'}
+          unit={isSet ? `of ${RATING_MAX}` : undefined}
+          valueColor={isSet ? undefined : colors.textMuted}
+        />
         {isSet ? (
-          <View style={styles.valueGroup}>
-            <Text style={styles.value} maxFontSizeMultiplier={1.6}>
-              {value}
-              <Text style={styles.valueOf}> / {RATING_MAX}</Text>
-            </Text>
-            <Pressable
-              onPress={onClear}
-              disabled={disabled}
-              accessibilityRole="button"
-              accessibilityLabel={`Clear ${label.toLowerCase()} rating`}
-              // The label is ~11pt tall, so 16 top and bottom gave 43pt — one
-              // point under the minimum, which a test caught. 17 takes it to
-              // 45 without adding a row to a screen that has to stay short.
-              hitSlop={{ top: 17, bottom: 17, left: 12, right: 8 }}
-            >
-              {({ pressed }) => (
-                <Text
-                  style={[styles.clear, pressed && styles.clearPressed]}
-                  maxFontSizeMultiplier={1.6}
-                >
-                  Clear
-                </Text>
-              )}
-            </Pressable>
-          </View>
+          <Pressable
+            onPress={onClear}
+            disabled={disabled}
+            accessibilityRole="button"
+            accessibilityLabel={`Clear ${label.toLowerCase()} rating`}
+            // The label is ~11pt tall, so 16 top and bottom gave 43pt — one
+            // point under the minimum, which a test caught. 17 takes it to
+            // 45 without adding a row to a screen that has to stay short.
+            hitSlop={{ top: 17, bottom: 17, left: 12, right: 8 }}
+          >
+            {({ pressed }) => (
+              <Text
+                style={[styles.clear, pressed && styles.clearPressed]}
+                maxFontSizeMultiplier={1.6}
+              >
+                Clear
+              </Text>
+            )}
+          </Pressable>
         ) : (
-          // The anchor matters most before you have answered; the number
-          // matters most after. Swapping them keeps this to two rows.
+          // The anchor matters most before you have answered; a way back
+          // matters most after.
           <Text style={styles.anchor} maxFontSizeMultiplier={1.6}>
             {anchorLabel}
           </Text>
@@ -501,7 +513,11 @@ export function RatingSlider({
         >
           {isSet ? (
             <Animated.View
-              style={[styles.fill, { transform: [{ scaleX: fillScale }] }]}
+              style={[
+                styles.fill,
+                { backgroundColor: section.fill },
+                { transform: [{ scaleX: fillScale }] },
+              ]}
             />
           ) : null}
         </View>
@@ -512,13 +528,14 @@ export function RatingSlider({
             testID={`rating-thumb-${label.toLowerCase()}`}
             style={[
               styles.thumb,
+              { backgroundColor: section.fill, borderColor: section.card },
               disabled && styles.thumbDisabled,
               { transform: [{ translateX: thumbShift }] },
             ]}
           />
         ) : null}
       </View>
-    </View>
+    </Card>
   );
 }
 
@@ -528,11 +545,15 @@ const ACCESSIBILITY_ACTIONS = [
 ] as const;
 
 const styles = StyleSheet.create({
+  card: {
+    // The track's 44pt touch area already carries most of the bottom padding.
+    paddingBottom: spacing.sm,
+  },
   labelRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
-    marginBottom: spacing.xs,
+    gap: spacing.md,
   },
   anchor: {
     color: colors.textMuted,
@@ -540,32 +561,17 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     textAlign: 'right',
   },
-  valueGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  value: {
-    color: colors.textValue,
-    fontSize: wp(typography.fontSize.value),
-    fontWeight: typography.fontWeight.semibold,
-    ...typography.tabularNums,
-  },
-  valueOf: {
-    color: colors.textLabel,
-    fontWeight: typography.fontWeight.regular,
-  },
   clear: {
     color: colors.textLabel,
     fontSize: wp(typography.fontSize.micro),
-    letterSpacing: typography.letterSpacing.label,
+    letterSpacing: typography.letterSpacing.eyebrow,
     textTransform: 'uppercase',
   },
   clearPressed: {
     color: colors.textPrimary,
   },
   /**
-   * 44pt of touch for a 4pt track. An absolute floor, not a proportional one:
+   * 44pt of touch for an 8pt track. An absolute floor, not a proportional one:
    * a finger is the same size on every phone.
    */
   touchArea: {
@@ -583,7 +589,6 @@ const styles = StyleSheet.create({
   },
   fill: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: colors.progressFill,
     borderRadius: radius.pill,
     // scaleX grows from the left edge rather than the centre.
     transformOrigin: 'left',
@@ -594,9 +599,8 @@ const styles = StyleSheet.create({
     width: THUMB_SIZE,
     height: THUMB_SIZE,
     borderRadius: THUMB_SIZE / 2,
-    backgroundColor: colors.accentFill,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.background,
+    // A ring of the card's own colour, so the thumb reads as sitting on top.
+    borderWidth: 2,
   },
   thumbDisabled: {
     opacity: 0.5,

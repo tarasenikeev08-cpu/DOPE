@@ -6,6 +6,9 @@
  * weight, `quiet` for a low-stakes or destructive text action that must not
  * compete with the primary.
  *
+ * Always a pill. A filled button's label is near-black on every hue, because
+ * white measures under 3.5:1 on all of them.
+ *
  * Height clears the 44pt touch-target minimum at every device size, and the
  * label scales with Dynamic Type.
  */
@@ -18,7 +21,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { colors, radius, typography } from '../theme';
+import { colors, radius, spacing, typography, useSection } from '../theme';
 import { hp, touchHeight, wp } from '../utils/proportions';
 
 export type ButtonVariant = 'primary' | 'ghost' | 'quiet';
@@ -28,7 +31,7 @@ export type ButtonProps = {
   onPress: () => void;
   variant?: ButtonVariant;
   disabled?: boolean;
-  /** Tints a `quiet` button as destructive. */
+  /** Amber: the label of a `quiet` button, or the fill of a `primary` one. */
   destructive?: boolean;
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
@@ -43,10 +46,11 @@ export function Button({
   accessibilityLabel,
   style,
 }: ButtonProps) {
+  const section = useSection();
   const labelColor = disabled
     ? colors.textMuted
     : variant === 'primary'
-    ? colors.textOnAccent
+    ? colors.onFill
     : destructive
     ? colors.danger
     : colors.textPrimary;
@@ -60,10 +64,13 @@ export function Button({
       accessibilityState={{ disabled }}
       style={({ pressed }) => [
         styles.base,
-        variant === 'primary' && styles.primary,
+        variant === 'primary' && {
+          backgroundColor: destructive ? colors.attentionFill : section.fill,
+        },
         variant === 'ghost' && styles.ghost,
         variant === 'quiet' && styles.quiet,
-        disabled && styles.disabled,
+        disabled &&
+          variant !== 'quiet' && { backgroundColor: section.cardPressed },
         pressed && !disabled && styles.pressed,
         style,
       ]}
@@ -86,28 +93,22 @@ export function Button({
 const styles = StyleSheet.create({
   base: {
     minHeight: touchHeight(52),
-    borderRadius: radius.md,
+    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: wp(16),
+    paddingHorizontal: wp(spacing.md),
   },
   inner: {
-    paddingVertical: hp(4),
-  },
-  primary: {
-    backgroundColor: colors.accentFill,
+    paddingVertical: hp(spacing.xs),
   },
   ghost: {
     backgroundColor: colors.transparent,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     borderColor: colors.borderStrong,
   },
   quiet: {
     backgroundColor: colors.transparent,
     minHeight: touchHeight(44),
-  },
-  disabled: {
-    backgroundColor: colors.surface,
   },
   pressed: {
     opacity: 0.82,

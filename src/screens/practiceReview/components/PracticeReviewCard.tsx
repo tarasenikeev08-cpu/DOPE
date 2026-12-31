@@ -14,7 +14,15 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Card } from '../../../components/Card';
 import { TierChip } from '../../../components/TierChip';
-import { colors, radius, spacing, typography } from '../../../theme';
+import { Eyebrow } from '../../../components/Eyebrow';
+import { Stat } from '../../../components/Stat';
+import {
+  colors,
+  radius,
+  spacing,
+  typography,
+  useSection,
+} from '../../../theme';
 import { hp, wp } from '../../../utils/proportions';
 import {
   MIN_KEPT_DAYS,
@@ -38,11 +46,9 @@ function Figures({ row }: { row: PracticeReviewRow }) {
 
   return (
     <View style={styles.figures}>
-      {sides.map((side, index) => (
+      {sides.map(side => (
         <View key={side.label} style={styles.figure}>
-          {index > 0 ? <View style={styles.figureRule} /> : null}
-          <Text style={styles.figureValue}>{side.value}</Text>
-          <Text style={styles.figureLabel}>{side.label}</Text>
+          <Stat label={side.label} value={String(side.value)} size="md" />
         </View>
       ))}
     </View>
@@ -51,6 +57,7 @@ function Figures({ row }: { row: PracticeReviewRow }) {
 
 /** Progress toward the threshold, so the wait has a shape. */
 function Progress({ kept }: { kept: number }) {
+  const section = useSection();
   return (
     <View
       style={styles.pips}
@@ -60,7 +67,12 @@ function Progress({ kept }: { kept: number }) {
       {Array.from({ length: MIN_KEPT_DAYS }, (_, index) => (
         <View
           key={index}
-          style={[styles.pip, index < kept ? styles.pipFilled : null]}
+          style={[
+            styles.pip,
+            index < kept
+              ? { backgroundColor: section.fill }
+              : styles.pipPending,
+          ]}
         />
       ))}
     </View>
@@ -120,9 +132,9 @@ export function PracticeReviewCard({ row }: { row: PracticeReviewRow }) {
         <View style={styles.spans}>
           {row.spans.map(span => (
             <View key={span.adoptionId} style={styles.span}>
-              <Text style={styles.spanHead}>
+              <Eyebrow>
                 {`The run of ${span.startedOn} to ${span.endsOn}`}
-              </Text>
+              </Eyebrow>
               <Text style={styles.sentence}>{spanSentence(span)}</Text>
             </View>
           ))}
@@ -153,32 +165,15 @@ const styles = StyleSheet.create({
   },
   figures: {
     flexDirection: 'row',
-    marginTop: hp(2),
+    flexWrap: 'wrap',
+    // The labels wrap to different heights; the numbers share a baseline.
+    alignItems: 'flex-end',
+    gap: spacing.md,
+    marginTop: hp(spacing.xs),
   },
   figure: {
     flex: 1,
-    gap: hp(2),
-    paddingRight: spacing.md,
-  },
-  figureRule: {
-    position: 'absolute',
-    left: 0,
-    top: hp(2),
-    bottom: hp(2),
-    width: StyleSheet.hairlineWidth,
-    backgroundColor: colors.border,
-  },
-  figureValue: {
-    color: colors.textPrimary,
-    fontSize: wp(typography.fontSize.h2),
-    fontWeight: typography.fontWeight.semibold,
-    letterSpacing: typography.letterSpacing.tight,
-    ...typography.tabularNums,
-  },
-  figureLabel: {
-    color: colors.textMuted,
-    fontSize: wp(typography.fontSize.micro),
-    lineHeight: wp(typography.fontSize.micro) * typography.lineHeight.normal,
+    minWidth: wp(120),
   },
   apart: {
     color: colors.textSecondary,
@@ -195,16 +190,16 @@ const styles = StyleSheet.create({
   },
   pips: {
     flexDirection: 'row',
-    gap: wp(5),
+    gap: wp(spacing.xs),
   },
   pip: {
     flex: 1,
-    height: hp(3),
+    height: hp(spacing.sm),
     borderRadius: radius.pill,
-    backgroundColor: colors.progressTrack,
   },
-  pipFilled: {
-    backgroundColor: colors.progressFill,
+  pipPending: {
+    borderWidth: 1.5,
+    borderColor: colors.progressTrack,
   },
   overlap: {
     color: colors.textMuted,
@@ -218,13 +213,7 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
   },
   span: {
-    gap: hp(2),
-  },
-  spanHead: {
-    color: colors.textMuted,
-    fontSize: wp(typography.fontSize.micro),
-    fontWeight: typography.fontWeight.semibold,
-    letterSpacing: typography.letterSpacing.wide,
+    gap: hp(spacing.xs),
   },
   caveat: {
     color: colors.textMuted,
@@ -233,6 +222,6 @@ const styles = StyleSheet.create({
     borderLeftWidth: 2,
     borderLeftColor: colors.border,
     paddingLeft: spacing.sm,
-    marginTop: hp(2),
+    marginTop: hp(spacing.xs),
   },
 });

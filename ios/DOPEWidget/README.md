@@ -96,6 +96,9 @@ them yet.
 
 Do not add `README.md`.
 
+If you added these files before the redesign, there is nothing to redo: no file
+was added or renamed.
+
 ---
 
 ## Step 5 — Add the shared file to BOTH targets
@@ -180,9 +183,9 @@ current target, so any value works — but a mismatch is worth knowing about.
 3. Leave it alone unless you want SwiftUI canvas previews (see below), in which
    case set it to **17.0**.
 
-Nothing in the widget requires iOS 17: the one iOS 17 API it uses
-(`containerBackground`) is behind an `#available` check, with an iOS 15 path
-beside it.
+Nothing in the widget requires iOS 17: the two iOS 17 APIs it uses
+(`containerBackground` and `contentMarginsDisabled`) are behind `#available`
+checks, with an iOS 15 path beside each.
 
 ---
 
@@ -231,6 +234,15 @@ behind an `#available` check, so it is not in the source by default. To use it:
   DopeEntry.make(snapshot: .sample(score: 81), at: Date())
 }
 
+#Preview("Small — settling", as: .systemSmall) {
+  DopeFocusWidget()
+} timeline: {
+  DopeEntry.make(
+    snapshot: .sample(score: 47, range: DopeWidgetRange(low: 43, high: 57)),
+    at: Date()
+  )
+}
+
 #Preview("Small — first run", as: .systemSmall) {
   DopeFocusWidget()
 } timeline: {
@@ -241,6 +253,15 @@ behind an `#available` check, so it is not in the source by default. To use it:
   DopeFocusWidget()
 } timeline: {
   DopeEntry.make(snapshot: .sample(score: 81), at: Date())
+}
+
+#Preview("Medium — settling", as: .systemMedium) {
+  DopeFocusWidget()
+} timeline: {
+  DopeEntry.make(
+    snapshot: .sample(score: 47, range: DopeWidgetRange(low: 43, high: 57)),
+    at: Date()
+  )
 }
 
 #Preview("Medium — stale", as: .systemMedium) {
@@ -257,7 +278,7 @@ behind an `#available` check, so it is not in the source by default. To use it:
 #endif
 ```
 
-`DopeWidgetSnapshot.sample(score:daysAgo:)` is already in the file, under
+`DopeWidgetSnapshot.sample(score:range:daysAgo:)` is already in the file, under
 `#if DEBUG`.
 
 ---
@@ -321,10 +342,18 @@ change there.
 
 | Snapshot age (by the score's local day) | Behaviour |
 |---|---|
-| Today | Score shown plainly. "Settling" if the engine is warming up. |
-| 1–6 days | Score shown, captioned "As of yesterday" / "As of 4 days ago". |
+| Today, settled | The arc filled to the score, HOLDING below it. |
+| Today, settling | A steel band over the range, the range as the number, SETTLING below it. |
+| 1–6 days | The same, with "Yesterday" / "4 days ago" under the state word. |
 | 7+ days | **No number.** "No recent data". |
 | No snapshot at all | First-run state: "Open DOPE to begin". |
+
+Routine, focus time and the nudge are today's, not the score's. Once the day the
+app wrote them is over they show "—" and "Open DOPE to bring this up to date".
+
+The arc is 40pt in radius on the small widget and 44pt on the medium, or as large
+as the widget allows with the state word 14pt clear of it. The smallest phones
+get a slightly smaller arc.
 
 Refresh: the app pushes a reload every time it recomputes the score, which
 costs nothing from the widget's refresh budget. The timeline itself only

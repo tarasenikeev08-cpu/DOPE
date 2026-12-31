@@ -7,9 +7,9 @@
  * not tags on a record, and they are laid out to be read as a set.
  */
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, radius, typography } from '../../../theme';
-import { hp, touchHeight, wp } from '../../../utils/proportions';
+import { StyleSheet, View } from 'react-native';
+import { Pill } from '../../../components/Pill';
+import { spacing } from '../../../theme';
 
 export type ChoiceOption = {
   id: string;
@@ -33,38 +33,17 @@ export function ChoiceChips({
 }: ChoiceChipsProps) {
   return (
     <View style={styles.wrap}>
-      {options.map(option => {
-        const isSelected = selected.includes(option.id);
-        return (
-          <Pressable
-            key={option.id}
-            onPress={() => onToggle(option.id)}
-            disabled={disabled}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: isSelected, disabled }}
-            accessibilityLabel={
-              option.detail ? `${option.label}, ${option.detail}` : option.label
-            }
-            style={({ pressed }) => [
-              styles.chip,
-              isSelected && styles.chipSelected,
-              pressed && !isSelected && styles.chipPressed,
-            ]}
-          >
-            <Text
-              style={[styles.label, isSelected && styles.labelSelected]}
-              numberOfLines={2}
-            >
-              {option.label}
-            </Text>
-            {option.detail ? (
-              <Text style={styles.detail} numberOfLines={2}>
-                {option.detail}
-              </Text>
-            ) : null}
-          </Pressable>
-        );
-      })}
+      {options.map(option => (
+        <Pill
+          key={option.id}
+          label={option.label}
+          detail={option.detail}
+          selected={selected.includes(option.id)}
+          onPress={() => onToggle(option.id)}
+          role="checkbox"
+          disabled={disabled}
+        />
+      ))}
     </View>
   );
 }
@@ -73,36 +52,6 @@ const styles = StyleSheet.create({
   wrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: wp(8),
-  },
-  chip: {
-    minHeight: touchHeight(48),
-    justifyContent: 'center',
-    paddingHorizontal: wp(16),
-    paddingVertical: hp(8),
-    backgroundColor: colors.surface,
-    borderRadius: radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-  },
-  chipSelected: {
-    backgroundColor: colors.surfaceElevated,
-    borderColor: colors.accent,
-  },
-  chipPressed: {
-    backgroundColor: colors.surfaceElevated,
-  },
-  label: {
-    color: colors.textSecondary,
-    fontSize: wp(typography.fontSize.label),
-    fontWeight: typography.fontWeight.medium,
-  },
-  labelSelected: {
-    color: colors.textPrimary,
-  },
-  detail: {
-    color: colors.textMuted,
-    fontSize: wp(typography.fontSize.micro),
-    marginTop: hp(2),
+    gap: spacing.sm,
   },
 });

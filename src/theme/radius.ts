@@ -1,14 +1,20 @@
 /**
- * DOPE — Border radius tokens
- * NEUTRAL PLACEHOLDER — tone undecided. Moderate rounding as a safe default;
- * dial up for a more playful feel or down for a sharper one.
+ * DOPE — Border radius tokens.
+ *
+ * Cards are 20, anything you type into is 16, and anything you can select or
+ * press is a pill.
  */
 export const radius = {
   none: 0,
+  /** Marks inside a chart. */
+  xs: 4,
+  /** Checkboxes and the bars of a weekly chart. */
   sm: 8,
-  md: 12,
-  lg: 16,
-  xl: 24,
+  /** Text fields and wells. */
+  md: 16,
+  /** Cards and sheets. */
+  lg: 20,
+  /** Chips, buttons, the tab bar. */
   pill: 999,
 } as const;
 

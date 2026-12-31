@@ -46,7 +46,7 @@ export function PracticeReviewScreen() {
 
   return (
     // No 'top' edge: the stack header already clears the status bar.
-    <Screen edges={['left', 'right', 'bottom']}>
+    <Screen section="journal" edges={['left', 'right', 'bottom']}>
       {/* THE single flex region */}
       <View style={styles.body}>
         <ScrollView
@@ -114,17 +114,18 @@ export function PracticeReviewScreen() {
 const styles = StyleSheet.create({
   body: {
     flex: 1,
-    minHeight: hp(12),
+    minHeight: hp(spacing.md),
   },
   scroll: {
     paddingTop: spacing.md,
-    paddingBottom: hp(32),
-    gap: spacing.md,
+    paddingBottom: hp(spacing.xl),
+    gap: spacing.sm,
   },
   lede: {
     color: colors.textSecondary,
     fontSize: wp(typography.fontSize.label),
     lineHeight: wp(typography.fontSize.label) * typography.lineHeight.normal,
+    marginBottom: spacing.sm,
   },
   error: {
     color: colors.danger,

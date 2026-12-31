@@ -527,6 +527,30 @@ describe('the settling range', () => {
     expect(focus.score).toBe(81);
   });
 
+  it('plays the collapse on the day the range closes, and on no other', () => {
+    const YESTERDAY = '2026-06-14';
+    const dayBefore = '2026-06-13';
+    const on = (localDate: string, record: FocusScoreRecord) => ({
+      ...record,
+      localDate,
+    });
+    const from = (scoreSeries: FocusScoreRecord[]) =>
+      deriveHomeViewModel({ ...EMPTY, scoreSeries }).focus.settledFrom;
+
+    // Yesterday's own range, from yesterday's own arithmetic.
+    const last = on(YESTERDAY, settling(81, 6));
+    expect(from([last, settling(81, 7)])).toEqual({ low: 77, high: 81 });
+
+    // Still settling, already settled, and the morning after with no new score.
+    expect(from([last, settling(81, 6)])).toBeNull();
+    expect(from([on(YESTERDAY, settling(81, 7)), settling(81, 8)])).toBeNull();
+    expect(
+      from([on(dayBefore, settling(81, 6)), on(YESTERDAY, settling(81, 7))]),
+    ).toBeNull();
+    // Nothing to collapse from.
+    expect(from([settling(81, 7)])).toBeNull();
+  });
+
   it('holds a raw value of exactly 50 at a single number from day one', () => {
     // Nothing to resolve: there is no spread between 50 and 50. The state word
     // still says SETTLING, because the certainty claim has not changed.

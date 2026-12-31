@@ -1,15 +1,27 @@
 /**
- * TrackRow — one tone in the library.
+ * TrackRow — one tone in the library, as a card you play.
  *
- * Shows what the tone is FOR rather than how it works: the real frequencies
- * are still to be specified, and a number nobody has chosen yet would be
- * worse than no number. While a track is a synthesised stand-in it says so.
+ * Frequency first, because that is what separates one tone from another, then
+ * what it is for. While a track is a synthesised stand-in it says so.
  */
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, radius, spacing, typography } from '../../../theme';
-import { hp, touchHeight, wp } from '../../../utils/proportions';
-import type { SoundwaveTrack } from '../../../audio/soundwaveLibrary';
+import { StyleSheet, Text, View } from 'react-native';
+import { Card } from '../../../components/Card';
+import { Eyebrow } from '../../../components/Eyebrow';
+import {
+  colors,
+  radius,
+  spacing,
+  typography,
+  useSection,
+} from '../../../theme';
+import { useIsLargeType } from '../../../utils/largeType';
+import { hp, wp } from '../../../utils/proportions';
+import {
+  describeTone,
+  type SoundwaveTrack,
+} from '../../../audio/soundwaveLibrary';
+import { Frequency } from './Frequency';
 
 export type TrackRowProps = {
   track: SoundwaveTrack;
@@ -26,31 +38,38 @@ export function TrackRow({
   onPress,
   disabled,
 }: TrackRowProps) {
+  const section = useSection();
+  const stacked = useIsLargeType();
   const stateLabel = !isActive ? null : isPlaying ? 'Playing' : 'Paused';
 
   return (
-    <Pressable
+    <Card
       onPress={onPress}
       disabled={disabled}
-      accessibilityRole="button"
       accessibilityState={{ selected: isActive, disabled }}
       accessibilityLabel={
         stateLabel
-          ? `${track.title}, ${stateLabel}`
-          : `Play ${track.title}. ${track.description}`
+          ? `${track.title}, ${describeTone(track)}, ${stateLabel}`
+          : `Play ${track.title}, ${describeTone(track)}. ${track.description}`
       }
-      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+      style={[
+        styles.row,
+        stacked && styles.stacked,
+        isActive && { borderColor: section.ink },
+      ]}
     >
+      <Frequency track={track} size="sm" />
+
       <View style={styles.text}>
         <View style={styles.titleRow}>
           <Text
-            style={[styles.title, isActive && styles.titleActive]}
+            style={[styles.title, isActive && { color: section.ink }]}
             numberOfLines={2}
           >
             {track.title}
           </Text>
           {track.isPlaceholder ? (
-            <View style={styles.badge}>
+            <View style={[styles.badge, { borderColor: section.line }]}>
               <Text style={styles.badgeLabel}>Placeholder</Text>
             </View>
           ) : null}
@@ -60,10 +79,8 @@ export function TrackRow({
         </Text>
       </View>
 
-      {stateLabel ? (
-        <Text style={styles.state}>{stateLabel.toUpperCase()}</Text>
-      ) : null}
-    </Pressable>
+      {stateLabel ? <Eyebrow>{stateLabel}</Eyebrow> : null}
+    </Card>
   );
 }
 
@@ -72,20 +89,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    minHeight: touchHeight(62),
-    paddingVertical: hp(8),
+    // Always there, so a row does not grow when it becomes the active one.
+    borderWidth: 1,
+    borderColor: colors.transparent,
   },
-  rowPressed: {
-    opacity: 0.7,
+  stacked: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: spacing.sm,
   },
   text: {
-    flex: 1,
-    gap: hp(3),
+    flexGrow: 1,
+    flexShrink: 1,
+    gap: hp(spacing.xs),
   },
   titleRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
-    gap: spacing.sm,
+    columnGap: spacing.sm,
+    rowGap: hp(spacing.xs),
   },
   title: {
     color: colors.textPrimary,
@@ -94,16 +117,11 @@ const styles = StyleSheet.create({
     letterSpacing: typography.letterSpacing.tight,
     flexShrink: 1,
   },
-  titleActive: {
-    color: colors.accentText,
-  },
   badge: {
-    paddingHorizontal: wp(6),
-    paddingVertical: hp(2),
-    borderRadius: radius.sm,
-    backgroundColor: colors.surfaceSunken,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    paddingHorizontal: wp(spacing.sm),
+    paddingVertical: hp(spacing.xs),
+    borderRadius: radius.pill,
+    borderWidth: 1,
   },
   badgeLabel: {
     color: colors.textMuted,
@@ -113,11 +131,5 @@ const styles = StyleSheet.create({
   description: {
     color: colors.textMuted,
     fontSize: wp(typography.fontSize.micro),
-  },
-  state: {
-    color: colors.accent,
-    fontSize: wp(typography.fontSize.micro),
-    fontWeight: typography.fontWeight.semibold,
-    letterSpacing: typography.letterSpacing.wide,
   },
 });

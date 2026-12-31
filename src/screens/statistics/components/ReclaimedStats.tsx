@@ -16,12 +16,13 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Card } from '../../../components/Card';
-import { Eyebrow } from '../../../components/Eyebrow';
+import { Stat } from '../../../components/Stat';
 import { colors, spacing, typography } from '../../../theme';
 import {
   BLOCKING_PHASE,
   blockingCopy,
 } from '../../../features/blocking/blockingStatus';
+import { useIsLargeType } from '../../../utils/largeType';
 import { hp, wp } from '../../../utils/proportions';
 import { formatDurationMs } from '../../../utils/formatDuration';
 import type { ReclaimedAttempts, ReclaimedFocus } from '../statisticsViewModel';
@@ -37,6 +38,8 @@ export function ReclaimedStats({
   attempts,
   rangeDays,
 }: ReclaimedStatsProps) {
+  const stacked = useIsLargeType();
+
   const attemptsCaption = (() => {
     if (!attempts.hasComparison) {
       return `No comparison for the previous ${rangeDays} days yet`;
@@ -51,21 +54,27 @@ export function ReclaimedStats({
   })();
 
   // Down is better for blocked opens.
-  const attemptsColor = !attempts.hasComparison
-    ? colors.textMuted
-    : attempts.direction === 'down'
-    ? colors.trendUp
-    : attempts.direction === 'up'
-    ? colors.trendDown
-    : colors.textMuted;
+  const attemptsColor =
+    attempts.state === 'empty' && BLOCKING_PHASE === 'notBuilt'
+      ? // Blocking says so in amber wherever it appears.
+        colors.attentionText
+      : !attempts.hasComparison
+      ? colors.textMuted
+      : attempts.direction === 'down'
+      ? colors.trendUp
+      : attempts.direction === 'up'
+      ? colors.trendDown
+      : colors.textMuted;
 
   return (
-    <View style={styles.row}>
-      <Card style={styles.tile}>
-        <Eyebrow>Focus time</Eyebrow>
-        <Text style={styles.value}>
-          {focus.state === 'empty' ? '—' : formatDurationMs(focus.totalMs)}
-        </Text>
+    <View style={[styles.row, stacked && styles.stacked]}>
+      <Card style={stacked ? undefined : styles.tile}>
+        <Stat
+          label="Focus time"
+          value={
+            focus.state === 'empty' ? '—' : formatDurationMs(focus.totalMs)
+          }
+        />
         <Text style={styles.caption} numberOfLines={2}>
           {focus.state === 'empty'
             ? 'No sessions played yet'
@@ -75,11 +84,11 @@ export function ReclaimedStats({
         </Text>
       </Card>
 
-      <Card style={styles.tile}>
-        <Eyebrow>Blocked opens</Eyebrow>
-        <Text style={styles.value}>
-          {attempts.state === 'empty' ? '—' : String(attempts.count)}
-        </Text>
+      <Card style={stacked ? undefined : styles.tile}>
+        <Stat
+          label="Blocked opens"
+          value={attempts.state === 'empty' ? '—' : String(attempts.count)}
+        />
         <Text
           style={[styles.caption, { color: attemptsColor }]}
           numberOfLines={2}
@@ -98,22 +107,17 @@ export function ReclaimedStats({
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
-    gap: spacing.md,
+    gap: spacing.sm,
+  },
+  stacked: {
+    flexDirection: 'column',
   },
   tile: {
     flex: 1,
   },
-  value: {
-    color: colors.textPrimary,
-    fontSize: wp(typography.fontSize.h2),
-    fontWeight: typography.fontWeight.bold,
-    letterSpacing: typography.letterSpacing.tight,
-    marginTop: hp(6),
-    ...typography.tabularNums,
-  },
   caption: {
     color: colors.textMuted,
     fontSize: wp(typography.fontSize.micro),
-    marginTop: hp(4),
+    marginTop: hp(spacing.xs),
   },
 });

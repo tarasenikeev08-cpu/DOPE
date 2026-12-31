@@ -1,134 +1,123 @@
 /**
- * DOPE colour tokens — the revised direction.
- *
- * Warm charcoal, not pure black. Two state hues instead of one accent: ochre
- * for the good state, terracotta for attention, from separate hue families so
- * they cannot be mistaken for each other.
+ * DOPE colour tokens — high chroma on true black.
  *
  * ══════════════════════════════════════════════════════════════════════════
- * THE -text SUFFIX
+ * THREE KINDS OF COLOUR, AND ONLY ONE OF THEM CARRIES MEANING
  * ══════════════════════════════════════════════════════════════════════════
- * Every state hue is named `…Text`. The app uses these as INK and nothing
- * else today. The suffix is load-bearing: it stops someone reaching for a
- * text value as a background, which is the exact bug the accent/accentFill
- * split had to fix once already. When a filled control eventually appears it
- * gets its own `…Fill` token, with the label colour stated beside it.
+ *   SECTION hue   where you are. Fuchsia, lime, cyan, rose. It colours the
+ *                 surface: labels, controls, the active tab and a barely-there
+ *                 card tint. See sections.ts.
+ *   STATE hue     what is true. Amber for attention and blocking, steel for
+ *                 settling. Global: it is the same on every screen and always
+ *                 wins over the section hue.
+ *   NEUTRAL ink   everything you read.
  *
- * (The spec writes these hyphenated — `accent-text`. Camel-cased here because
- * a hyphenated key would need quoting at every call site in StyleSheet.)
+ * State colours live here and section colours live in sections.ts so that a
+ * component cannot pick up a state colour by asking what section it is in.
  *
  * ══════════════════════════════════════════════════════════════════════════
- * MEASURED, AND FOUR VALUES LIFTED
+ * INK AND FILL
  * ══════════════════════════════════════════════════════════════════════════
- * Every pair was measured against base #141211 before being written down.
- * Four failed and were lifted by the minimum needed, keeping the hue:
+ * `…Text` is a colour used as ink. `…Fill` is a colour used as a surface, and
+ * its label is always `onFill`, which is near-black. White on these fills
+ * measures 1.5 to 3.5:1 and must never appear.
  *
- *   text muted    #6F6862 -> #847B74   3.41 -> 4.51   body text, 1.4.3
- *   tab inactive  #5F5952 -> #847C72   2.70 -> 4.54   9px label, 1.4.3
- *   inactive mark #3A3632 -> #676058   1.56 -> 3.02   routine slot, 1.4.11
- *   range dash    #565E62 -> #5A6266   2.82 -> 3.00   glyph, 1.4.11
- *
- * The dividers are deliberately NOT lifted: at 1.26 they are decorative
- * separation, not component boundaries, and raising them would turn
- * hairlines into outlines.
+ * ══════════════════════════════════════════════════════════════════════════
+ * MEASURED
+ * ══════════════════════════════════════════════════════════════════════════
+ * Ratios below are against #000000, then against the worst surface the token
+ * can sit on, which is a pressed card in the Sound section. contrast.test.ts
+ * holds every pair.
  */
 const palette = {
-  /** App background — warm charcoal, not pure black. */
-  base: '#141211',
-  /** 0.5px hairlines between rows. Decorative; exempt from 1.4.11. */
-  divider: '#2A2724',
-  /**
-   * Unfilled routine silhouettes. Lifted from the spec's #3A3632, which
-   * measured 1.56:1 — the user could not see how many slots remained.
-   */
-  inactiveMark: '#676058',
+  /** True black. This is what makes the colour read as emitted light. */
+  black: '#000000',
+  /** Label ink on any saturated fill. Near-black, never white. */
+  nearBlack: '#0A0A0A',
 
-  // ── State hues: two families, never confusable ──────────────────────────
-  /** Settled score, HOLDING, filled routine marks. 8.12:1 as ink. */
-  ochre: '#D9A05B',
-  /** Settling score, SETTLING. 7.33:1. */
-  slate: '#94A5AC',
-  /** The range dash. Lifted from #565E62 (2.82) to clear the glyph floor. */
-  slateDim: '#5A6266',
-  /** Blocking status and attention states. A separate hue family from ochre. */
-  terracotta: '#C47A5C',
+  // ── Home. The most saturated hue in the app, and nothing else gets it ───
+  fuchsia: '#D946EF', // 6.07
+  fuchsiaHigh: '#F5D0FE', // 15.34 — the hot centre of the arc
+  fuchsiaNumeral: '#FAE8FF', // 18.05
 
-  // ── Ink ramp ────────────────────────────────────────────────────────────
-  textPrimary: '#E6DED6', // 14.04
-  textValue: '#DDD6CE', // 12.97 — row values
-  textBody: '#C4BCB4', // 9.96 — nudge line, first clause
-  textLabel: '#8B837B', // 5.01 — row labels
-  /** Secondary clause, empty values, meta. Lifted from #6F6862 (3.41). */
-  textMuted: '#847B74', // 4.51
-  /** Inactive tab at 9px. Lifted from #5F5952 (2.70). */
-  tabInactive: '#847C72', // 4.54
+  // ── Section hues. Each has less chroma than fuchsia (OKLCH, in brackets) ─
+  // fuchsia is 0.259.
+  lime: '#A3E635', // 13.93 (0.207)
+  cyan: '#22D3EE', // 11.62 (0.134)
+  rose: '#FDA4AF', // 11.11 (0.106)
+
+  // ── States ──────────────────────────────────────────────────────────────
+  amber: '#FBBF24', // 12.58
+  steel: '#94A3B8', // 8.19
+
+  // ── Neutral ink ─────────────────────────────────────────────────────────
+  grey50: '#F4F4F5', // 19.11 / 15.41
+  grey200: '#D4D4D8', // 14.21 / 11.46
+  grey300: '#B4B4BD', // 10.20 / 8.23
+  grey400: '#A1A1AA', // 8.19 / 6.61
+  grey450: '#93939D', // 6.90 — 9px tab labels, 6.05 on the tab bar
+  grey500: '#8A8A94', // 6.14 / 4.96 — the dimmest ink that is allowed to be text
+  /** Marks only, never text: 3.93 / 3.17. */
+  grey600: '#6A6A74',
+
+  // ── Surfaces and hairlines ──────────────────────────────────────────────
+  /** The unlit part of a gauge. Decorative: the number says the same thing. */
+  unlit: '#26262B',
+  hairline: '#2C2C31',
+  /** The floating tab bar. */
+  bar: '#141416',
 } as const;
 
 export const colors = {
-  // ── Surfaces ────────────────────────────────────────────────────────────
-  // The spec declares no surface token: the direction is flat base with
-  // hairline separation, so every surface IS the base. Pressed and selected
-  // states use opacity and ink, never a lifted panel — a lifted panel also
-  // measured worse for muted text (4.51 -> 4.23 at one step up).
-  background: palette.base,
-  surface: palette.base,
-  surfaceSunken: palette.base,
-  surfaceElevated: palette.base,
+  background: palette.black,
+  /** The floating tab bar's own surface. */
+  tabBar: palette.bar,
 
-  border: palette.divider,
-  borderStrong: palette.inactiveMark,
-  divider: palette.divider,
+  border: palette.hairline,
+  /** An outline that has to be seen: an unchecked box, a ghost button. */
+  borderStrong: palette.grey600,
 
   // ── Ink ─────────────────────────────────────────────────────────────────
-  textPrimary: palette.textPrimary,
-  textValue: palette.textValue,
-  /** Body copy. The old `textSecondary`, renamed to the spec's word. */
-  textSecondary: palette.textBody,
-  textBody: palette.textBody,
-  textLabel: palette.textLabel,
-  textMuted: palette.textMuted,
+  textPrimary: palette.grey50,
+  textValue: palette.grey200,
+  textSecondary: palette.grey300,
+  textLabel: palette.grey400,
+  textMuted: palette.grey500,
 
-  // ── State inks ──────────────────────────────────────────────────────────
-  /** Ochre as INK: the settled score, HOLDING, filled marks. */
-  accentText: palette.ochre,
-  /** Slate as INK: the settling range and the SETTLING word. */
-  settlingText: palette.slate,
-  /** The dash between the two range numbers. Dimmer than the numerals. */
-  settlingDashText: palette.slateDim,
-  /** Terracotta as INK: blocking status and attention. */
-  blockingText: palette.terracotta,
+  // ── The score ───────────────────────────────────────────────────────────
+  /** The lit arc AND the state word under it. Always the same value. */
+  scoreArc: palette.fuchsia,
+  /** The hot line along the middle of the arc. Its opacity is the light. */
+  scoreArcHigh: palette.fuchsiaHigh,
+  scoreNumeral: palette.fuchsiaNumeral,
+  /** The part of the gauge nothing has reached. */
+  gaugeTrack: palette.unlit,
 
-  // ── Fills, with their mandatory label colour ────────────────────────────
-  // White on ochre measures 2.30:1 and must never appear. Dark on ochre is
-  // 8.12:1. Any future ochre fill uses `onAccentFill` for its label.
-  accentFill: palette.ochre,
-  onAccentFill: palette.base,
-  blockingFill: palette.terracotta,
-  onBlockingFill: palette.base,
+  // ── States. Global, and they override the section hue ───────────────────
+  /** Settling: the band, the range and the word. */
+  settlingText: palette.steel,
+  /** Blocking, and anything else that wants attention. */
+  attentionText: palette.amber,
+  attentionFill: palette.amber,
+  /**
+   * Errors and destructive actions. Amber, not a new red: a red would sit
+   * between Journal's rose and Home's fuchsia and belong to neither.
+   */
+  danger: palette.amber,
 
-  // ── Component aliases ───────────────────────────────────────────────────
-  accent: palette.ochre,
-  statusActive: palette.ochre,
-  statusIdle: palette.textLabel,
-  warning: palette.terracotta,
-  danger: palette.terracotta,
-  success: palette.ochre,
-  info: palette.slate,
+  // ── Trend ───────────────────────────────────────────────────────────────
+  trendUp: palette.fuchsia,
+  trendDown: palette.amber,
+  trendFlat: palette.grey400,
 
-  tabActive: palette.textPrimary,
-  tabInactive: palette.tabInactive,
+  // ── Progress. The filled mark is the section's own hue ──────────────────
+  progressTrack: palette.grey600,
+  progressTrackRecorded: palette.grey400,
 
-  trendBar: palette.inactiveMark,
-  trendBarCurrent: palette.ochre,
-  trendUp: palette.ochre,
-  trendDown: palette.terracotta,
-  trendFlat: palette.textLabel,
+  /** The label on ANY saturated fill. */
+  onFill: palette.nearBlack,
 
-  progressTrack: palette.inactiveMark,
-  progressTrackRecorded: palette.textLabel,
-  progressFill: palette.ochre,
-
-  textOnAccent: palette.base,
+  tabInactive: palette.grey450,
   transparent: 'transparent',
 } as const;
 

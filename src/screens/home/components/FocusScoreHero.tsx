@@ -1,58 +1,40 @@
 /**
  * FocusScoreHero — the spine of the app.
  *
- * Hierarchy is carried almost entirely by scale: one very large numeral in a
- * hairline weight, with everything around it deliberately quiet. Not a card —
- * the hero sits directly on the background so it reads as the page's subject
- * rather than one item among several.
+ * The arc, with the number and the state word inside it. It is the one thing on
+ * the screen that is lit, and it is not in a card: everything else sits in a
+ * surface, and this is a light source.
  *
  * ══════════════════════════════════════════════════════════════════════════
  * TWO STATES, AND THEY SAY DIFFERENT THINGS
  * ══════════════════════════════════════════════════════════════════════════
+ *   SETTLED   a filled fuchsia arc, one number, HOLDING. One number, stated
+ *             plainly, because the data supports one number.
  *
- *   SETTLED   a single ochre numeral, HOLDING beneath, "Focus index · of 100".
- *             One number, stated plainly, because the data supports one number.
+ *   SETTLING  a short steel band and a range, SETTLING, and the days of data it
+ *             rests on. The engine is still pulling the reading toward 50 and
+ *             the settled value is somewhere between what is shown and what the
+ *             inputs say.
  *
- *   SETTLING  a RANGE in slate with a dimmer dash, SETTLING beneath, and the
- *             days of data it rests on. Two numbers, because two numbers are
- *             what is true: the engine is still pulling the reading toward 50
- *             and the settled value is somewhere between what is shown and
- *             what the inputs say.
- *
- * The range is NOT a fixed ± spread. It comes from the warm-up arithmetic —
- * see `scoreRange` in homeViewModel. It narrows a little every day and closes
- * on day seven because the two endpoints become the same number, which is why
- * the collapse needs no staging.
+ * The range is NOT a fixed ± spread. It comes from the warm-up arithmetic, so it
+ * is not centred on anything and closes on day seven by itself. See
+ * scoring/settling.ts.
  *
  * Warm-up is never framed as a task. No progress bar, no percentage complete,
  * no "3 of 7 days". It is a statement about certainty, not a chore list.
- *
- * ══════════════════════════════════════════════════════════════════════════
- * THE COLLAPSE
- * ══════════════════════════════════════════════════════════════════════════
- * The range closing into one number is the moment the score becomes a claim,
- * so it is animated rather than swapped. Two things trigger it:
- *
- *   1. The transition happening while this screen is mounted (rare: it needs a
- *      recompute to land mid-session on exactly the right day).
- *   2. The first paint on the collapse day itself — `daysOfData` equal to
- *      WARM_UP_DAYS is precisely when `warmUpFactor` first reaches 1.
- *
- * (2) is how a user actually meets it, since they will have closed the app
- * since yesterday. It costs no new storage, at the price of replaying if they
- * reopen the app several times that day — which reads as the hero settling
- * into place, not as a cutscene, and only ever happens on day seven.
- *
- * Opacity and transform only, so it runs on the native driver and cannot
- * stutter the scroll.
  */
-import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import React from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { Eyebrow } from '../../../components/Eyebrow';
-import { colors, radius, spacing, typography } from '../../../theme';
-import { WARM_UP_DAYS } from '../../../scoring/focusScore';
+import { ScoreGauge, type GaugeReading } from '../../../components/gauge';
+import {
+  colors,
+  radius,
+  spacing,
+  typography,
+  useSection,
+} from '../../../theme';
 import { hp, wp } from '../../../utils/proportions';
-import { prefersReducedMotion } from '../../../utils/reduceMotion';
 import type { HomeFocusScore, TrendDirection } from '../homeViewModel';
 import { TrendSparkline } from './TrendSparkline';
 
@@ -67,9 +49,6 @@ const TREND_COLOR: Record<TrendDirection, string> = {
   down: colors.trendDown,
   flat: colors.trendFlat,
 };
-
-/** Long enough to register as a resolution, short enough not to be a wait. */
-const COLLAPSE_MS = 520;
 
 type FocusScoreHeroProps = {
   focus: HomeFocusScore;
@@ -105,62 +84,25 @@ function describeState(focus: HomeFocusScore): string {
   }`;
 }
 
+function gaugeReading(focus: HomeFocusScore): GaugeReading {
+  if (focus.score === null) {
+    return { state: 'none' };
+  }
+  return focus.isWarmingUp
+    ? { state: 'settling', score: focus.score, range: focus.scoreRange }
+    : { state: 'settled', score: focus.score };
+}
+
 export function FocusScoreHero({ focus }: FocusScoreHeroProps) {
-  const {
-    score,
-    trend,
-    sparkline,
-    rangeLabel,
-    footnote,
-    isWarmingUp,
-    scoreRange,
-    daysOfData,
-  } = focus;
-
-  const showRange =
-    isWarmingUp && scoreRange !== null && scoreRange.low !== scoreRange.high;
-
-  // Settled, and settled TODAY — the one day the collapse belongs to.
-  const isCollapseDay = !isWarmingUp && daysOfData === WARM_UP_DAYS;
-  const wasSettling = useRef(showRange);
-  const collapse = useRef(new Animated.Value(isCollapseDay ? 0 : 1)).current;
-
-  useEffect(() => {
-    const justCollapsed = wasSettling.current && !showRange;
-    wasSettling.current = showRange;
-    if ((!justCollapsed && !isCollapseDay) || prefersReducedMotion()) {
-      collapse.setValue(1);
-      return;
-    }
-    collapse.setValue(0);
-    Animated.timing(collapse, {
-      toValue: 1,
-      duration: COLLAPSE_MS,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    }).start();
-  }, [showRange, isCollapseDay, collapse]);
-
-  const collapseStyle = {
-    opacity: collapse,
-    transform: [
-      {
-        // Arrives from very slightly wide, as though the two numbers closed
-        // into it. 1.04 -> 1.00; anything larger reads as a bounce.
-        scaleX: collapse.interpolate({
-          inputRange: [0, 1],
-          outputRange: [1.04, 1],
-        }),
-      },
-    ],
-  };
+  const section = useSection();
+  const { trend, sparkline, rangeLabel, footnote, settledFrom } = focus;
 
   return (
     <View accessible accessibilityLabel={describeState(focus)}>
       <View style={styles.labelRow}>
         <Eyebrow>Focus score</Eyebrow>
         {trend ? (
-          <View style={styles.trendChip}>
+          <View style={[styles.trendChip, { backgroundColor: section.card }]}>
             <Text
               style={[
                 styles.trendGlyph,
@@ -182,60 +124,10 @@ export function FocusScoreHero({ focus }: FocusScoreHeroProps) {
         ) : null}
       </View>
 
-      {/*
-        Dynamic Type is honoured but capped. The numeral is 98pt at the
-        reference size; an unbounded multiplier would push the rest of the
-        screen off the bottom. The value is also in the group's
-        accessibilityLabel, so it is never size-dependent.
-      */}
-      {/*
-        ONE SLOT, BOTH STATES. Both are set at 98pt, but the range may shrink
-        to fit its line. The slot reserves the full height and bottom-aligns
-        its contents, so the state word and every row below it stay put when
-        the range closes into one number.
-
-        minHeight, not height: large Dynamic Type must be able to grow it.
-      */}
-      <View style={styles.numeralSlot}>
-        {showRange && scoreRange ? (
-          // One line of text, so that "88–100" at a large type size shrinks to
-          // fit as a whole instead of pushing a number off the screen.
-          <Text
-            style={[styles.numeral, styles.numeralSettling]}
-            testID="hero-range"
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            maxFontSizeMultiplier={1.3}
-          >
-            {String(scoreRange.low)}
-            <Text style={styles.rangeDash}>–</Text>
-            {String(scoreRange.high)}
-          </Text>
-        ) : (
-          <Animated.View style={collapseStyle} testID="hero-numeral">
-            <Text
-              style={[
-                styles.numeral,
-                isWarmingUp ? styles.numeralSettling : null,
-              ]}
-              maxFontSizeMultiplier={1.3}
-            >
-              {score === null ? '--' : String(score)}
-            </Text>
-          </Animated.View>
-        )}
-      </View>
-
-      <Text
-        style={[styles.state, isWarmingUp ? styles.stateSettling : null]}
-        maxFontSizeMultiplier={1.6}
-      >
-        {score === null ? 'NO READING' : isWarmingUp ? 'SETTLING' : 'HOLDING'}
-      </Text>
+      <ScoreGauge reading={gaugeReading(focus)} settlingFrom={settledFrom} />
 
       <Text style={styles.meta}>{rangeLabel}</Text>
-
-      {footnote ? <Text style={styles.settlingNote}>{footnote}</Text> : null}
+      {footnote ? <Text style={styles.footnote}>{footnote}</Text> : null}
 
       <View style={styles.sparklineBlock}>
         <TrendSparkline points={sparkline} />
@@ -249,19 +141,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    columnGap: wp(spacing.md),
+    // The chip comes and goes; the arc should not move when it does.
+    minHeight: hp(spacing.lg),
   },
   trendChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
     borderRadius: radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    paddingHorizontal: wp(10),
-    paddingVertical: hp(5),
+    paddingHorizontal: wp(spacing.sm),
+    paddingVertical: hp(spacing.xs),
   },
   trendGlyph: {
-    fontSize: wp(9),
+    fontSize: wp(typography.fontSize.tab),
   },
   trendDelta: {
     fontSize: wp(typography.fontSize.caption),
@@ -272,52 +166,18 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: wp(typography.fontSize.micro),
   },
-  /** Reserves the settled numeral's height for both states. */
-  numeralSlot: {
-    minHeight: wp(typography.fontSize.hero) * 1.02,
-    justifyContent: 'flex-end',
-    marginTop: hp(2),
-  },
-  numeral: {
-    color: colors.accentText,
-    fontSize: wp(typography.fontSize.hero),
-    // Explicit lineHeight: the default leaves a large gap under a numeral this
-    // size and the hero would float away from the state word.
-    lineHeight: wp(typography.fontSize.hero) * 1.02,
-    fontWeight: typography.fontWeight.thin,
-    letterSpacing: typography.letterSpacing.hero,
-    ...typography.tabularNums,
-  },
-  /** A settled-looking single number that is still settling (raw value ≈ 50). */
-  numeralSettling: {
-    color: colors.settlingText,
-  },
-  /** Dimmer than the numerals: it joins them, it is not one of them. */
-  rangeDash: {
-    color: colors.settlingDashText,
-  },
-  state: {
-    color: colors.accentText,
-    fontSize: wp(typography.fontSize.state),
-    fontWeight: typography.fontWeight.medium,
-    letterSpacing: typography.letterSpacing.state,
-    marginTop: hp(6),
-  },
-  stateSettling: {
-    color: colors.settlingText,
-  },
   meta: {
     color: colors.textLabel,
     fontSize: wp(typography.fontSize.micro),
-    letterSpacing: typography.letterSpacing.label,
-    marginTop: hp(6),
+    textAlign: 'center',
   },
-  settlingNote: {
+  footnote: {
     color: colors.textMuted,
     fontSize: wp(typography.fontSize.micro),
-    marginTop: hp(4),
+    textAlign: 'center',
+    marginTop: hp(spacing.xs),
   },
   sparklineBlock: {
-    marginTop: hp(14),
+    marginTop: hp(spacing.md),
   },
 });

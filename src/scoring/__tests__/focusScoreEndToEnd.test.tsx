@@ -310,9 +310,7 @@ describe('Focus Score, end to end through the app', () => {
     // And Home is showing it rather than the empty state.
     const todayScore = stored[stored.length - 1].score;
     // Settled or settling, the hero must be naming the stored score.
-    expect(heroLabel(root)).toMatch(
-      new RegExp(`\\b${todayScore}\\b`),
-    );
+    expect(heroLabel(root)).toMatch(new RegExp(`\\b${todayScore}\\b`));
     expect(textOf(root)).toContain(String(todayScore));
     expect(heroLabel(root)).not.toBe('Focus score not calculated yet');
   });

@@ -39,6 +39,7 @@ import { useDayFocusEffect } from '../../utils/useDayFocusEffect';
 import { Screen } from '../../components/layout/Screen';
 import { ScreenHeader } from '../../components/layout/ScreenHeader';
 import { Button } from '../../components/Button';
+import { Card } from '../../components/Card';
 import { Eyebrow } from '../../components/Eyebrow';
 import { useDataLayer } from '../../data/DataProvider';
 import { useFocusScoreSync } from '../../scoring/FocusScoreSync';
@@ -52,8 +53,9 @@ import type { DataLayer } from '../../data';
 import type { JournalEntry } from '../../data/models';
 import type { LocalDate } from '../../data/time/localDay';
 import { getPlaybackController } from '../../audio/playbackController';
-import { colors, radius, spacing, typography } from '../../theme';
-import { hp, wp } from '../../utils/proportions';
+import { colors, radius, spacing, typography, sections } from '../../theme';
+import { useTabBarClearance } from '../../navigation/tabBarMetrics';
+import { hp, touchHeight, wp } from '../../utils/proportions';
 import { formatLocalDateLabel } from '../../utils/formatDate';
 import { RatingSlider } from './components/RatingSlider';
 import { TriggerTags } from './components/TriggerTags';
@@ -103,6 +105,7 @@ export function JournalScreen() {
     saved: null,
     form: EMPTY_FORM,
   }));
+  const clearance = useTabBarClearance();
   const [noteCutShort, setNoteCutShort] = useState(false);
   const [scrollEnabled, setScrollEnabled] = useState(true);
 
@@ -265,7 +268,7 @@ export function JournalScreen() {
   })();
 
   return (
-    <Screen edges={['top', 'left', 'right']}>
+    <Screen section="journal" edges={['top', 'left', 'right']}>
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -279,7 +282,10 @@ export function JournalScreen() {
         */}
         <ScrollView
           style={styles.flex}
-          contentContainerStyle={styles.scroll}
+          contentContainerStyle={[
+            styles.scroll,
+            { paddingBottom: clearance + spacing.sm },
+          ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           scrollEnabled={scrollEnabled}
@@ -335,7 +341,7 @@ export function JournalScreen() {
               disabled={status !== 'ready' || busy}
             />
 
-            <View>
+            <Card>
               <View style={styles.noteLabelRow}>
                 <Eyebrow>Note</Eyebrow>
                 <Text style={styles.optional}>Optional</Text>
@@ -378,7 +384,7 @@ export function JournalScreen() {
                   you said was left out.
                 </Text>
               ) : null}
-            </View>
+            </Card>
           </View>
 
           {/*
@@ -469,11 +475,13 @@ const styles = StyleSheet.create({
     color: colors.danger,
   },
   fields: {
-    gap: hp(16),
-    marginTop: hp(6),
+    gap: spacing.sm,
+    marginTop: hp(spacing.sm),
   },
   noteLabelRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: spacing.md,
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: spacing.sm,
@@ -489,25 +497,24 @@ const styles = StyleSheet.create({
     lineHeight: wp(typography.fontSize.micro) * typography.lineHeight.normal,
   },
   noteInput: {
-    minHeight: hp(48),
-    backgroundColor: colors.surface,
+    minHeight: touchHeight(48),
+    backgroundColor: colors.background,
     borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    paddingHorizontal: wp(14),
-    paddingVertical: hp(12),
+    borderWidth: 1,
+    borderColor: sections.journal.line,
+    paddingHorizontal: wp(spacing.md),
+    paddingVertical: hp(spacing.sm),
     color: colors.textPrimary,
     fontSize: wp(typography.fontSize.label),
   },
   gap: {
     flex: 1,
-    minHeight: hp(12),
+    minHeight: hp(spacing.md),
   },
   actions: {
     gap: spacing.xs,
-    paddingBottom: hp(10),
   },
   actionPlaceholder: {
-    minHeight: hp(44),
+    minHeight: touchHeight(44),
   },
 });

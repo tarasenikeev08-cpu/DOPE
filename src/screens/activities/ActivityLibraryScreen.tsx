@@ -35,7 +35,7 @@ export function ActivityLibraryScreen() {
 
   return (
     // No 'top' edge: the stack header already clears the status bar.
-    <Screen edges={['left', 'right', 'bottom']}>
+    <Screen section="journal" edges={['left', 'right', 'bottom']}>
       {/* THE single flex region */}
       <View style={styles.body}>
         <ScrollView
@@ -102,12 +102,12 @@ export function ActivityLibraryScreen() {
 const styles = StyleSheet.create({
   body: {
     flex: 1,
-    minHeight: hp(12),
+    minHeight: hp(spacing.md),
   },
   scroll: {
     paddingTop: spacing.md,
-    paddingBottom: hp(32),
-    gap: spacing.xl,
+    paddingBottom: hp(spacing.xl),
+    gap: spacing.lg,
   },
   lede: {
     color: colors.textSecondary,

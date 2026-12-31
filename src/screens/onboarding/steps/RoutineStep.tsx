@@ -6,17 +6,18 @@
  * Fully skippable.
  */
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { OnboardingStepLayout } from '../components/OnboardingStepLayout';
 import { Card } from '../../../components/Card';
+import { CheckMark } from '../../../components/CheckMark';
 import { useDataLayer } from '../../../data/DataProvider';
 import { STARTER_BLOCKS } from '../onboardingContent';
 import { applyStarterRoutine } from '../applyStarterRoutine';
 import { OnboardingRoutes } from '../../../navigation/routes';
 import type { OnboardingNavigationProp } from '../../../navigation/types';
-import { colors, radius, spacing, typography } from '../../../theme';
-import { hp, touchHeight, wp } from '../../../utils/proportions';
+import { colors, spacing, typography } from '../../../theme';
+import { hp, wp } from '../../../utils/proportions';
 import { formatTimeWindow } from '../../../utils/formatTime';
 import { useStepSave } from '../useStepSave';
 
@@ -84,93 +85,58 @@ export function RoutineStep() {
       onSkip={goNext}
       onBack={() => navigation.goBack()}
     >
-      <Card style={styles.list}>
-        {STARTER_BLOCKS.map((block, index) => {
+      <View style={styles.list}>
+        {STARTER_BLOCKS.map(block => {
           const isSelected = selected.includes(block.id);
           const exists = alreadyHave.includes(block.id);
           return (
-            <View key={block.id}>
-              {index > 0 ? <View style={styles.divider} /> : null}
-              <Pressable
-                onPress={() => toggle(block.id)}
-                disabled={busy}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: isSelected, disabled: busy }}
-                accessibilityLabel={`${block.input.label}, ${formatTimeWindow(
-                  block.input.startMinute,
-                  block.input.endMinute,
-                )}`}
-                style={({ pressed }) => [
-                  styles.row,
-                  pressed && styles.rowPressed,
-                ]}
-              >
-                <View style={[styles.box, isSelected && styles.boxChecked]}>
-                  {isSelected ? <Text style={styles.check}>✓</Text> : null}
-                </View>
-                <View style={styles.text}>
-                  <Text style={styles.label} numberOfLines={2}>
-                    {block.input.label}
-                  </Text>
-                  <Text style={styles.meta} numberOfLines={2}>
-                    {`${formatTimeWindow(
-                      block.input.startMinute,
-                      block.input.endMinute,
-                    )} · ${block.summary}`}
-                  </Text>
-                  {exists ? (
-                    <Text style={styles.exists}>Already in your routine</Text>
-                  ) : null}
-                </View>
-              </Pressable>
-            </View>
+            <Card
+              key={block.id}
+              onPress={() => toggle(block.id)}
+              disabled={busy}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: isSelected, disabled: busy }}
+              accessibilityLabel={`${block.input.label}, ${formatTimeWindow(
+                block.input.startMinute,
+                block.input.endMinute,
+              )}`}
+              style={styles.row}
+            >
+              <CheckMark checked={isSelected} />
+              <View style={styles.text}>
+                <Text style={styles.label} numberOfLines={2}>
+                  {block.input.label}
+                </Text>
+                <Text style={styles.meta} numberOfLines={2}>
+                  {`${formatTimeWindow(
+                    block.input.startMinute,
+                    block.input.endMinute,
+                  )} · ${block.summary}`}
+                </Text>
+                {exists ? (
+                  <Text style={styles.exists}>Already in your routine</Text>
+                ) : null}
+              </View>
+            </Card>
           );
         })}
-      </Card>
+      </View>
     </OnboardingStepLayout>
   );
 }
 
 const styles = StyleSheet.create({
   list: {
-    paddingVertical: hp(4),
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.border,
+    gap: spacing.sm,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    minHeight: touchHeight(64),
-    paddingVertical: hp(8),
-  },
-  rowPressed: {
-    opacity: 0.7,
-  },
-  box: {
-    width: wp(26),
-    height: wp(26),
-    borderRadius: radius.sm,
-    borderWidth: 1.5,
-    borderColor: colors.borderStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  boxChecked: {
-    backgroundColor: colors.accentFill,
-    borderColor: colors.accent,
-  },
-  check: {
-    color: colors.textOnAccent,
-    fontSize: wp(15),
-    fontWeight: typography.fontWeight.bold,
-    lineHeight: wp(15) * typography.lineHeight.tight,
   },
   text: {
     flex: 1,
-    gap: hp(2),
+    gap: hp(spacing.xs),
   },
   label: {
     color: colors.textPrimary,

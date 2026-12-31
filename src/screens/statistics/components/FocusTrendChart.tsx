@@ -16,23 +16,31 @@
  */
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, radius, spacing, typography } from '../../../theme';
+import { scoreOpacity } from '../../../components/scoreBars';
+import {
+  colors,
+  radius,
+  spacing,
+  typography,
+  useSection,
+} from '../../../theme';
 import { hp, wp } from '../../../utils/proportions';
 import { formatLocalDateShort } from '../../../utils/formatDate';
 import { FOCUS_SCORE_MAX, type TrendSlot } from '../statisticsViewModel';
 
 const CHART_HEIGHT = hp(116);
 /** Keeps a very low score visible instead of collapsing it to nothing. */
-const MIN_BAR_HEIGHT = hp(2);
+const MIN_BAR_HEIGHT = hp(spacing.xs);
 
-function gapFor(count: number): number {
+/** Chunky at a week, and still separate bars at ninety days. */
+function barShape(count: number): { gap: number; borderRadius: number } {
   if (count <= 7) {
-    return wp(6);
+    return { gap: wp(spacing.sm), borderRadius: radius.sm };
   }
   if (count <= 31) {
-    return wp(3);
+    return { gap: 2, borderRadius: radius.xs };
   }
-  return wp(1);
+  return { gap: 1, borderRadius: radius.xs / 2 };
 }
 
 export type FocusTrendChartProps = {
@@ -87,7 +95,9 @@ export function describeTrend(
 }
 
 export function FocusTrendChart({ slots, average }: FocusTrendChartProps) {
-  const gap = gapFor(slots.length);
+  const section = useSection();
+  const { gap, borderRadius } = barShape(slots.length);
+  const scores = slots.map(slot => slot.score);
   const first = slots[0];
   const last = slots[slots.length - 1];
 
@@ -117,6 +127,7 @@ export function FocusTrendChart({ slots, average }: FocusTrendChartProps) {
               1,
               Math.max(0, slot.score / FOCUS_SCORE_MAX),
             );
+            const ink = slot.isSettling ? colors.settlingText : section.ink;
             return (
               <View key={slot.localDate} style={styles.slot}>
                 <View
@@ -125,18 +136,21 @@ export function FocusTrendChart({ slots, average }: FocusTrendChartProps) {
                     styles.bar,
                     {
                       height: `${ratio * 100}%`,
-                      backgroundColor: slot.isLatest
-                        ? colors.trendBarCurrent
-                        : colors.trendBar,
+                      borderRadius,
+                      backgroundColor: ink,
+                      // Against the best day shown, so there is always one bar
+                      // at full brightness. Height still reads from zero.
+                      opacity: scoreOpacity(slot.score, scores),
                     },
                   ]}
                 />
                 {/*
-                  Same second channel as the Home sparkline: hue separated
-                  the latest bar from the rest by only 1.46:1 in greyscale.
-                  The underline marks it by position instead.
+                  Same second channel as the Home sparkline: brightness says
+                  which day was best, so the underline says which is latest.
                 */}
-                {slot.isLatest ? <View style={styles.latestMark} /> : null}
+                {slot.isLatest ? (
+                  <View style={[styles.latestMark, { backgroundColor: ink }]} />
+                ) : null}
               </View>
             );
           })}
@@ -174,10 +188,9 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
-    bottom: -hp(4),
-    height: hp(2),
+    bottom: -hp(spacing.sm),
+    height: wp(3),
     borderRadius: radius.pill,
-    backgroundColor: colors.trendBarCurrent,
   },
   plot: {
     justifyContent: 'flex-end',
@@ -195,24 +208,24 @@ const styles = StyleSheet.create({
   bar: {
     width: '100%',
     minHeight: MIN_BAR_HEIGHT,
-    borderRadius: radius.sm / 4,
   },
   missing: {
     width: '100%',
-    height: StyleSheet.hairlineWidth,
+    height: wp(2),
+    borderRadius: radius.pill,
     backgroundColor: colors.border,
   },
   averageLine: {
     position: 'absolute',
     left: 0,
     right: 0,
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.borderStrong,
+    height: StyleSheet.hairlineWidth * 2,
+    backgroundColor: colors.textMuted,
   },
   axis: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: spacing.sm,
+    marginTop: spacing.md,
   },
   axisLabel: {
     color: colors.textMuted,

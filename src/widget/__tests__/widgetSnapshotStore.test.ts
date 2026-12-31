@@ -17,6 +17,7 @@ import {
   publishWidgetSnapshot,
   readWidgetSnapshotInputs,
 } from '../widgetSnapshotStore';
+import { settlingRange } from '../../scoring/settling';
 import { WIDGET_SNAPSHOT_VERSION } from '../widgetSnapshot';
 
 type Modules = Record<string, unknown>;
@@ -175,6 +176,22 @@ describe('the widget snapshot writer', () => {
 
       const inputs = await readWidgetSnapshotInputs(harness.data);
       expect(inputs.isProvisional).toBe(true);
+    });
+
+    it('takes the range from the same warm-up arithmetic Home uses', async () => {
+      const saved = await harness.data.focusScores.save({
+        score: 53,
+        breakdown: {
+          rawValue: 80,
+          warmUpFactor: 0.143,
+          breadthFactor: 0.7,
+          daysOfData: 1,
+        },
+      });
+
+      const inputs = await readWidgetSnapshotInputs(harness.data);
+      expect(inputs.range).toEqual(settlingRange(saved));
+      expect(inputs.range).toEqual({ low: 53, high: 71 });
     });
 
     it('agrees with Home for someone with only one kind of input', async () => {

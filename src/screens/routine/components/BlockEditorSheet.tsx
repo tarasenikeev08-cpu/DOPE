@@ -20,8 +20,15 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../../../components/Button';
 import { Eyebrow } from '../../../components/Eyebrow';
+import { Pill } from '../../../components/Pill';
 import { SegmentedControl } from '../../../components/SegmentedControl';
-import { colors, radius, spacing, typography } from '../../../theme';
+import {
+  colors,
+  radius,
+  spacing,
+  typography,
+  useSection,
+} from '../../../theme';
 import { hp, touchHeight, wp } from '../../../utils/proportions';
 import {
   applyKind,
@@ -56,6 +63,7 @@ export function BlockEditorSheet({
   onCancel,
   onRemove,
 }: BlockEditorSheetProps) {
+  const section = useSection();
   const error = draft ? validateDraft(draft) : null;
   const isEditing = Boolean(draft?.id);
 
@@ -81,7 +89,7 @@ export function BlockEditorSheet({
                 accessibilityLabel="Cancel"
                 hitSlop={{ top: 16, bottom: 16, left: 12, right: 12 }}
               >
-                <Eyebrow>Cancel</Eyebrow>
+                <Eyebrow color={colors.textSecondary}>Cancel</Eyebrow>
               </Pressable>
             </View>
 
@@ -100,34 +108,15 @@ export function BlockEditorSheet({
                 <View>
                   <Eyebrow>Type</Eyebrow>
                   <View style={styles.kinds}>
-                    {KIND_PRESETS.map(preset => {
-                      const selected = draft.kind === preset.kind;
-                      return (
-                        <Pressable
-                          key={preset.kind}
-                          onPress={() =>
-                            onChange(applyKind(draft, preset.kind))
-                          }
-                          accessibilityRole="radio"
-                          accessibilityState={{ selected }}
-                          accessibilityLabel={preset.label}
-                          style={({ pressed }) => [
-                            styles.kind,
-                            selected && styles.kindSelected,
-                            pressed && !selected && styles.kindPressed,
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              styles.kindLabel,
-                              selected && styles.kindLabelSelected,
-                            ]}
-                          >
-                            {preset.label}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
+                    {KIND_PRESETS.map(preset => (
+                      <Pill
+                        key={preset.kind}
+                        label={preset.label}
+                        selected={draft.kind === preset.kind}
+                        onPress={() => onChange(applyKind(draft, preset.kind))}
+                        role="radio"
+                      />
+                    ))}
                   </View>
                 </View>
 
@@ -142,7 +131,13 @@ export function BlockEditorSheet({
                     returnKeyType="done"
                     editable={!busy}
                     accessibilityLabel="Block name"
-                    style={styles.input}
+                    style={[
+                      styles.input,
+                      {
+                        backgroundColor: section.card,
+                        borderColor: section.line,
+                      },
+                    ]}
                   />
                 </View>
 
@@ -214,7 +209,7 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: colors.background,
-    paddingHorizontal: wp(20),
+    paddingHorizontal: wp(spacing.md),
   },
   flex: {
     flex: 1,
@@ -231,51 +226,25 @@ const styles = StyleSheet.create({
   title: {
     color: colors.textPrimary,
     fontSize: wp(typography.fontSize.h2),
-    fontWeight: typography.fontWeight.bold,
+    fontWeight: typography.fontWeight.semibold,
     letterSpacing: typography.letterSpacing.tight,
   },
   fields: {
-    gap: hp(18),
-    marginTop: hp(8),
+    gap: hp(spacing.lg),
+    marginTop: hp(spacing.sm),
   },
   kinds: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: wp(8),
+    gap: wp(spacing.sm),
     marginTop: spacing.sm,
-  },
-  kind: {
-    minHeight: touchHeight(44),
-    justifyContent: 'center',
-    paddingHorizontal: wp(14),
-    backgroundColor: colors.surface,
-    borderRadius: radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-  },
-  kindSelected: {
-    backgroundColor: colors.surfaceElevated,
-    borderColor: colors.accent,
-  },
-  kindPressed: {
-    backgroundColor: colors.surfaceElevated,
-  },
-  kindLabel: {
-    color: colors.textSecondary,
-    fontSize: wp(typography.fontSize.label),
-    fontWeight: typography.fontWeight.medium,
-  },
-  kindLabelSelected: {
-    color: colors.textPrimary,
   },
   input: {
     minHeight: touchHeight(48),
     marginTop: spacing.sm,
-    backgroundColor: colors.surface,
     borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    paddingHorizontal: wp(14),
+    borderWidth: 1,
+    paddingHorizontal: wp(spacing.md),
     color: colors.textPrimary,
     fontSize: wp(typography.fontSize.label),
   },
@@ -288,11 +257,11 @@ const styles = StyleSheet.create({
   },
   gap: {
     flex: 1,
-    minHeight: hp(12),
+    minHeight: hp(spacing.md),
   },
   actions: {
     gap: spacing.xs,
-    paddingBottom: hp(10),
+    paddingBottom: hp(spacing.sm),
   },
   actionSpacer: {
     minHeight: touchHeight(44),

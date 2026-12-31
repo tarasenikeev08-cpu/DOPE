@@ -6,9 +6,10 @@
  * is to show: the categories picked during onboarding.
  */
 import React, { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { BLOCKER_CATEGORIES } from '../../blocker/blockerIntent';
+import { Card } from '../../components/Card';
 import { Eyebrow } from '../../components/Eyebrow';
 import { Screen } from '../../components/layout/Screen';
 import { useDataLayer } from '../../data/DataProvider';
@@ -48,7 +49,7 @@ export function BlockerSetupScreen() {
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.block}>
+        <Card style={styles.block}>
           <Text style={styles.headline} accessibilityRole="header">
             {copy.headline}
           </Text>
@@ -56,14 +57,14 @@ export function BlockerSetupScreen() {
             {copy.detail}. Blocking will run through Apple&rsquo;s Screen Time.
             Until then nothing on this device is blocked.
           </Text>
-        </View>
+        </Card>
 
-        <View style={styles.block}>
+        <Card style={styles.block}>
           <Eyebrow asHeading>Categories you chose</Eyebrow>
           <Text style={styles.body}>
             {chosen.length === 0 ? 'None' : chosen.join(', ')}
           </Text>
-        </View>
+        </Card>
       </ScrollView>
     </Screen>
   );
@@ -71,15 +72,15 @@ export function BlockerSetupScreen() {
 
 const styles = StyleSheet.create({
   scroll: {
-    paddingTop: hp(24),
-    paddingBottom: hp(32),
-    gap: spacing.xl,
+    paddingTop: hp(spacing.lg),
+    paddingBottom: hp(spacing.xl),
+    gap: spacing.sm,
   },
   block: {
     gap: spacing.sm,
   },
   headline: {
-    color: colors.blockingText,
+    color: colors.attentionText,
     fontSize: wp(typography.fontSize.h2),
     fontWeight: typography.fontWeight.semibold,
   },

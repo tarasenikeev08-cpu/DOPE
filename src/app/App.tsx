@@ -41,12 +41,12 @@ const navTheme: Theme = {
   ...NavDarkTheme,
   colors: {
     ...NavDarkTheme.colors,
-    primary: colors.accent,
+    primary: colors.textPrimary,
     background: colors.background,
-    card: colors.surface,
+    card: colors.background,
     text: colors.textPrimary,
     border: colors.border,
-    notification: colors.accent,
+    notification: colors.attentionText,
   },
 };
 

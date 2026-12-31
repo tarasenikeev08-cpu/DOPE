@@ -258,7 +258,7 @@ describe('TrendsSection (wired to the real persistence layer)', () => {
         const node = root.findAll(
           candidate =>
             candidate.props?.accessibilityLabel === label &&
-            typeof candidate.props?.onPress === 'function',
+            candidate.props?.accessibilityRole === 'radio',
           { deep: true },
         )[0];
         return node?.props?.accessibilityState?.selected === true;

@@ -38,6 +38,8 @@ export type TrendSlot = {
   score: number | null;
   /** The most recent scored day in the range — highlighted in the chart. */
   isLatest: boolean;
+  /** That day's score was still settling, so its bar is steel. */
+  isSettling: boolean;
 };
 
 export type FocusTrendState = 'empty' | 'single' | 'ready';
@@ -128,9 +130,7 @@ function deriveFocusTrend(
   from: LocalDate,
   to: LocalDate,
 ): FocusTrend {
-  const byDate = new Map(
-    scores.map(record => [record.localDate, record.score]),
-  );
+  const byDate = new Map(scores.map(record => [record.localDate, record]));
   const days = enumerateLocalDates(from, to);
   const scored = scores
     .slice()
@@ -138,11 +138,15 @@ function deriveFocusTrend(
 
   const latestDate = scored.length ? scored[scored.length - 1].localDate : null;
 
-  const slots: TrendSlot[] = days.map(localDate => ({
-    localDate,
-    score: byDate.get(localDate) ?? null,
-    isLatest: localDate === latestDate,
-  }));
+  const slots: TrendSlot[] = days.map(localDate => {
+    const record = byDate.get(localDate);
+    return {
+      localDate,
+      score: record?.score ?? null,
+      isLatest: localDate === latestDate,
+      isSettling: record !== undefined && isSettling(record),
+    };
+  });
 
   const values = scored.map(record => record.score);
   const latest = values.length ? values[values.length - 1] : null;

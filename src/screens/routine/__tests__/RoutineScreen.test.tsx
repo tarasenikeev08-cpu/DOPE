@@ -236,7 +236,7 @@ describe('RoutineScreen (wired to the real persistence layer)', () => {
         blockId: created.id,
         status: 'done',
       });
-      expect(textOf(root)).toContain('1 / 1');
+      expect(textOf(root)).toContain('1 of 1');
     });
 
     it('un-checking removes the record rather than storing "not done"', async () => {
@@ -274,7 +274,7 @@ describe('RoutineScreen (wired to the real persistence layer)', () => {
           recorded: 1,
         },
       ]);
-      expect(textOf(root)).toContain('1 / 2');
+      expect(textOf(root)).toContain('1 of 2');
     });
 
     it('excludes a weekday-only block from a weekend day', async () => {

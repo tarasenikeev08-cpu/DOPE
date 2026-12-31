@@ -1,50 +1,55 @@
 /**
  * Screen — base layout wrapper for every screen.
  *
- * Owns: dark background, safe-area insets, the horizontal gutter
- * (proportional to the 390-wide reference), and the grain overlay. Screens
- * place their content inside and use ONE `{ flex: 1 }` spacer to distribute
- * vertical space.
+ * Owns: true black, safe-area insets, the horizontal gutter, and which section
+ * the screen belongs to. Everything inside reads its hue from that, so a screen
+ * names its section once and hardcodes no colour.
  *
- * The texture layers mount OUTSIDE any scrolling subtree — the fall-off below
- * the content, the grain above it — so scrolling never touches them. See
- * ScreenTexture for why that is the whole performance story.
+ * The gutter is 16, the same as the floating tab bar's inset, so the cards and
+ * the bar share their edges.
+ *
+ * Screens place their content inside and use ONE `{ flex: 1 }` spacer to
+ * distribute vertical space.
  */
 import React from 'react';
 import { StyleSheet, View, ViewStyle } from 'react-native';
 import { SafeAreaView, Edge } from 'react-native-safe-area-context';
-import { colors } from '../../theme';
+import {
+  SectionProvider,
+  colors,
+  spacing,
+  type SectionName,
+} from '../../theme';
 import { wp } from '../../utils/proportions';
-import { ScreenFalloff, ScreenGrain } from './ScreenTexture';
 
 type ScreenProps = {
   children: React.ReactNode;
+  /** Whose hue this screen wears. Settings and setup screens are neutral. */
+  section?: SectionName;
   /** Which safe-area edges to pad. Defaults to all. */
   edges?: readonly Edge[];
   /** Remove the horizontal gutter (for full-bleed content). */
   noGutter?: boolean;
-  /** Add the vertical value fall-off behind the hero. Home only. */
-  falloff?: boolean;
   style?: ViewStyle;
 };
 
-const GUTTER = wp(20); // ~5% of a 390-wide screen
+const GUTTER = wp(spacing.md);
 
 export function Screen({
   children,
+  section = 'neutral',
   edges = ['top', 'left', 'right', 'bottom'],
   noGutter = false,
-  falloff = false,
   style,
 }: ScreenProps) {
   return (
-    <SafeAreaView style={styles.safe} edges={edges}>
-      {falloff ? <ScreenFalloff /> : null}
-      <View style={[styles.body, !noGutter && styles.gutter, style]}>
-        {children}
-      </View>
-      <ScreenGrain />
-    </SafeAreaView>
+    <SectionProvider section={section}>
+      <SafeAreaView style={styles.safe} edges={edges}>
+        <View style={[styles.body, !noGutter && styles.gutter, style]}>
+          {children}
+        </View>
+      </SafeAreaView>
+    </SectionProvider>
   );
 }
 

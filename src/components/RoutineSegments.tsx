@@ -7,17 +7,19 @@
  */
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { colors, radius } from '../../../theme';
-import { hp, wp } from '../../../utils/proportions';
-import type { RoutineSegment, RoutineSegmentStatus } from '../homeViewModel';
+import { colors, radius, spacing, useSection } from '../theme';
+import { hp, wp } from '../utils/proportions';
+import type {
+  RoutineSegmentMark,
+  RoutineSegmentStatus,
+} from '../utils/routineSegment';
 
-// Every state clears the 3:1 non-text contrast floor against the base.
-// `pending` was #3A3632 in the spec, which measured 1.56:1 — the user could
-// not see how many blocks were left, which is the one thing this bar is for.
-// Lifted to #676058 (3.02:1), keeping the hue.
-const SEGMENT_COLOR: Record<RoutineSegmentStatus, string> = {
-  done: colors.progressFill, // ochre
-  active: colors.progressFill, // ochre — see SEGMENT_SHAPE for what sets it apart
+// Every state clears the 3:1 non-text contrast floor on every section's card,
+// including `pending`: how many blocks are left is the one thing this bar is for.
+// `null` is the section's own hue.
+const SEGMENT_COLOR: Record<RoutineSegmentStatus, string | null> = {
+  done: null,
+  active: null, // the same hue — see SEGMENT_SHAPE for what sets it apart
   pending: colors.progressTrack,
   skipped: colors.progressTrackRecorded,
   missed: colors.progressTrackRecorded,
@@ -27,10 +29,8 @@ const SEGMENT_COLOR: Record<RoutineSegmentStatus, string> = {
  * FOUR SILHOUETTES, READABLE WITH NO COLOUR VISION AT ALL.
  *
  * Shape is the primary signal and hue is reinforcement, never the reverse.
- * `done` and `active` used to differ only in brightness — ochre against a
- * brighter ochre — which is exactly the colour-only signal the rest of this
- * bar was fixed to avoid, and it failed for the state a user most needs to
- * find: where am I now.
+ * `done` and `active` are the same colour, so the underline is what finds the
+ * state a user most needs: where am I now.
  *
  *   done            full-height solid              — it happened
  *   active          full-height solid + underline  — it is happening now
@@ -61,7 +61,12 @@ export const SEGMENT_MARKED: Record<RoutineSegmentStatus, boolean> = {
 };
 
 /** With no routine there is one empty track, so the row keeps its height. */
-export function RoutineSegments({ segments }: { segments: RoutineSegment[] }) {
+export function RoutineSegments({
+  segments,
+}: {
+  segments: RoutineSegmentMark[];
+}) {
+  const section = useSection();
   return (
     <View style={styles.segments}>
       {segments.length === 0 ? (
@@ -71,6 +76,7 @@ export function RoutineSegments({ segments }: { segments: RoutineSegment[] }) {
       ) : null}
       {segments.map(({ id, status }) => {
         const shape = SEGMENT_SHAPE[status];
+        const color = SEGMENT_COLOR[status] ?? section.fill;
         return (
           <View key={id} style={styles.slot}>
             <View
@@ -80,12 +86,14 @@ export function RoutineSegments({ segments }: { segments: RoutineSegment[] }) {
                 shape === 'hollow'
                   ? {
                       backgroundColor: colors.transparent,
-                      borderColor: SEGMENT_COLOR[status],
+                      borderColor: color,
                     }
-                  : { backgroundColor: SEGMENT_COLOR[status] },
+                  : { backgroundColor: color },
               ]}
             />
-            {SEGMENT_MARKED[status] ? <View style={styles.mark} /> : null}
+            {SEGMENT_MARKED[status] ? (
+              <View style={[styles.mark, { backgroundColor: section.fill }]} />
+            ) : null}
           </View>
         );
       })}
@@ -96,7 +104,7 @@ export function RoutineSegments({ segments }: { segments: RoutineSegment[] }) {
 const styles = StyleSheet.create({
   segments: {
     flexDirection: 'row',
-    gap: wp(5),
+    gap: wp(spacing.xs),
   },
   /**
    * Fixed-height row so a thin segment does not shift its neighbours, with
@@ -104,27 +112,25 @@ const styles = StyleSheet.create({
    */
   slot: {
     flex: 1,
-    height: hp(12),
+    height: hp(spacing.md),
     justifyContent: 'flex-start',
-    paddingTop: hp(3),
   },
   /** "You are here." Same mark the sparkline uses for today. */
   mark: {
-    height: hp(2),
-    marginTop: hp(2),
+    height: wp(3),
+    marginTop: hp(spacing.xs),
     borderRadius: radius.pill,
-    backgroundColor: colors.progressFill,
   },
   segment: {
-    height: hp(6),
+    height: hp(spacing.sm),
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.transparent,
     backgroundColor: colors.progressTrack,
   },
   thin: {
-    height: hp(2),
-    marginTop: hp(2),
+    height: wp(2),
+    marginTop: (hp(spacing.sm) - wp(2)) / 2,
   },
   empty: {
     backgroundColor: colors.transparent,

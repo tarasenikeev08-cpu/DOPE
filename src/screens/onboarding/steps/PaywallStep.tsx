@@ -80,7 +80,7 @@ export function PaywallStep() {
 
 const styles = StyleSheet.create({
   plans: {
-    gap: spacing.md,
+    gap: spacing.sm,
   },
   plan: {
     gap: spacing.xs,
@@ -98,6 +98,6 @@ const styles = StyleSheet.create({
   note: {
     color: colors.textMuted,
     fontSize: wp(typography.fontSize.micro),
-    marginTop: hp(2),
+    marginTop: hp(spacing.xs),
   },
 });

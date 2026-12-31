@@ -19,6 +19,8 @@ export type SettingsRowProps = {
   value?: string;
   onPress?: () => void;
   destructive?: boolean;
+  /** Shows the value in amber: a state that needs attention, e.g. blocking. */
+  attention?: boolean;
   disabled?: boolean;
 };
 
@@ -28,6 +30,7 @@ export function SettingsRow({
   value,
   onPress,
   destructive = false,
+  attention = false,
   disabled = false,
 }: SettingsRowProps) {
   const body = (
@@ -55,7 +58,10 @@ export function SettingsRow({
       </View>
 
       {value ? (
-        <Text style={styles.value} numberOfLines={2}>
+        <Text
+          style={[styles.value, attention && styles.valueAttention]}
+          numberOfLines={2}
+        >
           {value}
         </Text>
       ) : null}
@@ -96,7 +102,7 @@ const styles = StyleSheet.create({
   row: {
     minHeight: touchHeight(56),
     justifyContent: 'center',
-    paddingVertical: hp(8),
+    paddingVertical: hp(spacing.sm),
   },
   rowPressed: {
     opacity: 0.7,
@@ -108,7 +114,7 @@ const styles = StyleSheet.create({
   },
   text: {
     flex: 1,
-    gap: hp(2),
+    gap: hp(spacing.xs),
   },
   label: {
     color: colors.textPrimary,
@@ -131,6 +137,9 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     fontSize: wp(typography.fontSize.label),
     ...typography.tabularNums,
+  },
+  valueAttention: {
+    color: colors.attentionText,
   },
   chevron: {
     color: colors.textMuted,

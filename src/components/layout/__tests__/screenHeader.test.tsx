@@ -30,7 +30,9 @@ function headerStyle(element: React.ReactElement): Record<string, unknown> {
 
 describe('ScreenHeader', () => {
   it('lays the title and its companion out in ONE row', () => {
-    const style = headerStyle(<ScreenHeader title="Routine" subtitle="4 blocks" />);
+    const style = headerStyle(
+      <ScreenHeader title="Routine" subtitle="4 blocks" />,
+    );
     expect(style.flexDirection).toBe('row');
     expect(style.justifyContent).toBe('space-between');
   });
@@ -38,7 +40,9 @@ describe('ScreenHeader', () => {
   it('reserves a band of proportional height', () => {
     // minHeight so Dynamic Type and a wrapped error can grow it; hp() so the
     // band tracks the 844-tall reference rather than being an absolute guess.
-    const style = headerStyle(<ScreenHeader title="Sound" subtitle="Plays in the background" />);
+    const style = headerStyle(
+      <ScreenHeader title="Sound" subtitle="Plays in the background" />,
+    );
     expect(style.minHeight).toBeCloseTo(hp(40), 5);
     expect(style.height).toBeUndefined();
   });

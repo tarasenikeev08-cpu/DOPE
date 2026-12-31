@@ -122,7 +122,7 @@ describe('SettingsScreen (wired to the real persistence layer)', () => {
     const root = await mount();
 
     expect(textOf(root)).toContain('Not built yet');
-    expect(textOf(root)).toContain("native Screen Time module");
+    expect(textOf(root)).toContain('native Screen Time module');
     // The row must not pretend to lead anywhere.
     expect(pressableLabels(root).join(' | ')).not.toContain('Manage blocks');
   });

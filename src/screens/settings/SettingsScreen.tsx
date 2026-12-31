@@ -19,6 +19,7 @@ import { Eyebrow } from '../../components/Eyebrow';
 import { SettingsRow } from '../../components/SettingsRow';
 import { LATEST_SCHEMA_VERSION } from '../../data';
 import { colors, spacing, typography } from '../../theme';
+import { Divider } from '../../components/Divider';
 import { hp, wp } from '../../utils/proportions';
 import { Routes } from '../../navigation/routes';
 import type { RootStackNavigationProp } from '../../navigation/types';
@@ -61,6 +62,7 @@ export function SettingsScreen() {
               label="Manage blocks"
               detail="Not built yet. The native Screen Time module does not exist, and the Apple permission has not been applied for."
               value={blockingCopy().short}
+              attention
               disabled
             />
             <SettingsRow
@@ -135,7 +137,7 @@ function Section({
       <Card style={styles.card}>
         {rows.map((row, index) => (
           <View key={index}>
-            {index > 0 ? <View style={styles.divider} /> : null}
+            {index > 0 ? <Divider /> : null}
             {row}
           </View>
         ))}
@@ -147,22 +149,18 @@ function Section({
 const styles = StyleSheet.create({
   body: {
     flex: 1,
-    minHeight: hp(12),
+    minHeight: hp(spacing.md),
   },
   scroll: {
     paddingTop: spacing.md,
-    paddingBottom: hp(32),
-    gap: spacing.xl,
+    paddingBottom: hp(spacing.xl),
+    gap: spacing.lg,
   },
   section: {
     gap: spacing.sm,
   },
   card: {
-    paddingVertical: hp(4),
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.border,
+    paddingVertical: hp(spacing.sm),
   },
   footnote: {
     color: colors.textMuted,

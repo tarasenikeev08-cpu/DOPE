@@ -102,9 +102,9 @@ describe('JournalRepository', () => {
       // their floor and is now below it, because the slider has no zero and 1
       // is what "none" means.
       for (const bad of [0, 11, -1, 100]) {
-        await expect(harness.data.journal.upsert({ mood: bad })).rejects.toThrow(
-          RangeError,
-        );
+        await expect(
+          harness.data.journal.upsert({ mood: bad }),
+        ).rejects.toThrow(RangeError);
         await expect(
           harness.data.journal.upsert({ focusRating: bad }),
         ).rejects.toThrow(RangeError);

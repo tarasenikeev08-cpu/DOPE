@@ -1,18 +1,18 @@
 /**
- * Eyebrow — the small uppercase, wide-tracked label above a value.
+ * Eyebrow — the small half of the app's one type pairing: a 10px tracked-out
+ * uppercase label, above the numeral or the group it names.
  *
- * Carries the hierarchy so the thing underneath can be the only loud element
- * in its region. Used by every Home section, which is what makes them read as
- * one system rather than four cards.
+ * It wears the section's hue, which is how a screen says where it is without
+ * colouring anything you have to read.
  */
 import React from 'react';
 import { StyleSheet, Text, type StyleProp, type TextStyle } from 'react-native';
-import { colors, typography } from '../theme';
+import { typography, useSection } from '../theme';
 import { wp } from '../utils/proportions';
 
 type EyebrowProps = {
   children: string;
-  /** Tints the label — used when the label itself carries status meaning. */
+  /** Overrides the section hue — for a state colour, or a quiet text button. */
   color?: string;
   /**
    * Marks this eyebrow as a real heading, so screen-reader heading navigation
@@ -29,9 +29,10 @@ export function Eyebrow({
   asHeading = false,
   style,
 }: EyebrowProps) {
+  const section = useSection();
   return (
     <Text
-      style={[styles.eyebrow, color ? { color } : null, style]}
+      style={[styles.eyebrow, { color: color ?? section.ink }, style]}
       accessibilityRole={asHeading ? 'header' : undefined}
     >
       {children}
@@ -41,10 +42,9 @@ export function Eyebrow({
 
 const styles = StyleSheet.create({
   eyebrow: {
-    color: colors.textLabel,
-    fontSize: wp(typography.fontSize.micro),
+    fontSize: wp(typography.fontSize.eyebrow),
     fontWeight: typography.fontWeight.semibold,
-    letterSpacing: typography.letterSpacing.wide,
+    letterSpacing: typography.letterSpacing.eyebrow,
     // Uppercased in STYLE, not by transforming the string: the accessible name
     // stays sentence case, so screen readers read "Focus score" rather than
     // risking letter-by-letter spelling of an all-caps token.

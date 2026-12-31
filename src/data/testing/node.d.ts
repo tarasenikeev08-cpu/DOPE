@@ -45,7 +45,16 @@ declare module 'fs' {
     dir: string,
     options: { withFileTypes: true },
   ): Dirent[];
+  /** The few parts of Buffer the audio test reads a WAV header with. */
+  export type FileBytes = {
+    readonly length: number;
+    indexOf(value: string): number;
+    readInt16LE(offset: number): number;
+    readUInt16LE(offset: number): number;
+    readUInt32LE(offset: number): number;
+  };
   export function readFileSync(file: string, encoding: 'utf8'): string;
+  export function readFileSync(file: string): FileBytes;
 
   const fs: {
     readdirSync: typeof readdirSync;

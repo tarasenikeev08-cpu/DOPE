@@ -1,5 +1,9 @@
 /**
- * NowPlayingBar — pinned transport: what is playing, and one control.
+ * NowPlayingBar — pinned transport: what is playing, at what frequency, and one
+ * control.
+ *
+ * The frequency is on screen while a track is loaded, playing or paused, and
+ * lights in the section hue only while there is sound.
  *
  * The control is a labelled button rather than a glyph. A ▶/⏸ pair renders
  * inconsistently across platforms (and sometimes as colour emoji), and the
@@ -11,9 +15,14 @@ import { Button } from '../../../components/Button';
 import { Card } from '../../../components/Card';
 import { Eyebrow } from '../../../components/Eyebrow';
 import { colors, spacing, typography } from '../../../theme';
+import { useIsLargeType } from '../../../utils/largeType';
 import { hp, wp } from '../../../utils/proportions';
 import type { PlaybackStatus } from '../../../audio/audioEngine';
-import type { SoundwaveTrack } from '../../../audio/soundwaveLibrary';
+import {
+  describeTone,
+  type SoundwaveTrack,
+} from '../../../audio/soundwaveLibrary';
+import { Frequency } from './Frequency';
 
 export type NowPlayingBarProps = {
   track: SoundwaveTrack | null;
@@ -40,19 +49,23 @@ export function NowPlayingBar({
 }: NowPlayingBarProps) {
   const isPlaying = status === 'playing';
   const hasTrack = track !== null;
+  // This bar is pinned, so at the largest type sizes it gives up its last line
+  // rather than the list above it.
+  const showsDetail = !useIsLargeType();
 
   return (
     <Card>
       <View style={styles.row}>
+        {hasTrack ? <Frequency track={track} size="lg" /> : null}
         <View style={styles.text}>
           <Eyebrow color={error ? colors.danger : undefined}>
             {error ? 'Playback failed' : STATUS_LABEL[status]}
           </Eyebrow>
-          <Text style={styles.title} numberOfLines={1}>
+          <Text style={styles.title} numberOfLines={2}>
             {hasTrack ? track.title : 'Pick a tone above'}
           </Text>
-          {hasTrack ? (
-            <Text style={styles.meta} numberOfLines={1}>
+          {hasTrack && showsDetail ? (
+            <Text style={styles.meta} numberOfLines={3}>
               {isPlaying
                 ? 'Keeps playing when you lock the screen'
                 : track.description}
@@ -68,7 +81,9 @@ export function NowPlayingBar({
           accessibilityLabel={
             isPlaying
               ? `Pause ${track?.title ?? ''}`
-              : `Play ${track?.title ?? 'selected tone'}`
+              : hasTrack
+              ? `Play ${track.title}, ${describeTone(track)}`
+              : 'Play selected tone'
           }
         />
       </View>
@@ -79,16 +94,18 @@ export function NowPlayingBar({
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: spacing.md,
   },
   text: {
     flex: 1,
-    gap: hp(3),
+    minWidth: wp(88),
+    gap: hp(spacing.xs),
   },
   title: {
     color: colors.textPrimary,
-    fontSize: wp(typography.fontSize.h3),
+    fontSize: wp(typography.fontSize.body),
     fontWeight: typography.fontWeight.semibold,
     letterSpacing: typography.letterSpacing.tight,
   },

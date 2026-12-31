@@ -53,7 +53,7 @@ export function DictationControl({
         <View style={styles.panelHead}>
           <View style={styles.statusRow}>
             <View style={[styles.dot, isLive && styles.dotLive]} />
-            <Eyebrow color={isLive ? colors.danger : colors.textMuted}>
+            <Eyebrow color={isLive ? colors.attentionText : colors.textMuted}>
               {isLive ? 'Listening' : 'Starting…'}
             </Eyebrow>
           </View>
@@ -121,16 +121,11 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     borderRadius: radius.md,
     borderWidth: 1,
-    // A live microphone gets the danger border, which is the only place in
-    // the app that colour is used for an ongoing state rather than an error.
-    // It is paired with the word "Listening", so it never carries the
-    // meaning alone.
-    borderColor: colors.danger,
-    // surface, not surfaceSunken: the "Listening" label is danger-coloured
-    // and measured 4.27:1 on sunken — under the 4.5 floor. On surface it is
-    // 4.52:1. A live panel reading as raised rather than inset is also the
-    // more truthful depth for something that is happening right now.
-    backgroundColor: colors.surface,
+    // A live microphone gets the amber border, which is a state colour and so
+    // the same wherever it appears. It is paired with the word "Listening", so
+    // it never carries the meaning alone.
+    borderColor: colors.attentionText,
+    backgroundColor: colors.background,
   },
   panelHead: {
     flexDirection: 'row',
@@ -144,13 +139,13 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   dot: {
-    width: wp(9),
-    height: wp(9),
-    borderRadius: wp(5),
+    width: wp(spacing.sm),
+    height: wp(spacing.sm),
+    borderRadius: radius.pill,
     backgroundColor: colors.textMuted,
   },
   dotLive: {
-    backgroundColor: colors.danger,
+    backgroundColor: colors.attentionText,
   },
   hint: {
     color: colors.textMuted,

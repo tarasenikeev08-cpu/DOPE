@@ -24,12 +24,14 @@
  * ══════════════════════════════════════════════════════════════════════════
  * No journal text, no trigger tags, no notes, no session history. A home
  * screen is visible to anyone glancing at the phone, and none of that needs to
- * be there for the widget to do its job. The score, the routine count and a
- * short nudge are the whole payload.
+ * be there for the widget to do its job. The score with its range, the routine
+ * count, the day's focus time and a short nudge are the whole payload.
  */
+import { formatDurationMinutes } from '../utils/formatDuration';
+import type { SettlingRange } from '../scoring/settling';
 
 /** Bump when the shape changes. The Swift reader rejects anything else. */
-export const WIDGET_SNAPSHOT_VERSION = 1;
+export const WIDGET_SNAPSHOT_VERSION = 2;
 
 export type WidgetRoutineProgress = {
   done: number;
@@ -49,8 +51,15 @@ export type WidgetSnapshot = {
    * two never disagree. See scoring/settling.ts.
    */
   isProvisional: boolean;
+  /**
+   * The band a settling score could land in, from the engine's own warm-up
+   * arithmetic. null once settled, and when both ends are the same number.
+   */
+  range: SettlingRange | null;
   /** null when no routine is scheduled for the day. */
   routine: WidgetRoutineProgress | null;
+  /** Today's focus time, ready to show: "25 min", "1h 5m". */
+  focusTime: string;
   /** One short line. Already localised copy; the widget does no formatting. */
   nudge: string;
 };
@@ -59,6 +68,7 @@ export type WidgetSnapshotInputs = {
   localDate: string;
   score: number | null;
   isProvisional: boolean;
+  range: SettlingRange | null;
   routineDone: number;
   routineScheduled: number;
   hasJournalToday: boolean;
@@ -103,12 +113,17 @@ export function deriveNudge(inputs: WidgetSnapshotInputs): string {
 export function buildWidgetSnapshot(
   inputs: WidgetSnapshotInputs,
 ): WidgetSnapshot {
+  const { range } = inputs;
   return {
     version: WIDGET_SNAPSHOT_VERSION,
     writtenAtMs: Math.trunc(inputs.writtenAtMs),
     localDate: inputs.localDate,
     score: inputs.score === null ? null : Math.round(inputs.score),
     isProvisional: inputs.isProvisional,
+    range:
+      inputs.isProvisional && range !== null && range.low < range.high
+        ? { low: range.low, high: range.high }
+        : null,
     routine:
       inputs.routineScheduled > 0
         ? {
@@ -119,6 +134,7 @@ export function buildWidgetSnapshot(
             scheduled: inputs.routineScheduled,
           }
         : null,
+    focusTime: formatDurationMinutes(inputs.focusMinutesToday),
     nudge: deriveNudge(inputs),
   };
 }

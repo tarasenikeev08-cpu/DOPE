@@ -8,12 +8,15 @@
  * and part 2's analysis would read it as one.
  */
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Card } from '../../../components/Card';
+import { Pill } from '../../../components/Pill';
 import { TierChip } from '../../../components/TierChip';
 import type { ActivityDayStatus } from '../../../data/models';
 import type { ActivityDayView } from '../../../activities';
-import { colors, radius, spacing, typography } from '../../../theme';
-import { hp, touchHeight, wp } from '../../../utils/proportions';
+import { colors, spacing, typography } from '../../../theme';
+import { useIsLargeType } from '../../../utils/largeType';
+import { hp, wp } from '../../../utils/proportions';
 
 const OPTIONS: { value: ActivityDayStatus; label: string }[] = [
   { value: 'kept', label: 'Kept' },
@@ -33,6 +36,7 @@ export function PracticeRow({
   onClear,
   disabled = false,
 }: PracticeRowProps) {
+  const stacked = useIsLargeType();
   const name = view.definition?.name ?? view.adoption.activityId;
 
   // Multi-day practices say where they are in the span; a one-day practice
@@ -43,7 +47,7 @@ export function PracticeRow({
       : null;
 
   return (
-    <View style={styles.row}>
+    <Card style={styles.row}>
       <View style={styles.head}>
         <View style={styles.naming}>
           <Text style={styles.name} numberOfLines={2}>
@@ -55,48 +59,34 @@ export function PracticeRow({
       </View>
 
       <View
-        style={styles.options}
+        style={[styles.options, stacked && styles.optionsStacked]}
         accessibilityRole="radiogroup"
         accessibilityLabel={`${name}, today`}
       >
         {OPTIONS.map(option => {
           const selected = view.status === option.value;
           return (
-            <Pressable
+            <Pill
               key={option.value}
+              label={option.label}
+              selected={selected}
               onPress={() => (selected ? onClear() : onSet(option.value))}
+              role="radio"
               disabled={disabled}
-              accessibilityRole="radio"
-              accessibilityState={{ selected, disabled }}
+              grow={!stacked}
               accessibilityLabel={`${name}, ${option.label}`}
               accessibilityHint={selected ? 'Tap again to clear' : undefined}
-              style={({ pressed }) => [
-                styles.option,
-                selected && styles.optionSelected,
-                pressed && styles.optionPressed,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.optionLabel,
-                  selected && styles.optionSelectedLabel,
-                ]}
-                numberOfLines={1}
-              >
-                {option.label}
-              </Text>
-            </Pressable>
+            />
           );
         })}
       </View>
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
   row: {
-    gap: spacing.sm,
-    paddingVertical: hp(10),
+    gap: spacing.md,
   },
   head: {
     flexDirection: 'row',
@@ -106,11 +96,11 @@ const styles = StyleSheet.create({
   },
   naming: {
     flex: 1,
-    gap: hp(2),
+    gap: hp(spacing.xs),
   },
   name: {
     color: colors.textPrimary,
-    fontSize: wp(typography.fontSize.label),
+    fontSize: wp(typography.fontSize.body),
     fontWeight: typography.fontWeight.medium,
   },
   progress: {
@@ -122,31 +112,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.sm,
   },
-  option: {
-    flex: 1,
-    minHeight: touchHeight(44),
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceSunken,
-  },
-  optionSelected: {
-    backgroundColor: colors.surfaceElevated,
-    borderColor: colors.borderStrong,
-    borderWidth: 1.5,
-  },
-  optionPressed: {
-    opacity: 0.7,
-  },
-  optionLabel: {
-    color: colors.textSecondary,
-    fontSize: wp(typography.fontSize.label),
-    fontWeight: typography.fontWeight.medium,
-  },
-  optionSelectedLabel: {
-    color: colors.textPrimary,
-    fontWeight: typography.fontWeight.semibold,
+  optionsStacked: {
+    flexDirection: 'column',
   },
 });

@@ -8,7 +8,13 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Eyebrow } from '../../../components/Eyebrow';
-import { colors, radius, typography } from '../../../theme';
+import {
+  colors,
+  radius,
+  spacing,
+  typography,
+  useSection,
+} from '../../../theme';
 import { touchHeight, touchWidth, wp } from '../../../utils/proportions';
 import { formatMinuteOfDay } from '../../../utils/formatTime';
 
@@ -26,6 +32,14 @@ export function TimeStepper({
   stepMinutes,
 }: TimeStepperProps) {
   const time = formatMinuteOfDay(minuteOfDay);
+  const section = useSection();
+  const step = ({ pressed }: { pressed: boolean }) => [
+    styles.step,
+    {
+      backgroundColor: pressed ? section.cardPressed : section.card,
+      borderColor: section.line,
+    },
+  ];
 
   return (
     <View style={styles.row}>
@@ -35,7 +49,7 @@ export function TimeStepper({
           onPress={() => onStep(-stepMinutes)}
           accessibilityRole="button"
           accessibilityLabel={`${label} earlier`}
-          style={({ pressed }) => [styles.step, pressed && styles.stepPressed]}
+          style={step}
         >
           <Text style={styles.stepGlyph}>−</Text>
         </Pressable>
@@ -48,7 +62,7 @@ export function TimeStepper({
           onPress={() => onStep(stepMinutes)}
           accessibilityRole="button"
           accessibilityLabel={`${label} later`}
-          style={({ pressed }) => [styles.step, pressed && styles.stepPressed]}
+          style={step}
         >
           <Text style={styles.stepGlyph}>+</Text>
         </Pressable>
@@ -66,31 +80,27 @@ const styles = StyleSheet.create({
   controls: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: wp(8),
+    gap: wp(spacing.sm),
   },
   step: {
     minWidth: touchWidth(44),
     minHeight: touchHeight(44),
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-  },
-  stepPressed: {
-    backgroundColor: colors.surfaceElevated,
+    borderRadius: radius.pill,
+    borderWidth: 1,
   },
   stepGlyph: {
     color: colors.textPrimary,
     fontSize: wp(typography.fontSize.h3),
-    lineHeight: wp(typography.fontSize.h3) * 1.1,
+    lineHeight: wp(typography.fontSize.h3) * typography.lineHeight.tight,
   },
   time: {
     color: colors.textPrimary,
-    fontSize: wp(typography.fontSize.h3),
+    fontSize: wp(typography.fontSize.numeralSm),
     fontWeight: typography.fontWeight.semibold,
-    width: wp(64),
+    letterSpacing: typography.letterSpacing.numeral,
+    minWidth: wp(80),
     textAlign: 'center',
     ...typography.tabularNums,
   },

@@ -1,13 +1,15 @@
 /**
- * ChecklistRow — one routine block for today, with its completion state.
+ * ChecklistRow — one routine block for today, as a card you tick.
  *
- * The whole row is the target, not just the box: it is the largest, easiest
+ * The whole card is the target, not just the box: it is the largest, easiest
  * thing to hit, and checking a block off should be the cheapest action here.
  */
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, radius, spacing, typography } from '../../../theme';
-import { hp, touchHeight, wp } from '../../../utils/proportions';
+import { StyleSheet, Text, View } from 'react-native';
+import { Card } from '../../../components/Card';
+import { CheckMark } from '../../../components/CheckMark';
+import { colors, spacing, typography } from '../../../theme';
+import { hp, wp } from '../../../utils/proportions';
 import { formatTimeWindow } from '../../../utils/formatTime';
 import type { ChecklistItem } from '../routineViewModel';
 
@@ -22,17 +24,15 @@ export function ChecklistRow({ item, onToggle, disabled }: ChecklistRowProps) {
   const window = formatTimeWindow(block.startMinute, block.endMinute);
 
   return (
-    <Pressable
+    <Card
       onPress={onToggle}
       disabled={disabled}
       accessibilityRole="checkbox"
       accessibilityState={{ checked: isDone, disabled }}
       accessibilityLabel={`${block.label}, ${window}`}
-      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+      style={styles.row}
     >
-      <View style={[styles.box, isDone && styles.boxChecked]}>
-        {isDone ? <Text style={styles.check}>✓</Text> : null}
-      </View>
+      <CheckMark checked={isDone} />
 
       <View style={styles.text}>
         <Text
@@ -43,7 +43,7 @@ export function ChecklistRow({ item, onToggle, disabled }: ChecklistRowProps) {
         </Text>
         <Text style={styles.window}>{window}</Text>
       </View>
-    </Pressable>
+    </Card>
   );
 }
 
@@ -52,34 +52,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    minHeight: touchHeight(60),
-    paddingVertical: hp(8),
-  },
-  rowPressed: {
-    opacity: 0.7,
-  },
-  box: {
-    width: wp(26),
-    height: wp(26),
-    borderRadius: radius.sm,
-    borderWidth: 1.5,
-    borderColor: colors.borderStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  boxChecked: {
-    backgroundColor: colors.accentFill,
-    borderColor: colors.accent,
-  },
-  check: {
-    color: colors.textOnAccent,
-    fontSize: wp(15),
-    fontWeight: typography.fontWeight.bold,
-    lineHeight: wp(15) * typography.lineHeight.tight,
   },
   text: {
     flex: 1,
-    gap: hp(2),
+    gap: hp(spacing.xs),
   },
   label: {
     color: colors.textPrimary,

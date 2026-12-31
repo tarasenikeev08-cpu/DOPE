@@ -23,10 +23,13 @@ import { ScreenHeader } from '../../components/layout/ScreenHeader';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { EmptyState } from '../../components/EmptyState';
-import { Eyebrow } from '../../components/Eyebrow';
+import { RoutineSegments } from '../../components/RoutineSegments';
 import { SegmentedControl } from '../../components/SegmentedControl';
-import { colors, radius, spacing, typography } from '../../theme';
+import { Stat } from '../../components/Stat';
+import { useTabBarClearance } from '../../navigation/tabBarMetrics';
+import { colors, spacing, typography } from '../../theme';
 import { hp, wp } from '../../utils/proportions';
+import { routineSegmentStatus } from '../../utils/routineSegment';
 import { formatLocalDateLabel } from '../../utils/formatDate';
 import type { RoutineBlock } from '../../data/models';
 import { BlockConfigRow } from './components/BlockConfigRow';
@@ -51,6 +54,7 @@ export function RoutineScreen() {
   const [mode, setMode] = useState<Mode>('today');
   const [draft, setDraft] = useState<BlockDraft | null>(null);
   const [state, actions] = useRoutine();
+  const clearance = useTabBarClearance();
 
   const snapshot = state.snapshot;
   const blocks = snapshot?.blocks ?? [];
@@ -78,7 +82,7 @@ export function RoutineScreen() {
   };
 
   return (
-    <Screen edges={['top', 'left', 'right']}>
+    <Screen section="routine" edges={['top', 'left', 'right']}>
       <ScreenHeader
         title="Routine"
         subtitle={
@@ -131,9 +135,12 @@ export function RoutineScreen() {
         </ScrollView>
       </View>
 
-      <View style={styles.footer}>
+      <View style={{ paddingBottom: clearance + spacing.sm }}>
         {mode === 'today' ? (
-          <TodayProgress checklist={checklist} />
+          <TodayProgress
+            checklist={checklist}
+            nowMinute={snapshot?.nowMinute ?? 0}
+          />
         ) : (
           <Button label="Add block" onPress={openNew} disabled={state.busy} />
         )}
@@ -191,57 +198,50 @@ function TodayList({
   }
 
   return (
-    <Card style={styles.list}>
-      {checklist.items.map((item, index) => (
-        <View key={item.block.id}>
-          {index > 0 ? <View style={styles.divider} /> : null}
-          <ChecklistRow
-            item={item}
-            disabled={busy}
-            onToggle={() => {
-              onToggle(item.block.id, item.isDone);
-            }}
-          />
-        </View>
+    <View style={styles.list}>
+      {checklist.items.map(item => (
+        <ChecklistRow
+          key={item.block.id}
+          item={item}
+          disabled={busy}
+          onToggle={() => {
+            onToggle(item.block.id, item.isDone);
+          }}
+        />
       ))}
-    </Card>
+    </View>
   );
 }
 
+/** The same bar as Home, in this section's hue. */
 function TodayProgress({
   checklist,
+  nowMinute,
 }: {
   checklist: TodayChecklist | undefined;
+  nowMinute: number;
 }) {
   if (!checklist || checklist.state !== 'ready') {
     return <View style={styles.footerSpacer} />;
   }
 
   const { doneCount, total } = checklist;
+  const segments = checklist.items.map(({ block, status }) => ({
+    id: block.id,
+    status: routineSegmentStatus(block, status, nowMinute),
+  }));
   return (
-    <View
-      accessible
-      accessibilityLabel={`${doneCount} of ${total} blocks done today`}
-    >
-      <View style={styles.progressHead}>
-        <Eyebrow>Today</Eyebrow>
-        <Text style={styles.progressCount}>
-          <Text style={styles.progressDone}>{String(doneCount)}</Text>
-          {` / ${total}`}
-        </Text>
+    <Card>
+      <View
+        accessible
+        accessibilityLabel={`${doneCount} of ${total} blocks done today`}
+      >
+        <Stat label="Today" value={String(doneCount)} unit={`of ${total}`} />
+        <View style={styles.progress}>
+          <RoutineSegments segments={segments} />
+        </View>
       </View>
-      <View style={styles.progressSegments}>
-        {Array.from({ length: total }, (_, index) => (
-          <View
-            key={index}
-            style={[
-              styles.progressSegment,
-              index < doneCount && styles.progressSegmentDone,
-            ]}
-          />
-        ))}
-      </View>
-    </View>
+    </Card>
   );
 }
 
@@ -273,26 +273,24 @@ function ConfigList({
   }
 
   return (
-    <Card style={styles.list}>
+    <View style={styles.list}>
       {blocks.map((block, index) => (
-        <View key={block.id}>
-          {index > 0 ? <View style={styles.divider} /> : null}
-          <BlockConfigRow
-            block={block}
-            disabled={busy}
-            canMoveUp={index > 0}
-            canMoveDown={index < blocks.length - 1}
-            onEdit={() => onEdit(block)}
-            onMoveUp={() => {
-              onMove(block.id, -1);
-            }}
-            onMoveDown={() => {
-              onMove(block.id, 1);
-            }}
-          />
-        </View>
+        <BlockConfigRow
+          key={block.id}
+          block={block}
+          disabled={busy}
+          canMoveUp={index > 0}
+          canMoveDown={index < blocks.length - 1}
+          onEdit={() => onEdit(block)}
+          onMoveUp={() => {
+            onMove(block.id, -1);
+          }}
+          onMoveDown={() => {
+            onMove(block.id, 1);
+          }}
+        />
       ))}
-    </Card>
+    </View>
   );
 }
 
@@ -304,7 +302,7 @@ const styles = StyleSheet.create({
   },
   body: {
     flex: 1,
-    minHeight: hp(12),
+    minHeight: hp(spacing.md),
   },
   scroll: {
     paddingTop: spacing.md,
@@ -313,46 +311,14 @@ const styles = StyleSheet.create({
   guide: {
     gap: spacing.md,
   },
+  /** One card per block, on the grid. */
   list: {
-    paddingVertical: hp(4),
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.border,
-  },
-  footer: {
-    paddingBottom: hp(10),
+    gap: spacing.sm,
   },
   footerSpacer: {
-    minHeight: hp(52),
+    minHeight: hp(spacing.xxl),
   },
-  progressHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  progressCount: {
-    color: colors.textMuted,
-    fontSize: wp(typography.fontSize.caption),
-    ...typography.tabularNums,
-  },
-  progressDone: {
-    color: colors.textPrimary,
-    fontSize: wp(typography.fontSize.label),
-    fontWeight: typography.fontWeight.semibold,
-  },
-  progressSegments: {
-    flexDirection: 'row',
-    gap: wp(5),
-    marginTop: hp(10),
-  },
-  progressSegment: {
-    flex: 1,
-    height: hp(6),
-    borderRadius: radius.pill,
-    backgroundColor: colors.progressTrack,
-  },
-  progressSegmentDone: {
-    backgroundColor: colors.progressFill,
+  progress: {
+    marginTop: hp(spacing.sm),
   },
 });

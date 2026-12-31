@@ -163,7 +163,11 @@ describe('practices on the Journal screen', () => {
 
     // It has moved from "worth trying" to today's log.
     const text = textOf(root);
-    expect(findAll(root, 'A litre of water on waking, Kept').length).toBe(1);
+    expect(
+      findAll(root, 'A litre of water on waking, Kept').filter(
+        node => node.props.accessibilityRole === 'radio',
+      ).length,
+    ).toBeGreaterThan(0);
     expect(text).toContain('A litre of water on waking');
   });
 

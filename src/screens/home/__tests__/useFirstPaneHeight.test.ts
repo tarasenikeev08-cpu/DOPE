@@ -12,6 +12,8 @@ import {
   firstPaneHeight as paneHeightFor,
 } from '../useFirstPaneHeight';
 
+import { hp } from '../../../utils/proportions';
+
 describe('the first pane', () => {
   it('leaves exactly one peek of the next section showing', () => {
     const windowHeight = 844;
@@ -25,11 +27,11 @@ describe('the first pane', () => {
   });
 
   it('reserves enough room for a rule and a label, not just a sliver', () => {
-    // Under about 30pt the eyebrow would be clipped and the affordance would
-    // read as a rendering glitch rather than a section beginning.
-    expect(SEAM_PEEK).toBeGreaterThanOrEqual(30);
+    // Under about 30pt the title would be clipped and the affordance would read
+    // as a rendering glitch rather than a section beginning.
+    expect(SEAM_PEEK).toBeGreaterThanOrEqual(hp(30));
     // And not so much that the today pane loses its composition.
-    expect(SEAM_PEEK).toBeLessThan(80);
+    expect(SEAM_PEEK).toBeLessThan(hp(80));
   });
 
   it('shrinks with the viewport rather than assuming the reference device', () => {

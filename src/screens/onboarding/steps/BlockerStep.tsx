@@ -100,7 +100,7 @@ export function BlockerStep() {
         />
 
         <Card style={styles.notice}>
-          <Eyebrow>Set up later</Eyebrow>
+          <Eyebrow color={colors.attentionText}>Set up later</Eyebrow>
           <Text style={styles.noticeText}>
             Blocking runs through Apple&rsquo;s Screen Time, which needs
             permission on the device itself. That step is not in this build yet,
@@ -119,7 +119,7 @@ export function BlockerStep() {
 
 const styles = StyleSheet.create({
   content: {
-    gap: spacing.xl,
+    gap: spacing.lg,
   },
   notice: {
     gap: spacing.sm,

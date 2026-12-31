@@ -35,7 +35,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: wp(32),
+    paddingHorizontal: wp(spacing.xl),
   },
   message: {
     gap: spacing.sm,

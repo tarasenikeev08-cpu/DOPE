@@ -9,9 +9,11 @@
  * assistive technology announces the selection rather than just the label.
  */
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, radius, typography } from '../theme';
-import { touchHeight, wp } from '../utils/proportions';
+import { StyleSheet, View } from 'react-native';
+import { spacing } from '../theme';
+import { useIsLargeType } from '../utils/largeType';
+import { wp } from '../utils/proportions';
+import { Pill } from './Pill';
 
 export type SegmentedOption<T extends string | number> = {
   value: T;
@@ -33,36 +35,24 @@ export function SegmentedControl<T extends string | number>({
   onChange,
   accessibilityLabel,
 }: SegmentedControlProps<T>) {
+  const stacked = useIsLargeType();
   return (
     <View
-      style={styles.group}
+      style={[styles.group, stacked && styles.stacked]}
       accessibilityRole="radiogroup"
       accessibilityLabel={accessibilityLabel}
     >
-      {options.map(option => {
-        const selected = option.value === value;
-        return (
-          <Pressable
-            key={String(option.value)}
-            onPress={() => onChange(option.value)}
-            accessibilityRole="radio"
-            accessibilityState={{ selected }}
-            accessibilityLabel={option.accessibilityLabel ?? option.label}
-            style={({ pressed }) => [
-              styles.segment,
-              selected && styles.segmentSelected,
-              pressed && !selected && styles.segmentPressed,
-            ]}
-          >
-            <Text
-              style={[styles.label, selected && styles.labelSelected]}
-              numberOfLines={1}
-            >
-              {option.label}
-            </Text>
-          </Pressable>
-        );
-      })}
+      {options.map(option => (
+        <Pill
+          key={String(option.value)}
+          label={option.label}
+          accessibilityLabel={option.accessibilityLabel}
+          selected={option.value === value}
+          onPress={() => onChange(option.value)}
+          role="radio"
+          grow={!stacked}
+        />
+      ))}
     </View>
   );
 }
@@ -70,34 +60,10 @@ export function SegmentedControl<T extends string | number>({
 const styles = StyleSheet.create({
   group: {
     flexDirection: 'row',
-    gap: wp(6),
+    gap: wp(spacing.sm),
   },
-  segment: {
-    flex: 1,
-    minHeight: touchHeight(44),
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: wp(8),
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-  },
-  segmentSelected: {
-    backgroundColor: colors.surfaceElevated,
-    borderColor: colors.accent,
-  },
-  segmentPressed: {
-    backgroundColor: colors.surfaceElevated,
-  },
-  label: {
-    color: colors.textMuted,
-    fontSize: wp(typography.fontSize.label),
-    fontWeight: typography.fontWeight.medium,
-    ...typography.tabularNums,
-  },
-  labelSelected: {
-    color: colors.textPrimary,
-    fontWeight: typography.fontWeight.semibold,
+  /** Side by side, a label at an accessibility size is cut to a letter. */
+  stacked: {
+    flexDirection: 'column',
   },
 });
