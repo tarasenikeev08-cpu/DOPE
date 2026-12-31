@@ -18,8 +18,9 @@
  * ══════════════════════════════════════════════════════════════════════════
  * THE LIGHT IS LAYERED STROKES, NOT A BLUR
  * ══════════════════════════════════════════════════════════════════════════
- * The glow is the same path stroked wider at low opacity. Real blurs need an SVG
- * filter, which is rasterised on the CPU on iOS, and this sits in a ScrollView.
+ * A pale core, the hue, and two halos: the same path stroked wider at low
+ * opacity. Real blurs need an SVG filter, which is rasterised on the CPU on
+ * iOS, and this sits in a ScrollView.
  *
  * ══════════════════════════════════════════════════════════════════════════
  * THE COLLAPSE
@@ -62,22 +63,25 @@ export type GaugeReading =
   | { state: 'none' };
 
 /** On Home. Scales with the width of the screen, like the type inside it. */
-const RADIUS = wp(104);
-const STROKE = wp(16);
+const RADIUS = wp(112);
+const STROKE = wp(14);
 
 /**
- * Widest first. Each layer reaches `spread` past the stroke in total, and they
- * add up toward the arc. Six thin ones, because with three you can see the
- * steps.
+ * Widest first. `spread` is how far a halo reaches past the stroke in total,
+ * and the two add up beside the arc. Opacities are at full light.
  */
-const GLOW = [48, 40, 32, 24, 16, 8].map(spread => ({
-  spread: wp(spread),
-  opacity: 0.085,
-}));
+const GLOW = [
+  { spread: wp(22), opacity: 0.11 },
+  { spread: wp(11), opacity: 0.28 },
+];
 const BLEED = GLOW[0].spread / 2;
 /** The hot line along the middle, as a fraction of the stroke. */
-const CORE_WIDTH = 0.34;
-const CORE_OPACITY = 0.95;
+const CORE_WIDTH = 0.36;
+/**
+ * How strongly the core shows when the score is lowest. It is there at every
+ * score, so a settled arc always reads as lit; the rest of it is the light.
+ */
+const CORE_FLOOR = 0.5;
 
 /** Numerals this size grow less than body text; the word grows more. */
 const NUMERAL_MAX_SCALE = 1.3;
@@ -105,6 +109,8 @@ const during = (t: number, start: number, end: number) =>
 
 type ScoreGaugeProps = {
   reading: GaugeReading;
+  /** One short line in the arc's opening, when the word alone would mislead. */
+  note?: string | null;
   /**
    * Set on the day the range closes: the last range there was. Playing the
    * collapse is the only thing it does.
@@ -146,7 +152,11 @@ function useSettleProgress(from: ScoreRange | null): number {
   return progress;
 }
 
-export function ScoreGauge({ reading, settlingFrom = null }: ScoreGaugeProps) {
+export function ScoreGauge({
+  reading,
+  note = null,
+  settlingFrom = null,
+}: ScoreGaugeProps) {
   const { fontScale } = useWindowDimensions();
   const from = reading.state === 'settled' ? settlingFrom : null;
   const t = useSettleProgress(from);
@@ -170,8 +180,10 @@ export function ScoreGauge({ reading, settlingFrom = null }: ScoreGaugeProps) {
     numeral: wp(typography.fontSize.hero),
     range: wp(typography.fontSize.heroRange),
     word: wp(typography.fontSize.state),
+    note: wp(typography.fontSize.caption),
     wordChars: WORD_CHARS[reading.state],
     rangeChars: Math.max(rangeText.length, 5),
+    noteChars: note?.length ?? 0,
   });
   const path = (low: number, high: number) =>
     arcPath(
@@ -227,6 +239,7 @@ export function ScoreGauge({ reading, settlingFrom = null }: ScoreGaugeProps) {
     >
       <Svg width={box.width} height={box.height}>
         <Path
+          testID="gauge-track"
           d={arcPath(
             box.centreX,
             box.centreY,
@@ -278,7 +291,7 @@ export function ScoreGauge({ reading, settlingFrom = null }: ScoreGaugeProps) {
               testID="gauge-core"
               d={lit.d}
               stroke={colors.scoreArcHigh}
-              strokeOpacity={CORE_OPACITY * lit.light}
+              strokeOpacity={lit.ink * mix(CORE_FLOOR, 1, lit.light)}
               strokeWidth={STROKE * CORE_WIDTH}
               strokeLinecap="round"
               fill="none"
@@ -361,6 +374,27 @@ export function ScoreGauge({ reading, settlingFrom = null }: ScoreGaugeProps) {
       >
         {WORDS[word]}
       </Text>
+      {note ? (
+        <Text
+          testID="gauge-note"
+          allowFontScaling={false}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          style={[
+            styles.note,
+            {
+              top: box.centreY + text.noteTop,
+              height: text.noteHeight,
+              lineHeight: text.noteHeight,
+              left: box.centreX - text.maxWidth / 2,
+              width: text.maxWidth,
+              fontSize: text.noteSize,
+            },
+          ]}
+        >
+          {note}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -372,7 +406,7 @@ const styles = StyleSheet.create({
   number: {
     position: 'absolute',
     textAlign: 'center',
-    fontWeight: typography.fontWeight.semibold,
+    fontWeight: typography.fontWeight.medium,
     letterSpacing: typography.letterSpacing.numeral,
     ...typography.tabularNums,
   },
@@ -392,6 +426,11 @@ const styles = StyleSheet.create({
     letterSpacing: typography.letterSpacing.state,
     // Tracking adds a trailing gap; this puts the word back on the axis.
     paddingLeft: typography.letterSpacing.state,
+  },
+  note: {
+    position: 'absolute',
+    textAlign: 'center',
+    color: colors.textLabel,
   },
   /** The arc's own colour, not a tint of it. The same is true below. */
   wordSettled: {

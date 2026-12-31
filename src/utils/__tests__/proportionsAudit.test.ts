@@ -51,13 +51,14 @@ const APPROVED =
   /\b(wp|hp|wpct|hpct|touchHeight|touchWidth|spacing|radius|typography|MIN_TOUCH_TARGET|Math\.(max|min|round)|useProportions|StyleSheet\.hairlineWidth)\b/;
 
 /**
- * Files exempt, with the reason. The tab bar is the only one: its size, inset
- * and lift are specified in points, because a thumb and a home indicator are
- * the same size on every phone.
+ * Files exempt, with the reason. The tab bar's size, inset and lift are
+ * specified in points, because a thumb and a home indicator are the same size
+ * on every phone. The spacing scale is where the tokens get their numbers.
  */
 const EXEMPT = new Set([
   'navigation/MainTabs.tsx',
   'navigation/tabBarMetrics.ts',
+  'theme/spacing.ts',
 ]);
 
 function sourceFiles(dir: string): string[] {

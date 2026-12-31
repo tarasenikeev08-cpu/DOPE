@@ -1,71 +1,60 @@
 /**
- * Statistics — the real queries.
+ * This week — the real queries.
  *
- * Six date-bounded SQL queries run in parallel. Nothing loads the whole table
- * and filters in JS: every figure on the screen is produced by a WHERE
- * local_date BETWEEN ? AND ? query, and the aggregates (AVG, SUM, COUNT,
- * json_each GROUP BY) are computed by SQLite. That is the reason this app
- * stores its history in SQLite rather than a key-value store.
+ * Six queries run in parallel. Nothing loads the whole table and filters in JS:
+ * every dated figure on the screen comes from a WHERE local_date BETWEEN ? AND ?
+ * query, and the sums and tallies are computed by SQLite. That is the reason
+ * this app stores its history in SQLite rather than a key-value store.
  */
 import { useCallback, useState } from 'react';
 import { useDayFocusEffect } from '../../utils/useDayFocusEffect';
 import { useDataLayer } from '../../data/DataProvider';
 import { useFocusScoreSync } from '../../scoring/FocusScoreSync';
 import type { DataLayer } from '../../data';
-import { addLocalDays, todayLocal } from '../../data/time/localDay';
 import {
   deriveStatistics,
+  statsPeriod,
   type StatisticsViewModel,
   type StatsRangeDays,
 } from './statisticsViewModel';
 
-/** Number of trigger tags shown; keeps the card a bounded height. */
+/** Number of trigger tags shown; keeps the list a bounded height. */
 const TRIGGER_LIMIT = 4;
 
 export async function loadStatistics(
   data: DataLayer,
   rangeDays: StatsRangeDays,
 ): Promise<StatisticsViewModel> {
-  // Range ends today in the user's LOCAL day and spans `rangeDays` inclusive.
-  // Calendar arithmetic comes from the step-2 local-day module, so DST and
-  // travel are handled in one place.
-  const to = todayLocal();
-  const from = addLocalDays(to, -(rangeDays - 1));
-  // The equal-length window immediately before, for the attempts comparison.
-  const previousTo = addLocalDays(from, -1);
-  const previousFrom = addLocalDays(previousTo, -(rangeDays - 1));
+  // Calendar arithmetic comes from the local-day module, so DST and travel are
+  // handled in one place.
+  const today = data.today();
+  const { from, to, previousFrom, previousTo } = statsPeriod(rangeDays, today);
 
   const [
     scores,
-    averageScore,
+    previousScores,
     triggerSummary,
     focusTotal,
-    attemptsTotal,
-    previousAttemptsTotal,
+    blocks,
+    completions,
   ] = await Promise.all([
     data.focusScores.getSeries(from, to),
-    data.focusScores.averageInRange(from, to),
+    data.focusScores.getSeries(previousFrom, previousTo),
     data.journal.getTriggerSummary(from, to, { limit: TRIGGER_LIMIT }),
     data.focusSessions.totalInRange(from, to),
-    data.blockAttempts.totalInRange(from, to),
-    data.blockAttempts.totalInRange(previousFrom, previousTo),
+    data.routine.listBlocks({ includeDisabled: true }),
+    data.routine.getCompletionsRange(from, to),
   ]);
 
   return deriveStatistics({
     rangeDays,
-    from,
-    to,
+    today,
     scores,
-    averageScore,
+    previousScores,
     triggerSummary,
     focusTotal,
-    attemptsTotal,
-    previousAttemptsTotal,
-    // Deliberately conservative: a previous window with no recorded opens is
-    // indistinguishable from a window where the app was not in use, so no
-    // delta is claimed. This under-reports improvement rather than inventing
-    // a baseline the data does not support.
-    hasPreviousPeriodData: previousAttemptsTotal > 0,
+    blocks,
+    completions,
   });
 }
 

@@ -113,7 +113,7 @@ describe('the widget snapshot writer', () => {
 
       expect(snapshot?.score).toBeNull();
       expect(snapshot?.routine).toBeNull();
-      expect(snapshot?.nudge).toBe('Set up your routine to get started');
+      expect(snapshot?.nudges[0].line).toBe('Set up your routine to begin.');
       expect(bridge.written).toHaveLength(1);
     });
 
@@ -154,8 +154,13 @@ describe('the widget snapshot writer', () => {
 
       const inputs = await readWidgetSnapshotInputs(harness.data);
 
-      expect(inputs.routineScheduled).toBe(2);
-      expect(inputs.routineDone).toBe(1);
+      expect(inputs.blocks.map(({ label }) => label)).toEqual([
+        'No phone before 9',
+        'Deep work',
+      ]);
+      expect([...inputs.doneIds]).toEqual([first.id]);
+      expect([...inputs.markedIds]).toEqual([first.id]);
+      expect(inputs.hasRoutine).toBe(true);
     });
 
     it('names the day the score belongs to, not the day it was written', async () => {

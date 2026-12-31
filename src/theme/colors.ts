@@ -4,9 +4,9 @@
  * ══════════════════════════════════════════════════════════════════════════
  * THREE KINDS OF COLOUR, AND ONLY ONE OF THEM CARRIES MEANING
  * ══════════════════════════════════════════════════════════════════════════
- *   SECTION hue   where you are. Fuchsia, lime, cyan, rose. It colours the
- *                 surface: labels, controls, the active tab and a barely-there
- *                 card tint. See sections.ts.
+ *   SECTION hue   where you are. Fuchsia, lime, cyan, rose. It colours
+ *                 controls, marks, the active tab and a barely-there card
+ *                 tint. Labels are neutral. See sections.ts.
  *   STATE hue     what is true. Amber for attention and blocking, steel for
  *                 settling. Global: it is the same on every screen and always
  *                 wins over the section hue.
@@ -55,17 +55,19 @@ const palette = {
   grey200: '#D4D4D8', // 14.21 / 11.46
   grey300: '#B4B4BD', // 10.20 / 8.23
   grey400: '#A1A1AA', // 8.19 / 6.61
-  grey450: '#93939D', // 6.90 — 9px tab labels, 6.05 on the tab bar
+  grey450: '#93939D', // 6.90 — 10px tab labels, 6.39 on the tab bar
   grey500: '#8A8A94', // 6.14 / 4.96 — the dimmest ink that is allowed to be text
   /** Marks only, never text: 3.93 / 3.17. */
   grey600: '#6A6A74',
 
   // ── Surfaces and hairlines ──────────────────────────────────────────────
   /** The unlit part of a gauge. Decorative: the number says the same thing. */
-  unlit: '#26262B',
-  hairline: '#2C2C31',
+  unlit: '#1B191F',
+  /** Between two rows. */
+  hairline: '#212127',
+  outline: '#3A3A41',
   /** The floating tab bar. */
-  bar: '#141416',
+  bar: '#0C0A11',
 } as const;
 
 export const colors = {
@@ -76,6 +78,8 @@ export const colors = {
   border: palette.hairline,
   /** An outline that has to be seen: an unchecked box, a ghost button. */
   borderStrong: palette.grey600,
+  /** The shape of something that is not there yet. Decorative. */
+  borderFaint: palette.outline,
 
   // ── Ink ─────────────────────────────────────────────────────────────────
   textPrimary: palette.grey50,

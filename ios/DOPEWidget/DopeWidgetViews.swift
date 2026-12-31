@@ -3,7 +3,8 @@
 //  DOPEWidget — ADD TO THE WIDGET TARGET ONLY.
 //
 //  The same gauge as Home, on black: the arc, the number inside it, the state
-//  word below. The medium size adds three equal rows beside it.
+//  word below. The medium size adds three equal rows beside it: the routine, the
+//  day's focus time, and what is left.
 //
 //  A widget cannot scroll and cannot grow, so every size here is worked out
 //  from the space there is. `GaugeLayout` and `RowLayout` do that and draw
@@ -19,19 +20,19 @@ import WidgetKit
 private enum Tokens {
   static let background = Color(red: 0x00 / 255, green: 0x00 / 255, blue: 0x00 / 255)
   static let textPrimary = Color(red: 0xF4 / 255, green: 0xF4 / 255, blue: 0xF5 / 255)
-  static let textSecondary = Color(red: 0xB4 / 255, green: 0xB4 / 255, blue: 0xBD / 255)
+  static let textLabel = Color(red: 0xA1 / 255, green: 0xA1 / 255, blue: 0xAA / 255)
   static let textMuted = Color(red: 0x8A / 255, green: 0x8A / 255, blue: 0x94 / 255)
   static let scoreArc = Color(red: 0xD9 / 255, green: 0x46 / 255, blue: 0xEF / 255)
-  static let scoreArcHigh = Color(red: 0xF5 / 255, green: 0xD0 / 255, blue: 0xFE / 255)
   static let scoreNumeral = Color(red: 0xFA / 255, green: 0xE8 / 255, blue: 0xFF / 255)
+  static let progressTrack = Color(red: 0x6A / 255, green: 0x6A / 255, blue: 0x74 / 255)
   static let settlingText = Color(red: 0x94 / 255, green: 0xA3 / 255, blue: 0xB8 / 255)
 
   /// The unlit track, as light ink at low strength instead of a dark colour.
   /// On black it comes out as the app's `gaugeTrack`. On a tinted or clear Home
   /// Screen the system throws colours away and keeps only opacity, and there a
   /// solid dark track would turn as bright as the arc on top of it.
-  static let trackOpacity = 0.16
-  static let track = textPrimary.opacity(trackOpacity)
+  static let trackOpacity = 0.11
+  static let track = scoreNumeral.opacity(trackOpacity)
 }
 
 /// Widget background, across both background APIs.
@@ -93,7 +94,7 @@ enum GaugeSweep {
     return Span(from: from, to: to)
   }
 
-  /// How brightly the arc is lit. Only the glow and the hot line use it.
+  /// How brightly the arc is lit. Only the halo uses it.
   static func light(_ score: Int) -> Double {
     pow(Double(min(100, max(0, score))) / 100, 1.6)
   }
@@ -185,7 +186,8 @@ struct RowLayout: Equatable {
   let labelSize: CGFloat
   let valueSize: CGFloat
   let nudgeSize: CGFloat
-  let nudgeLines: Int
+  /// At large type only the first line of the nudge fits.
+  let showsNudgeDetail: Bool
 
   /// iOS's accessibility sizes start at 1.64x and its ordinary ones end at 1.35x.
   static let largeTypeFrom: CGFloat = 1.5
@@ -199,14 +201,14 @@ struct RowLayout: Equatable {
     // The value grows first. The label only takes room the value does not need.
     let label = max(10, min(10 * min(scale, 1.1), room / lineHeight - 15))
     let value = min(15 * scale, room / lineHeight - label)
-    let isLarge = scale >= largeTypeFrom
-    let lines = isLarge ? 1 : 2
-    let nudge = min(12 * min(scale, 1.6), room / (CGFloat(lines) * lineHeight))
+    let showsDetail = scale < largeTypeFrom
+    let lines: CGFloat = showsDetail ? 2 : 1
+    let nudge = min(12 * min(scale, 1.6), room / (lines * lineHeight))
     return RowLayout(
       labelSize: label,
       valueSize: value,
       nudgeSize: nudge,
-      nudgeLines: lines
+      showsNudgeDetail: showsDetail
     )
   }
 }
@@ -299,23 +301,21 @@ private extension DopeEntry {
   /// Only while it is still today's.
   var activity: DopeWidgetSnapshot? { isActivityCurrent ? snapshot : nil }
 
-  var routineValue: String {
-    guard let activity else { return "—" }
-    guard let routine = activity.routine else { return "None today" }
-    return "\(routine.done) of \(routine.scheduled)"
-  }
+  /// What stands where the marks would, when there are none to draw.
+  var routineValue: String { activity == nil ? "—" : "None today" }
 
   var spokenRoutine: String {
     guard let activity else { return "Routine, not known yet today" }
     guard let routine = activity.routine else { return "No routine today" }
-    return "Routine, \(routine.done) of \(routine.scheduled) blocks done"
+    return "Routine, \(routine.doneCount) of \(routine.done.count) blocks done"
   }
 
-  var nudge: String {
-    if let activity { return activity.nudge }
+  /// What is left of today, in one or two lines.
+  var nudge: (line: String, detail: String?) {
+    if let nudge = activity?.nudge(at: date) { return (nudge.line, nudge.detail) }
     return snapshot == nil
-      ? "Open DOPE to set up your routine"
-      : "Open DOPE to bring this up to date"
+      ? ("Open DOPE to begin.", "Set up your routine there.")
+      : ("Open DOPE to update.", "This is from an earlier day.")
   }
 }
 
@@ -366,9 +366,10 @@ private struct Gauge: View {
   let reading: Reading
   let layout: GaugeLayout
 
-  /// Widest first, in points past the stroke. They add up toward the arc.
-  private static let glow: [CGFloat] = [20, 16, 12, 8, 4]
-  private static let glowOpacity = 0.1
+  /// One halo, this far past the stroke in total, and no pale line along the
+  /// middle: at this size either would only wash the colour out.
+  private static let glow: CGFloat = 8
+  private static let glowOpacity = 0.28
 
   var body: some View {
     let radius = layout.radius
@@ -385,14 +386,10 @@ private struct Gauge: View {
       case .settled(let score) where score > 0:
         let span = GaugeSweep.span(low: 0, high: score, radius: radius, stroke: stroke)
         let light = GaugeSweep.light(score)
-        ForEach(Self.glow, id: \.self) { spread in
-          ArcStroke(span: span, radius: radius, width: stroke + spread)
-            .foregroundStyle(Tokens.scoreArc.opacity(Self.glowOpacity * light))
-        }
+        ArcStroke(span: span, radius: radius, width: stroke + Self.glow)
+          .foregroundStyle(Tokens.scoreArc.opacity(Self.glowOpacity * light))
         ArcStroke(span: span, radius: radius, width: stroke)
           .foregroundStyle(Tokens.scoreArc)
-        ArcStroke(span: span, radius: radius, width: stroke * 0.34)
-          .foregroundStyle(Tokens.scoreArcHigh.opacity(0.95 * light))
       case .settling(let low, let high):
         ArcStroke(
           span: GaugeSweep.span(low: low, high: high, radius: radius, stroke: stroke),
@@ -408,7 +405,7 @@ private struct Gauge: View {
         .font(
           .system(
             size: reading.isRange ? layout.rangeSize : layout.numeralSize,
-            weight: .semibold
+            weight: .medium
           )
           .monospacedDigit()
         )
@@ -472,9 +469,9 @@ private struct RowLabel: View {
 
   var body: some View {
     Text(text)
-      .font(.system(size: size, weight: .semibold))
-      .kerning(size * 0.12)
-      .foregroundStyle(Tokens.scoreArc)
+      .font(.system(size: size, weight: .medium))
+      .kerning(size * 0.14)
+      .foregroundStyle(Tokens.textLabel)
       .lineLimit(1)
       .minimumScaleFactor(0.7)
       .frame(height: size * RowLayout.lineHeight)
@@ -495,21 +492,27 @@ private struct RowValue: View {
   }
 }
 
-private struct ProgressBar: View {
-  let fraction: Double
+/// One mark per block, sharing the column equally: solid when it is done, hollow
+/// when it is not. The shape says it, so a tinted Home Screen can too.
+private struct RoutineMarks: View {
+  let done: [Bool]
+  /// Room for the row's second line, so the marks sit where a value would.
+  let height: CGFloat
+
+  static let markHeight: CGFloat = 6
 
   var body: some View {
-    GeometryReader { space in
-      ZStack(alignment: .leading) {
-        Capsule().fill(Tokens.track)
-        if fraction > 0 {
-          Capsule()
-            .fill(Tokens.scoreArc)
-            .frame(width: max(space.size.height, space.size.width * min(1, fraction)))
+    HStack(spacing: done.count > 6 ? 4 : 8) {
+      ForEach(Array(done.enumerated()), id: \.offset) { mark in
+        if mark.element {
+          Capsule().fill(Tokens.scoreArc)
+        } else {
+          Capsule().strokeBorder(Tokens.progressTrack, lineWidth: 1)
         }
       }
     }
-    .frame(height: 6)
+    .frame(height: Self.markHeight)
+    .frame(height: height)
   }
 }
 
@@ -520,16 +523,42 @@ private struct RoutineRow: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       RowLabel(text: "ROUTINE", size: layout.labelSize)
-      HStack(spacing: 10) {
+      if let routine = entry.activity?.routine {
+        RoutineMarks(done: routine.done, height: layout.valueSize * RowLayout.lineHeight)
+      } else {
         RowValue(text: entry.routineValue, size: layout.valueSize)
-          .layoutPriority(1)
-        if let routine = entry.activity?.routine, routine.scheduled > 0 {
-          ProgressBar(fraction: Double(routine.done) / Double(routine.scheduled))
-        }
       }
     }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(entry.spokenRoutine)
+  }
+}
+
+private struct NudgeRow: View {
+  let entry: DopeEntry
+  let layout: RowLayout
+
+  var body: some View {
+    let nudge = entry.nudge
+    VStack(alignment: .leading, spacing: 0) {
+      line(nudge.line, colour: Tokens.textPrimary)
+      if layout.showsNudgeDetail, let detail = nudge.detail {
+        line(detail, colour: Tokens.textLabel)
+      }
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel([nudge.line, nudge.detail].compactMap { $0 }.joined(separator: " "))
+  }
+
+  private func line(_ text: String, colour: Color) -> some View {
+    Text(text)
+      .font(.system(size: layout.nudgeSize))
+      .foregroundStyle(colour)
+      .lineLimit(1)
+      .minimumScaleFactor(0.6)
+      // A long block name gives way in the middle, so its time is still there.
+      .truncationMode(.middle)
+      .frame(height: layout.nudgeSize * RowLayout.lineHeight)
   }
 }
 
@@ -597,12 +626,7 @@ private struct MediumView: View {
       VStack(spacing: 0) {
         RoutineRow(entry: entry, layout: layout).widgetRow(height: rowHeight)
         FocusTimeRow(entry: entry, layout: layout).widgetRow(height: rowHeight)
-        Text(entry.nudge)
-          .font(.system(size: layout.nudgeSize))
-          .foregroundStyle(Tokens.textSecondary)
-          .lineLimit(layout.nudgeLines)
-          .minimumScaleFactor(0.85)
-          .widgetRow(height: rowHeight)
+        NudgeRow(entry: entry, layout: layout).widgetRow(height: rowHeight)
       }
     }
   }
@@ -642,9 +666,15 @@ extension DopeWidgetSnapshot {
       score: score,
       isProvisional: range != nil,
       range: range,
-      routine: DopeWidgetRoutine(done: 2, scheduled: 4),
-      focusTime: "25 min",
-      nudge: "2 routine blocks left today"
+      routine: DopeWidgetRoutine(done: [true, true, false, false]),
+      focusTime: "32 min",
+      nudges: [
+        DopeWidgetNudge(
+          fromMinute: 0,
+          line: "Two blocks left today.",
+          detail: "Deep work at 14:00."
+        )
+      ]
     )
   }
 }

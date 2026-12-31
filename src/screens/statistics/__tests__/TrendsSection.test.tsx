@@ -1,8 +1,7 @@
 /**
  * End-to-end: Statistics UI -> repository SQL -> real SQLite (node:sqlite).
  *
- * Data is seeded through the repositories at dates relative to the real local
- * today, because that is what the range queries are built from.
+ * Data is seeded through the repositories, around a fixed Wednesday.
  */
 import React from 'react';
 import { Text } from 'react-native';
@@ -15,7 +14,6 @@ import {
   createTestDataLayer,
   type TestDataLayer,
 } from '../../../data/testing/createTestDataLayer';
-import { addLocalDays, toLocalDate } from '../../../data/time/localDay';
 import { TrendsSection } from '../TrendsSection';
 
 const Stack = createNativeStackNavigator();
@@ -26,8 +24,14 @@ const METRICS = {
 
 type Instance = ReactTestRenderer.ReactTestInstance;
 
-const today = () => toLocalDate();
-const daysAgo = (n: number) => addLocalDays(today(), -n);
+/**
+ * A Wednesday at noon, so the calendar week always has Monday and Tuesday
+ * behind it. Only the clock's date is faked: SQLite and React stay real.
+ */
+const NOW = new Date('2026-06-10T12:00:00').getTime();
+const MONDAY = '2026-06-08';
+const TUESDAY = '2026-06-09';
+const WEDNESDAY = '2026-06-10';
 
 function textOf(root: Instance): string {
   return root
@@ -85,7 +89,8 @@ describe('TrendsSection (wired to the real persistence layer)', () => {
   }
 
   beforeEach(async () => {
-    harness = await createTestDataLayer({ at: new Date() });
+    jest.spyOn(Date, 'now').mockReturnValue(NOW);
+    harness = await createTestDataLayer({ at: new Date(NOW) });
   });
 
   afterEach(async () => {
@@ -95,176 +100,145 @@ describe('TrendsSection (wired to the real persistence layer)', () => {
       });
     }
     await harness.dispose();
+    jest.restoreAllMocks();
   });
 
-  describe('a brand-new account', () => {
-    it('shows a clean empty state in every section, and no chart', async () => {
-      const root = await mount();
-      const text = textOf(root);
+  /** Each fact card, read out: 'Top trigger. Stress.' */
+  const facts = (root: Instance) =>
+    root
+      .findAll(
+        node =>
+          typeof node.type === 'string' && node.props.testID === 'fact-card',
+      )
+      .map(
+        card =>
+          card.findAll(
+            node =>
+              typeof node.type === 'string' && node.props.accessibilityLabel,
+          )[0].props.accessibilityLabel as string,
+      );
+  const bars = (root: Instance) =>
+    root.findAll(
+      node =>
+        typeof node.type === 'string' && node.props.testID === 'trend-bar-fill',
+    );
 
-      // No title of its own: Home's seam heads this section with "Trends".
-      expect(text).toContain('Focus score');
-      expect(text).toContain('No scores yet');
-      expect(text).toContain('0 of 30 days scored');
-      expect(text).toContain('No check-ins yet');
-      expect(text).toContain('No sessions played yet');
-      // Not "nothing recorded", which would imply something is recording.
-      expect(text).toContain('Not built yet');
-      expect(text).not.toContain('Nothing recorded yet');
-      // Nothing pretends to be a number.
-      expect(text).toContain('—');
-    });
+  it('is clean and empty for a brand-new account, with no bars', async () => {
+    const root = await mount();
+    const text = textOf(root);
+
+    expect(text).toContain('This week');
+    expect(text).toContain('No scores');
+    expect(text).toContain('—');
+    expect(bars(root)).toHaveLength(0);
+    expect(facts(root)).toEqual([
+      'Time reclaimed. 0 min of focus time, from 0 sessions.',
+      'Top trigger. No check-ins yet.',
+      'Kept routine. No routine yet.',
+    ]);
   });
 
-  describe('focus score trend', () => {
-    it('does NOT chart a single scored day', async () => {
-      await harness.data.focusScores.save({ localDate: daysAgo(2), score: 61 });
+  it('charts the week it has, under its own days', async () => {
+    await harness.data.focusScores.save({ localDate: MONDAY, score: 52 });
+    await harness.data.focusScores.save({ localDate: WEDNESDAY, score: 74 });
+    // Last week, which is what the line underneath compares with.
+    await harness.data.focusScores.save({ localDate: '2026-06-02', score: 60 });
+    await harness.data.focusScores.save({ localDate: '2026-06-03', score: 60 });
 
-      const root = await mount();
-      const text = textOf(root);
+    const root = await mount();
+    const text = textOf(root);
 
-      expect(text).toContain('Not enough data for a trend');
-      expect(text).toContain('Two scored days are needed');
-      expect(text).toContain('1 of 30 days scored');
-      expect(text).toContain('61'); // the value itself is still shown
-    });
-
-    it('charts the series and states the finding once there are two days', async () => {
-      await harness.data.focusScores.save({ localDate: daysAgo(6), score: 52 });
-      await harness.data.focusScores.save({ localDate: daysAgo(3), score: 58 });
-      await harness.data.focusScores.save({ localDate: daysAgo(0), score: 74 });
-
-      const root = await mount();
-      const text = textOf(root);
-
-      expect(text).not.toContain('Not enough data for a trend');
-      expect(text).toContain('Up 22 points'); // 74 - 52
-      expect(text).toContain('74'); // latest
-      expect(text).toContain('Best 74');
-      expect(text).toContain('3 of 30 days scored');
-      // Average computed in SQL: (52 + 58 + 74) / 3 = 61.33 -> 61
-      expect(text).toContain('Average 61');
-    });
+    expect(bars(root)).toHaveLength(2);
+    expect(text).toContain('63 | Avg');
+    expect(text).toContain('+3 vs last week');
+    expect(text).toContain('M | T | W | T | F | S | S');
   });
 
-  describe('trigger patterns', () => {
-    it('aggregates tags across the range, most frequent first', async () => {
-      await harness.data.journal.upsert({
-        localDate: daysAgo(4),
-        urgeIntensity: 4,
-        triggers: ['Stress', 'Tired'],
-      });
-      await harness.data.journal.upsert({
-        localDate: daysAgo(2),
-        urgeIntensity: 2,
-        triggers: ['Stress'],
-      });
-      await harness.data.journal.upsert({
-        localDate: daysAgo(1),
-        urgeIntensity: 1,
-        triggers: ['Stress', 'Boredom'],
-      });
-
-      const root = await mount();
-      const text = textOf(root);
-
-      expect(text).toContain('Stress comes up most');
-      expect(text).toContain('From 3 check-ins');
-      expect(text).toContain('average urge 2.3'); // (4 + 2 + 1) / 3, 1 being none
-      expect(text).toContain('Stress');
-      expect(text).toContain('Tired');
+  it('ranks triggers across the range, most frequent first', async () => {
+    await harness.data.journal.upsert({
+      localDate: MONDAY,
+      urgeIntensity: 4,
+      triggers: ['Stress', 'Tired'],
+    });
+    await harness.data.journal.upsert({
+      localDate: TUESDAY,
+      urgeIntensity: 2,
+      triggers: ['Stress'],
+    });
+    await harness.data.journal.upsert({
+      localDate: WEDNESDAY,
+      urgeIntensity: 1,
+      triggers: ['Stress', 'Boredom'],
     });
 
-    it('separates "no check-ins" from "check-ins with no tags"', async () => {
-      await harness.data.journal.upsert({ localDate: daysAgo(1), mood: 3 });
-
-      const root = await mount();
-      const text = textOf(root);
-
-      expect(text).toContain('No triggers tagged');
-      expect(text).toContain('From 1 check-in');
-      expect(text).not.toContain('No check-ins yet');
-    });
+    const root = await mount();
+    expect(facts(root)[1]).toBe('Top trigger. Stress.');
+    // (4 + 2 + 1) / 3, 1 being none.
+    expect(textOf(root)).toContain('From 3 check-ins · average urge 2.3');
   });
 
-  describe('time reclaimed', () => {
-    it('sums focus session time and derives a per-day average', async () => {
-      const session = await harness.data.focusSessions.start({
-        kind: 'soundwave',
-      });
-      harness.time.advanceMs(90 * 60_000);
-      await harness.data.focusSessions.end(session.id);
+  it('separates "no check-ins" from "check-ins with no tags"', async () => {
+    await harness.data.journal.upsert({ localDate: TUESDAY, mood: 3 });
+    expect(facts(await mount())[1]).toBe('Top trigger. None tagged.');
+  });
 
-      const root = await mount();
-      const text = textOf(root);
-
-      expect(text).toContain('1h 30m'); // total
-      expect(text).toContain('1 session');
+  it('sums focus time, and counts the days the routine was kept', async () => {
+    const session = await harness.data.focusSessions.start({
+      kind: 'soundwave',
     });
-
-    it('compares blocked opens against the previous equal-length window', async () => {
-      // 9 opens in the current 7-day window...
-      await harness.data.blockAttempts.setCount(daysAgo(1), 9);
-      // ...against 27 in the 7 days before it.
-      await harness.data.blockAttempts.setCount(daysAgo(9), 27);
-
-      const root = await mount();
-      await press(root, 'Last 7 days');
-      const text = textOf(root);
-
-      expect(text).toContain('9');
-      expect(text).toContain('18 fewer than the previous 7 days');
+    harness.time.advanceMs(90 * 60_000);
+    await harness.data.focusSessions.end(session.id);
+    harness.time.setNow(new Date('2026-06-01T09:00:00').getTime());
+    const block = await harness.data.routine.saveBlock({
+      label: 'Morning',
+      kind: 'no_phone',
+      startMinute: 420,
+      endMinute: 480,
     });
+    harness.time.setNow(NOW);
+    for (const localDate of [MONDAY, WEDNESDAY]) {
+      await harness.data.routine.setCompletion(block.id, 'done', { localDate });
+    }
 
-    it('claims no comparison when the previous window has no data', async () => {
-      await harness.data.blockAttempts.setCount(daysAgo(1), 5);
-
-      const root = await mount();
-      await press(root, 'Last 7 days');
-
-      expect(textOf(root)).toContain('No comparison for the previous 7 days');
-    });
+    const root = await mount();
+    expect(facts(root)[0]).toBe(
+      'Time reclaimed. 1h 30m of focus time, from 1 session.',
+    );
+    expect(facts(root)[2]).toBe('Kept routine. Every block done on 2 days.');
   });
 
   describe('range controls', () => {
     it('re-queries the database when the range changes', async () => {
-      // One score inside 7 days, one only inside 30.
-      await harness.data.focusScores.save({ localDate: daysAgo(2), score: 60 });
+      await harness.data.focusScores.save({ localDate: TUESDAY, score: 60 });
       await harness.data.focusScores.save({
-        localDate: daysAgo(20),
+        localDate: '2026-05-21',
         score: 40,
       });
 
       const root = await mount();
-      // Default range is 30 days: both scores are in view.
-      expect(textOf(root)).toContain('2 of 30 days scored');
-      expect(textOf(root)).toContain('Up 20 points'); // 40 -> 60
+      expect(textOf(root)).toContain('From 1 scored day');
 
-      await press(root, 'Last 7 days');
-      // Narrowing the window drops the older score — and with one point left,
-      // the chart must not be drawn.
-      expect(textOf(root)).toContain('1 of 7 days scored');
-      expect(textOf(root)).toContain('Not enough data for a trend');
-
-      await press(root, 'Last 90 days');
-      expect(textOf(root)).toContain('2 of 90 days scored');
+      await press(root, 'Last 30 days');
+      expect(textOf(root)).toContain('50 | Avg');
+      expect(textOf(root)).toContain('From 2 scored days');
+      expect(bars(root)).toHaveLength(2);
     });
 
     it('marks exactly one range selected for assistive technology', async () => {
       const root = await mount();
-      const labels = ['Last 7 days', 'Last 30 days', 'Last 90 days'];
-
-      const selected = labels.filter(label => {
-        const node = root.findAll(
-          candidate =>
-            candidate.props?.accessibilityLabel === label &&
-            candidate.props?.accessibilityRole === 'radio',
-          { deep: true },
-        )[0];
-        return node?.props?.accessibilityState?.selected === true;
-      });
-
-      expect(selected).toEqual(['Last 30 days']);
+      const options = root.findAll(
+        node =>
+          typeof node.type === 'string' &&
+          node.props.accessibilityRole === 'radio',
+      );
+      expect(options.map(node => node.props.accessibilityLabel)).toEqual([
+        'This week',
+        'Last 30 days',
+        'Last 90 days',
+      ]);
+      expect(
+        options.map(node => node.props.accessibilityState.selected),
+      ).toEqual([true, false, false]);
     });
   });
 });

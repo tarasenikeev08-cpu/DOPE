@@ -25,8 +25,10 @@ import {
   type TestDataLayer,
 } from '../../data/testing/createTestDataLayer';
 import { EVERY_DAY } from '../../data/models';
+import { isSettling } from '../settling';
 import {
   addLocalDays,
+  localDateWeekday,
   startOfLocalDay,
   todayLocal,
   type LocalDate,
@@ -89,7 +91,7 @@ function heroLabel(root: Instance): string {
         .accessibilityLabel;
       return (
         typeof label === 'string' &&
-        (label === 'Focus score not calculated yet' ||
+        (label === 'Focus score not calculated yet.' ||
           // The hero has two states now: a settled number, or a settling
           // range. Both start "Focus score" and name a value out of 100.
           /^Focus score (holding at \d+|settling, (between \d+ and \d+|\d+)) out of 100/.test(
@@ -239,7 +241,7 @@ describe('Focus Score, end to end through the app', () => {
     await completeOnboarding();
     const root = await launch();
 
-    expect(heroLabel(root)).toBe('Focus score not calculated yet');
+    expect(heroLabel(root)).toBe('Focus score not calculated yet.');
     expect(textOf(root)).toContain('--');
     // And nothing was invented in the database either.
     expect(await harness.data.focusScores.getLatest()).toBeNull();
@@ -312,7 +314,7 @@ describe('Focus Score, end to end through the app', () => {
     // Settled or settling, the hero must be naming the stored score.
     expect(heroLabel(root)).toMatch(new RegExp(`\\b${todayScore}\\b`));
     expect(textOf(root)).toContain(String(todayScore));
-    expect(heroLabel(root)).not.toBe('Focus score not calculated yet');
+    expect(heroLabel(root)).not.toBe('Focus score not calculated yet.');
   });
 
   it('shows the computed trend further down the same screen', async () => {
@@ -330,16 +332,18 @@ describe('Focus Score, end to end through the app', () => {
 
     const root = await launch();
 
-    const average = await harness.data.focusScores.averageInRange(
-      back(6),
-      TODAY,
-    );
-    expect(average).not.toBeNull();
-
     const text = textOf(root);
-    expect(text).toContain('Trends');
-    expect(text).not.toContain('No scores recorded yet');
-    expect(text).toContain(String(Math.round(average!)));
+    expect(text).toContain('This week');
+    expect(text).not.toContain('No scores');
+    // Monday to today, settled days only: the same days, read back.
+    const monday = addLocalDays(TODAY, -localDateWeekday(TODAY));
+    const settled = (
+      await harness.data.focusScores.getSeries(monday, TODAY)
+    ).filter(record => !isSettling(record));
+    expect(settled.length).toBeGreaterThan(0);
+    const mean =
+      settled.reduce((sum, record) => sum + record.score, 0) / settled.length;
+    expect(text).toContain(`${Math.round(mean)} | Avg`);
   });
 
   it('no longer offers a Stats tab', async () => {

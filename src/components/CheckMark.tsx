@@ -1,5 +1,5 @@
 /**
- * CheckMark — the box in a row you tick.
+ * CheckMark — the circle in a row you tick.
  *
  * Purely visual. The row around it is the control and carries the role, the
  * state and the label.
@@ -10,7 +10,7 @@ import { colors, radius, typography, useSection } from '../theme';
 import { wp } from '../utils/proportions';
 
 const MAX_SCALE = 1.6;
-/** The tick, as a share of the box. */
+/** The tick, as a share of the circle. */
 const TICK = 0.58;
 
 type CheckMarkProps = {
@@ -21,10 +21,10 @@ type CheckMarkProps = {
 
 export function CheckMark({ checked, attention = false }: CheckMarkProps) {
   const section = useSection();
-  // The box grows with the label beside it, and the tick with the box, so the
+  // The circle grows with the label beside it, and the tick with it, so the
   // tick cannot outgrow it.
   const scale = Math.min(useWindowDimensions().fontScale, MAX_SCALE);
-  const size = wp(26) * scale;
+  const size = wp(24) * scale;
   const fill = attention ? colors.attentionFill : section.fill;
   return (
     <View
@@ -48,7 +48,7 @@ export function CheckMark({ checked, attention = false }: CheckMarkProps) {
 
 const styles = StyleSheet.create({
   box: {
-    borderRadius: radius.sm,
+    borderRadius: radius.pill,
     borderWidth: 1.5,
     borderColor: colors.borderStrong,
     alignItems: 'center',

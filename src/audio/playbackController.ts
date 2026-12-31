@@ -28,8 +28,21 @@ export type PlaybackSnapshot = {
   trackId: string | null;
   /** The focus session currently being recorded, if any. */
   sessionId: string | null;
+  /** How long the selected track has sounded, up to the last pause. */
+  elapsedMs: number;
+  /** When it last started, while it is playing. Add the time since to the above. */
+  playingSinceMs: number | null;
   error: string | null;
 };
+
+/** How long the selected track has sounded, pauses left out. */
+export function elapsedAt(snapshot: PlaybackSnapshot, nowMs: number): number {
+  const { elapsedMs, playingSinceMs } = snapshot;
+  return (
+    elapsedMs +
+    (playingSinceMs === null ? 0 : Math.max(0, nowMs - playingSinceMs))
+  );
+}
 
 export interface PlaybackController {
   readonly engineName: string;
@@ -65,6 +78,8 @@ export function createPlaybackController(deps: {
     status: engine.getStatus(),
     trackId: null,
     sessionId: null,
+    elapsedMs: 0,
+    playingSinceMs: null,
     error: null,
   };
   const listeners = new Set<() => void>();
@@ -125,7 +140,12 @@ export function createPlaybackController(deps: {
 
     if (engine.getStatus() === 'playing') {
       // Audio survived; adopt the session rather than starting a second.
-      update({ sessionId: open.id, trackId: open.trackId ?? null });
+      update({
+        sessionId: open.id,
+        trackId: open.trackId ?? null,
+        elapsedMs: 0,
+        playingSinceMs: open.startedAtMs,
+      });
       return;
     }
 
@@ -137,7 +157,15 @@ export function createPlaybackController(deps: {
   }
 
   engine.subscribe(status => {
-    update({ status, error: status === 'error' ? 'Playback failed' : null });
+    const now = data.nowMs();
+    update({
+      status,
+      error: status === 'error' ? 'Playback failed' : null,
+      elapsedMs:
+        status === 'playing' ? snapshot.elapsedMs : elapsedAt(snapshot, now),
+      playingSinceMs:
+        status === 'playing' ? snapshot.playingSinceMs ?? now : null,
+    });
     enqueue(syncSession);
   });
 
@@ -164,9 +192,22 @@ export function createPlaybackController(deps: {
     },
 
     async playTrack(track) {
-      update({ trackId: track.id, error: null });
+      update({
+        trackId: track.id,
+        elapsedMs: 0,
+        playingSinceMs: null,
+        error: null,
+      });
       await engine.load(toEngineTrack(track));
       await engine.play();
+      // Straight from one playing track to another there may be no change of
+      // status to hear about.
+      if (
+        engine.getStatus() === 'playing' &&
+        snapshot.playingSinceMs === null
+      ) {
+        update({ playingSinceMs: data.nowMs() });
+      }
       await queue;
     },
 
@@ -181,7 +222,7 @@ export function createPlaybackController(deps: {
 
     async stop() {
       await engine.stop();
-      update({ trackId: null });
+      update({ trackId: null, elapsedMs: 0, playingSinceMs: null });
       await queue;
     },
 

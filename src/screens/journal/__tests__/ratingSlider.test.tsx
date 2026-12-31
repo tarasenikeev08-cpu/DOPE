@@ -18,6 +18,7 @@ import {
   magnetisedFraction,
   valueForFraction,
 } from '../components/RatingSlider';
+import { typography } from '../../../theme';
 import { MIN_TOUCH_TARGET } from '../../../utils/proportions';
 import { NativeModules } from 'react-native';
 import {
@@ -548,8 +549,9 @@ describe('the touch target', () => {
       { deep: true },
     )[0];
     const slop = clear.props.hitSlop;
-    // ~11pt of text plus the slop has to clear the minimum vertically.
-    expect(slop.top + slop.bottom + 11).toBeGreaterThanOrEqual(
+    // The label's own line plus the slop has to clear the minimum vertically.
+    const line = Math.floor(typography.fontSize.caption * 1.19);
+    expect(slop.top + slop.bottom + line).toBeGreaterThanOrEqual(
       MIN_TOUCH_TARGET,
     );
   });

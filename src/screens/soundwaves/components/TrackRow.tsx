@@ -1,30 +1,25 @@
 /**
- * TrackRow — one tone in the library, as a card you play.
+ * TrackRow — one tone in the library: its name, its frequency, how it plays.
  *
- * Frequency first, because that is what separates one tone from another, then
- * what it is for. While a track is a synthesised stand-in it says so.
+ * The last two are columns with their own widths, set against the right margin,
+ * so they line up down the list whatever each one says. The loaded track is
+ * named in the section's hue AND set heavier, and a screen reader is told.
  */
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { Card } from '../../../components/Card';
-import { Eyebrow } from '../../../components/Eyebrow';
-import {
-  colors,
-  radius,
-  spacing,
-  typography,
-  useSection,
-} from '../../../theme';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { colors, spacing, typography, useSection } from '../../../theme';
 import { useIsLargeType } from '../../../utils/largeType';
-import { hp, wp } from '../../../utils/proportions';
+import { hp, touchHeight, wp } from '../../../utils/proportions';
 import {
   describeTone,
+  toneWithUnit,
   type SoundwaveTrack,
 } from '../../../audio/soundwaveLibrary';
-import { Frequency } from './Frequency';
 
 export type TrackRowProps = {
   track: SoundwaveTrack;
+  /** The first row has no line above it. */
+  isFirst: boolean;
   isActive: boolean;
   isPlaying: boolean;
   onPress: () => void;
@@ -33,6 +28,7 @@ export type TrackRowProps = {
 
 export function TrackRow({
   track,
+  isFirst,
   isActive,
   isPlaying,
   onPress,
@@ -40,96 +36,92 @@ export function TrackRow({
 }: TrackRowProps) {
   const section = useSection();
   const stacked = useIsLargeType();
-  const stateLabel = !isActive ? null : isPlaying ? 'Playing' : 'Paused';
+  const tone = describeTone(track);
 
   return (
-    <Card
+    <Pressable
+      testID="track-row"
       onPress={onPress}
       disabled={disabled}
+      accessibilityRole="button"
       accessibilityState={{ selected: isActive, disabled }}
       accessibilityLabel={
-        stateLabel
-          ? `${track.title}, ${describeTone(track)}, ${stateLabel}`
-          : `Play ${track.title}, ${describeTone(track)}. ${track.description}`
+        isActive
+          ? `${track.title}, ${tone}, ${isPlaying ? 'Playing' : 'Paused'}`
+          : `Play ${track.title}, ${tone}. ${track.description}`
       }
-      style={[
+      style={({ pressed }) => [
         styles.row,
         stacked && styles.stacked,
-        isActive && { borderColor: section.ink },
+        !isFirst && styles.divided,
+        pressed && { backgroundColor: section.cardPressed },
       ]}
     >
-      <Frequency track={track} size="sm" />
-
-      <View style={styles.text}>
-        <View style={styles.titleRow}>
-          <Text
-            style={[styles.title, isActive && { color: section.ink }]}
-            numberOfLines={2}
-          >
-            {track.title}
-          </Text>
-          {track.isPlaceholder ? (
-            <View style={[styles.badge, { borderColor: section.line }]}>
-              <Text style={styles.badgeLabel}>Placeholder</Text>
-            </View>
-          ) : null}
-        </View>
-        <Text style={styles.description} numberOfLines={2}>
-          {track.description}
+      <Text
+        style={[
+          styles.title,
+          stacked ? null : styles.titleBeside,
+          isActive && [styles.titleActive, { color: section.ink }],
+        ]}
+        numberOfLines={2}
+      >
+        {track.title}
+      </Text>
+      <View style={styles.facts}>
+        <Text style={[styles.fact, stacked ? null : styles.tone]}>
+          {toneWithUnit(track)}
+        </Text>
+        <Text style={[styles.fact, stacked ? null : styles.length]}>
+          {track.loop ? 'Loop' : 'Once'}
         </Text>
       </View>
-
-      {stateLabel ? <Eyebrow>{stateLabel}</Eyebrow> : null}
-    </Card>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   row: {
+    minHeight: touchHeight(64),
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
-    // Always there, so a row does not grow when it becomes the active one.
-    borderWidth: 1,
-    borderColor: colors.transparent,
+    gap: wp(spacing.md),
+    paddingVertical: hp(spacing.sm),
   },
+  /** At the largest type sizes the figures go under the name. */
   stacked: {
     flexDirection: 'column',
-    alignItems: 'stretch',
-    gap: spacing.sm,
-  },
-  text: {
-    flexGrow: 1,
-    flexShrink: 1,
+    alignItems: 'flex-start',
+    justifyContent: 'center',
     gap: hp(spacing.xs),
   },
-  titleRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    columnGap: spacing.sm,
-    rowGap: hp(spacing.xs),
+  divided: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
   },
   title: {
     color: colors.textPrimary,
     fontSize: wp(typography.fontSize.body),
-    fontWeight: typography.fontWeight.medium,
-    letterSpacing: typography.letterSpacing.tight,
-    flexShrink: 1,
   },
-  badge: {
-    paddingHorizontal: wp(spacing.sm),
-    paddingVertical: hp(spacing.xs),
-    borderRadius: radius.pill,
-    borderWidth: 1,
+  titleBeside: {
+    flex: 1,
   },
-  badgeLabel: {
-    color: colors.textMuted,
-    fontSize: wp(typography.fontSize.micro),
-    fontWeight: typography.fontWeight.medium,
+  titleActive: {
+    fontWeight: typography.fontWeight.semibold,
   },
-  description: {
-    color: colors.textMuted,
-    fontSize: wp(typography.fontSize.micro),
+  facts: {
+    flexDirection: 'row',
+    gap: wp(spacing.md),
+  },
+  fact: {
+    color: colors.textLabel,
+    fontSize: wp(typography.fontSize.label),
+    textAlign: 'right',
+    ...typography.tabularNums,
+  },
+  tone: {
+    minWidth: wp(56),
+  },
+  length: {
+    minWidth: wp(36),
   },
 });

@@ -208,6 +208,9 @@ describe('JournalScreen (wired to the real persistence layer)', () => {
 
   it('saves the typed note', async () => {
     const root = await mount();
+    // The field is offered, not shown, until there is a note or one is wanted.
+    expect(root.findAllByType(TextInput)).toHaveLength(0);
+    await press(root, 'Add a note');
     await ReactTestRenderer.act(async () => {
       root
         .findAll(n => n.props?.accessibilityLabel === 'Note', { deep: true })[0]
@@ -432,6 +435,7 @@ describe('JournalScreen (wired to the real persistence layer)', () => {
 
   it('keeps every change when two arrive before a render', async () => {
     const root = await mount();
+    await press(root, 'Add a note');
     const mood = sliderByLabel(root, 'Mood');
     const note = root.findByType(TextInput);
     await ReactTestRenderer.act(async () => {

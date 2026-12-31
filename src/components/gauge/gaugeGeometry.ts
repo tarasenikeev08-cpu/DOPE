@@ -115,15 +115,17 @@ export function gaugeBox(radius: number, stroke: number, bleed: number) {
 // ── Text inside the arc ─────────────────────────────────────────────────────
 
 /**
- * Widest advance per character, in em, rounded up. Tabular semibold digits in
- * SF run a little under this, and capitals are measured with their tracking.
+ * Widest advance per character, in em, rounded up. Tabular medium digits in SF
+ * run a little under this, capitals are measured with their tracking, and the
+ * last is ordinary sentence case.
  */
 const DIGIT_EM = 0.66;
-const CAPITAL_EM = 0.86;
+const CAPITAL_EM = 0.9;
+const LETTER_EM = 0.56;
 /** Line boxes: digits have no descenders, so theirs is tight. */
 const DIGIT_LINE = 1.05;
-const CAPITAL_LINE = 1.3;
-const STACK_GAP = 4;
+const TEXT_LINE = 1.3;
+const STACK_GAP = 8;
 /** Below this the numeral stops shrinking; the text is also read aloud. */
 const MIN_NUMERAL = 16;
 
@@ -137,52 +139,112 @@ export type GaugeTextInput = {
   numeral: number;
   range: number;
   word: number;
+  note: number;
   /** Characters in the state word. */
   wordChars: number;
   /** Characters in the range, dash included. */
   rangeChars: number;
+  /** Characters in the note, or 0 when there is none. */
+  noteChars: number;
 };
 
 export type GaugeTextLayout = {
   numeralSize: number;
   rangeSize: number;
   wordSize: number;
+  noteSize: number;
   /** All measured down from the centre of the arc. */
   numeralTop: number;
   numeralHeight: number;
   wordTop: number;
   wordHeight: number;
+  noteTop: number;
+  noteHeight: number;
   /** Widest a line of text may be, for the renderer's own shrink-to-fit. */
   maxWidth: number;
 };
 
-/** True when a box centred on the arc's axis stays inside the clear circle. */
-function boxFits(
-  width: number,
-  top: number,
-  bottom: number,
-  limit: number,
-): boolean {
-  const reach = Math.max(Math.abs(top), Math.abs(bottom));
-  return Math.hypot(width / 2, reach) <= limit;
+/** The lowest the arc reaches: the centres of its two round caps. */
+export function capLine(radius: number, stroke: number): number {
+  const { to } = trackSpan(radius, stroke);
+  return radius * Math.sin(toRadians(to - 360));
 }
 
 /**
- * Sizes and places the number and the state word so that neither comes within
- * TEXT_CLEARANCE of the stroke, at any type size.
+ * How far a point inside the arc is from the nearest ink of the track. Negative
+ * when it is on the track, or outside it. `x` and `y` are from the centre.
+ */
+export function distanceToStroke(
+  x: number,
+  y: number,
+  radius: number,
+  stroke: number,
+): number {
+  const { to } = trackSpan(radius, stroke);
+  const end = toRadians(to - 360);
+  // The arc is symmetrical, so only the right half has to be looked at.
+  const across = Math.abs(x);
+  const isBesideTheArc = Math.atan2(y, across) <= end;
+  const toCentreLine = isBesideTheArc
+    ? radius - Math.hypot(across, y)
+    : Math.hypot(across - radius * Math.cos(end), y - radius * Math.sin(end));
+  return toCentreLine - stroke / 2;
+}
+
+/** The nearest any part of a box centred on the arc's axis comes to the arc. */
+export function boxClearance(
+  width: number,
+  top: number,
+  height: number,
+  radius: number,
+  stroke: number,
+): number {
+  const STEPS = 8;
+  let nearest = Infinity;
+  for (let step = 0; step <= STEPS; step += 1) {
+    const y = top + (height * step) / STEPS;
+    nearest = Math.min(nearest, distanceToStroke(width / 2, y, radius, stroke));
+  }
+  return nearest;
+}
+
+/**
+ * Sizes and places the number, the state word and the note so that none comes
+ * within TEXT_CLEARANCE of the stroke, at any type size.
  *
- * The word holds its size and the numeral gives way: a word that shrinks at the
- * largest type settings is failing the person who chose them, and a slightly
+ * The number and its word are centred on the arc as one group. The note sits in
+ * the arc's opening, centred on the line between its two ends, and the other
+ * two do not move when it comes or goes.
+ *
+ * The words hold their size and the numeral gives way: a word that shrinks at
+ * the largest type settings is failing the person who chose them, and a slightly
  * smaller 72pt numeral is not. The word is placed under the full-size numeral
  * even while a smaller range is showing, so it holds still when the range closes.
  */
 export function layoutGaugeText(input: GaugeTextInput): GaugeTextLayout {
-  const limit = input.radius - input.stroke / 2 - TEXT_CLEARANCE;
+  const { radius, stroke } = input;
+  const caps = capLine(radius, stroke);
+  const isClear = (width: number, top: number, height: number) =>
+    boxClearance(width, top, height, radius, stroke) >= TEXT_CLEARANCE;
+
+  let noteSize = input.note * input.wordScale;
+  const noteBox = () => {
+    const noteHeight = noteSize * TEXT_LINE;
+    return { noteHeight, noteTop: caps - noteHeight / 2 };
+  };
+  const noteFits = () => {
+    const { noteHeight, noteTop } = noteBox();
+    return isClear(input.noteChars * LETTER_EM * noteSize, noteTop, noteHeight);
+  };
+  while (!noteFits() && noteSize > input.note) {
+    noteSize -= 0.25;
+  }
+  const note = noteBox();
+
   const place = (numeralSize: number, wordSize: number) => {
     const numeralHeight = numeralSize * DIGIT_LINE;
-    const wordHeight = wordSize * CAPITAL_LINE;
-    const total = numeralHeight + STACK_GAP + wordHeight;
-    const numeralTop = -total / 2;
+    const wordHeight = wordSize * TEXT_LINE;
+    const numeralTop = -(numeralHeight + STACK_GAP + wordHeight) / 2;
     const wordTop = numeralTop + numeralHeight + STACK_GAP;
     return { numeralHeight, wordHeight, numeralTop, wordTop };
   };
@@ -193,18 +255,13 @@ export function layoutGaugeText(input: GaugeTextInput): GaugeTextLayout {
     const at = place(numeralSize, wordSize);
     return (
       // "100", the widest single number, so 99 and 100 are set the same size.
-      boxFits(
-        3 * DIGIT_EM * numeralSize,
-        at.numeralTop,
-        at.numeralTop + at.numeralHeight,
-        limit,
-      ) &&
-      boxFits(
+      isClear(3 * DIGIT_EM * numeralSize, at.numeralTop, at.numeralHeight) &&
+      isClear(
         input.wordChars * CAPITAL_EM * wordSize,
         at.wordTop,
-        at.wordTop + at.wordHeight,
-        limit,
-      )
+        at.wordHeight,
+      ) &&
+      (input.noteChars === 0 || at.wordTop + at.wordHeight <= note.noteTop)
     );
   };
   while (!settles() && numeralSize > MIN_NUMERAL) {
@@ -218,12 +275,11 @@ export function layoutGaugeText(input: GaugeTextInput): GaugeTextLayout {
   const middle = at.numeralTop + at.numeralHeight / 2;
   let rangeSize = Math.min(input.range * input.numeralScale, numeralSize);
   const rangeFits = () => {
-    const half = (rangeSize * DIGIT_LINE) / 2;
-    return boxFits(
+    const height = rangeSize * DIGIT_LINE;
+    return isClear(
       input.rangeChars * DIGIT_EM * rangeSize,
-      middle - half,
-      middle + half,
-      limit,
+      middle - height / 2,
+      height,
     );
   };
   while (!rangeFits() && rangeSize > MIN_NUMERAL) {
@@ -234,7 +290,9 @@ export function layoutGaugeText(input: GaugeTextInput): GaugeTextLayout {
     numeralSize,
     rangeSize,
     wordSize,
-    maxWidth: 2 * limit,
+    noteSize,
+    maxWidth: 2 * (radius - stroke / 2 - TEXT_CLEARANCE),
+    ...note,
     ...at,
   };
 }

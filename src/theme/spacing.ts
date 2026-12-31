@@ -17,6 +17,8 @@ export const spacing = {
   xxl: 48,
   /** Card padding. */
   card: 20,
+  /** Each side of a tab screen: a tenth of the width. */
+  margin: 40,
 } as const;
 
 export type SpacingToken = keyof typeof spacing;

@@ -8,7 +8,7 @@
 export {
   WIDGET_SNAPSHOT_VERSION,
   buildWidgetSnapshot,
-  deriveNudge,
+  deriveNudges,
   type WidgetRoutineProgress,
   type WidgetSnapshot,
   type WidgetSnapshotInputs,

@@ -15,6 +15,7 @@ import { TierChip } from '../../../components/TierChip';
 import { defaultSpanDays } from '../../../activities/library';
 import type { ActivityDefinition } from '../../../data/models';
 import { colors, spacing, typography } from '../../../theme';
+import { useIsLargeType } from '../../../utils/largeType';
 import { hp, wp } from '../../../utils/proportions';
 
 export type ActivityCardProps = {
@@ -38,11 +39,14 @@ export function ActivityCard({
   disabled = false,
 }: ActivityCardProps) {
   const span = defaultSpanDays(activity);
+  const stacked = useIsLargeType();
 
   return (
     <Card style={styles.card}>
-      <View style={styles.head}>
-        <Text style={styles.name}>{activity.name}</Text>
+      <View style={[styles.head, stacked && styles.headStacked]}>
+        <Text style={[styles.name, stacked ? null : styles.nameBeside]}>
+          {activity.name}
+        </Text>
         <TierChip tier={activity.tier} />
       </View>
 
@@ -107,8 +111,15 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.md,
   },
-  name: {
+  /** At the largest type sizes the chip goes under the name. */
+  headStacked: {
+    flexDirection: 'column',
+    gap: spacing.sm,
+  },
+  nameBeside: {
     flex: 1,
+  },
+  name: {
     color: colors.textPrimary,
     fontSize: wp(typography.fontSize.body),
     fontWeight: typography.fontWeight.medium,

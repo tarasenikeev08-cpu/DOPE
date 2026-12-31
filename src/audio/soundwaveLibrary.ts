@@ -14,14 +14,11 @@
  */
 import type { AudioSource } from './audioEngine';
 
-export type SoundwaveGroup = 'focus' | 'unwind';
-
 export type SoundwaveTrack = {
   id: string;
   title: string;
-  /** One line, shown under the title. Says what it is for, not how it works. */
+  /** One line, read out with the title. Says what it is for, not how it works. */
   description: string;
-  group: SoundwaveGroup;
   source: AudioSource;
   loop: boolean;
   /**
@@ -45,21 +42,11 @@ export type SoundwaveTrack = {
   isPlaceholder: boolean;
 };
 
-export const SOUNDWAVE_GROUPS: {
-  id: SoundwaveGroup;
-  label: string;
-  description: string;
-}[] = [
-  { id: 'focus', label: 'Focus', description: 'For working' },
-  { id: 'unwind', label: 'Unwind', description: 'For stopping' },
-];
-
 export const SOUNDWAVE_LIBRARY: readonly SoundwaveTrack[] = [
   {
     id: 'deep-focus',
     title: 'Deep focus',
     description: 'Steady tone for long stretches of work',
-    group: 'focus',
     source: require('../../assets/audio/placeholder-deep-focus.wav'),
     loop: true,
     toneHz: 200,
@@ -70,7 +57,6 @@ export const SOUNDWAVE_LIBRARY: readonly SoundwaveTrack[] = [
     id: 'flow',
     title: 'Flow',
     description: 'Lighter, for shorter sessions',
-    group: 'focus',
     source: require('../../assets/audio/placeholder-flow.wav'),
     loop: true,
     toneHz: 180,
@@ -81,7 +67,6 @@ export const SOUNDWAVE_LIBRARY: readonly SoundwaveTrack[] = [
     id: 'calm',
     title: 'Calm',
     description: 'For settling before you start',
-    group: 'unwind',
     source: require('../../assets/audio/placeholder-calm.wav'),
     loop: true,
     toneHz: 160,
@@ -92,7 +77,6 @@ export const SOUNDWAVE_LIBRARY: readonly SoundwaveTrack[] = [
     id: 'wind-down',
     title: 'Wind-down',
     description: 'Slow tone for the end of the day',
-    group: 'unwind',
     source: require('../../assets/audio/placeholder-wind-down.wav'),
     loop: true,
     toneHz: 140,
@@ -105,10 +89,6 @@ export function findTrack(id: string): SoundwaveTrack | null {
   return SOUNDWAVE_LIBRARY.find(track => track.id === id) ?? null;
 }
 
-export function tracksInGroup(group: SoundwaveGroup): SoundwaveTrack[] {
-  return SOUNDWAVE_LIBRARY.filter(track => track.group === group);
-}
-
 /** "200 hertz", or that there is no single one, for a screen reader. */
 export function describeTone({ toneHz }: SoundwaveTrack): string {
   return toneHz === null ? 'no single frequency' : `${toneHz} hertz`;
@@ -117,4 +97,9 @@ export function describeTone({ toneHz }: SoundwaveTrack): string {
 /** What is shown for `toneHz`. An em dash where there is no frequency. */
 export function toneNumeral({ toneHz }: SoundwaveTrack): string {
   return toneHz === null ? '—' : String(toneHz);
+}
+
+/** The same with its unit, for a column of them. A dash has no unit. */
+export function toneWithUnit(track: SoundwaveTrack): string {
+  return track.toneHz === null ? '—' : `${toneNumeral(track)} Hz`;
 }

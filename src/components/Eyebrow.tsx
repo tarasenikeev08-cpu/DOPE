@@ -1,18 +1,18 @@
 /**
- * Eyebrow — the small half of the app's one type pairing: a 10px tracked-out
- * uppercase label, above the numeral or the group it names.
+ * Eyebrow — the small half of the app's one type pairing: a tracked-out
+ * uppercase label beside or above the value it names.
  *
- * It wears the section's hue, which is how a screen says where it is without
- * colouring anything you have to read.
+ * Neutral grey on every screen. The value next to it is what you came to read,
+ * and the section's hue is kept for controls and marks.
  */
 import React from 'react';
 import { StyleSheet, Text, type StyleProp, type TextStyle } from 'react-native';
-import { typography, useSection } from '../theme';
+import { colors, typography } from '../theme';
 import { wp } from '../utils/proportions';
 
 type EyebrowProps = {
   children: string;
-  /** Overrides the section hue — for a state colour, or a quiet text button. */
+  /** For a state colour, or a quiet text button. */
   color?: string;
   /**
    * Marks this eyebrow as a real heading, so screen-reader heading navigation
@@ -20,20 +20,22 @@ type EyebrowProps = {
    * not when it merely labels the one value beside it.
    */
   asHeading?: boolean;
+  accessibilityLabel?: string;
   style?: StyleProp<TextStyle>;
 };
 
 export function Eyebrow({
   children,
-  color,
+  color = colors.textLabel,
   asHeading = false,
+  accessibilityLabel,
   style,
 }: EyebrowProps) {
-  const section = useSection();
   return (
     <Text
-      style={[styles.eyebrow, { color: color ?? section.ink }, style]}
+      style={[styles.eyebrow, { color }, style]}
       accessibilityRole={asHeading ? 'header' : undefined}
+      accessibilityLabel={accessibilityLabel}
     >
       {children}
     </Text>
@@ -43,7 +45,7 @@ export function Eyebrow({
 const styles = StyleSheet.create({
   eyebrow: {
     fontSize: wp(typography.fontSize.eyebrow),
-    fontWeight: typography.fontWeight.semibold,
+    fontWeight: typography.fontWeight.medium,
     letterSpacing: typography.letterSpacing.eyebrow,
     // Uppercased in STYLE, not by transforming the string: the accessible name
     // stays sentence case, so screen readers read "Focus score" rather than

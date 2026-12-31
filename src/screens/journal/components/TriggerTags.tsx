@@ -3,12 +3,11 @@
  * of typing. Multi-select; order of selection is not meaningful.
  */
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { Card } from '../../../components/Card';
+import { StyleSheet, View } from 'react-native';
 import { Eyebrow } from '../../../components/Eyebrow';
 import { Pill } from '../../../components/Pill';
-import { colors, spacing, typography } from '../../../theme';
-import { wp } from '../../../utils/proportions';
+import { spacing } from '../../../theme';
+import { hp, wp } from '../../../utils/proportions';
 
 export type TriggerTagsProps = {
   label: string;
@@ -26,12 +25,8 @@ export function TriggerTags({
   disabled = false,
 }: TriggerTagsProps) {
   return (
-    <Card>
-      <View style={styles.labelRow}>
-        <Eyebrow>{label}</Eyebrow>
-        <Text style={styles.hint}>Tap any that apply</Text>
-      </View>
-
+    <View style={styles.group}>
+      <Eyebrow asHeading>{label}</Eyebrow>
       <View style={styles.tags}>
         {options.map(tag => (
           <Pill
@@ -44,26 +39,17 @@ export function TriggerTags({
           />
         ))}
       </View>
-    </Card>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  labelRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    columnGap: spacing.md,
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.sm,
-  },
-  hint: {
-    color: colors.textMuted,
-    fontSize: wp(typography.fontSize.micro),
+  group: {
+    gap: hp(spacing.md),
   },
   tags: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: spacing.sm,
+    gap: wp(spacing.sm),
   },
 });

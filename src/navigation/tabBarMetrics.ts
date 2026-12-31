@@ -17,6 +17,10 @@ export const TAB_BAR = {
    * indicator's own top edge is 13pt up, so the bar clears it by 3.
    */
   lift: 16,
+  /** Between the active tab's pill and the edge of its cell, on every side. */
+  activeInset: 4,
+  /** Between that pill's ends and the longest label. */
+  activePadding: 4,
 } as const;
 
 /**

@@ -35,12 +35,27 @@ public enum DopeAppGroup {
 
 /// Routine progress for the day, as the widget shows it.
 public struct DopeWidgetRoutine: Codable, Equatable {
-  public let done: Int
-  public let scheduled: Int
+  /// One per block scheduled today, in order: is it done?
+  public let done: [Bool]
 
-  public init(done: Int, scheduled: Int) {
+  public init(done: [Bool]) {
     self.done = done
-    self.scheduled = scheduled
+  }
+
+  public var doneCount: Int { done.filter { $0 }.count }
+}
+
+/// What is left of the day, from a given minute of it. Ready-made copy.
+public struct DopeWidgetNudge: Codable, Equatable {
+  /// Minutes from local midnight.
+  public let fromMinute: Int
+  public let line: String
+  public let detail: String?
+
+  public init(fromMinute: Int, line: String, detail: String?) {
+    self.fromMinute = fromMinute
+    self.line = line
+    self.detail = detail
   }
 }
 
@@ -79,10 +94,11 @@ public struct DopeWidgetSnapshot: Codable, Equatable {
   public let routine: DopeWidgetRoutine?
   /// The day's focus time, ready to show: "25 min", "1h 5m".
   public let focusTime: String
-  /// One short line of ready-made copy. The widget does no formatting.
-  public let nudge: String
+  /// Every version of the nudge the day has left, in order. The app may not run
+  /// again today, and "Deep work at 14:00" is wrong at three.
+  public let nudges: [DopeWidgetNudge]
 
-  public static let currentVersion = 2
+  public static let currentVersion = 3
 
   public init(
     version: Int = DopeWidgetSnapshot.currentVersion,
@@ -93,7 +109,7 @@ public struct DopeWidgetSnapshot: Codable, Equatable {
     range: DopeWidgetRange?,
     routine: DopeWidgetRoutine?,
     focusTime: String,
-    nudge: String
+    nudges: [DopeWidgetNudge]
   ) {
     self.version = version
     self.writtenAtMs = writtenAtMs
@@ -103,11 +119,18 @@ public struct DopeWidgetSnapshot: Codable, Equatable {
     self.range = range
     self.routine = routine
     self.focusTime = focusTime
-    self.nudge = nudge
+    self.nudges = nudges
   }
 
   public var writtenAt: Date {
     Date(timeIntervalSince1970: writtenAtMs / 1000)
+  }
+
+  /// The nudge for a time on the day this was written.
+  public func nudge(at date: Date, calendar: Calendar = .current) -> DopeWidgetNudge? {
+    let minute = calendar.component(.hour, from: date) * 60
+      + calendar.component(.minute, from: date)
+    return nudges.last { $0.fromMinute <= minute } ?? nudges.first
   }
 }
 

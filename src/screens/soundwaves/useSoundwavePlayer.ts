@@ -17,6 +17,8 @@ const IDLE: PlaybackSnapshot = {
   status: 'idle',
   trackId: null,
   sessionId: null,
+  elapsedMs: 0,
+  playingSinceMs: null,
   error: null,
 };
 

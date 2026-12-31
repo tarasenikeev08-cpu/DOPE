@@ -349,7 +349,11 @@ change there.
 | No snapshot at all | First-run state: "Open DOPE to begin". |
 
 Routine, focus time and the nudge are today's, not the score's. Once the day the
-app wrote them is over they show "—" and "Open DOPE to bring this up to date".
+app wrote them is over they show "—" and "Open DOPE to update."
+
+The nudge names the next routine block ("Deep work at 14:00."), so that one name,
+in the user's own words, can be read on the Home Screen. Nothing from the journal
+is ever in the snapshot.
 
 The arc is 40pt in radius on the small widget and 44pt on the medium, or as large
 as the widget allows with the state word 14pt clear of it. The smallest phones
@@ -357,6 +361,6 @@ get a slightly smaller arc.
 
 Refresh: the app pushes a reload every time it recomputes the score, which
 costs nothing from the widget's refresh budget. The timeline itself only
-schedules one entry per local midnight — the only thing that changes without
-new data is the day turning over — and then asks for a new timeline at the
-end, roughly weekly. There is deliberately no short polling interval.
+schedules an entry each time a block starts or ends today, because the nudge
+changes then, and one per local midnight. It asks for a new timeline at the end,
+roughly weekly. There is deliberately no short polling interval.

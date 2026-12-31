@@ -1,8 +1,9 @@
 /**
  * Stat — the app's core pairing: a label above a large numeral.
  *
- * Every number in the app is set this way, so a number always looks like a
- * number and its label is always in the same place. `unit` sits on the
+ * Every number inside a card is set this way, so a number always looks like a
+ * number and its label is always in the same place. `Headline` is the same pair
+ * on one line, for a number that is not in a card. `unit` sits on the
  * numeral's baseline, much smaller, because it is read after it.
  */
 import React from 'react';
@@ -73,7 +74,7 @@ const styles = StyleSheet.create({
   },
   value: {
     color: colors.textPrimary,
-    fontWeight: typography.fontWeight.semibold,
+    fontWeight: typography.fontWeight.medium,
     letterSpacing: typography.letterSpacing.numeral,
     ...typography.tabularNums,
   },

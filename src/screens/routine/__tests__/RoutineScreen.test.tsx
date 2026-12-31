@@ -154,7 +154,7 @@ describe('RoutineScreen (wired to the real persistence layer)', () => {
 
     it('shows the config empty state with a first-block prompt', async () => {
       const root = await mount();
-      await press(root, 'Routine');
+      await press(root, 'Edit routine');
       expect(textOf(root)).toContain('No blocks yet');
       expect(textOf(root)).toContain('Add your first block');
     });
@@ -163,7 +163,7 @@ describe('RoutineScreen (wired to the real persistence layer)', () => {
   describe('configuring the routine', () => {
     it('creates a block through the editor and persists it', async () => {
       const root = await mount();
-      await press(root, 'Routine');
+      await press(root, 'Edit routine');
       await press(root, 'Add your first block');
 
       // Preset type fills the name and times; adjust the start by a step.
@@ -185,7 +185,7 @@ describe('RoutineScreen (wired to the real persistence layer)', () => {
       const created = await seedBlock('Morning', 7 * 60, 0);
 
       const root = await mount();
-      await press(root, 'Routine');
+      await press(root, 'Edit routine');
       await press(root, `Edit Morning, 07:00 – 08:00, Every day`);
       await type(root, 'Block name', 'Morning reset');
       await press(root, 'Save changes');
@@ -201,7 +201,7 @@ describe('RoutineScreen (wired to the real persistence layer)', () => {
       await seedBlock('Second', 9 * 60, 1);
 
       const root = await mount();
-      await press(root, 'Routine');
+      await press(root, 'Edit routine');
       await press(root, 'Move Second up');
 
       const blocks = await harness.data.routine.listBlocks();
@@ -210,7 +210,7 @@ describe('RoutineScreen (wired to the real persistence layer)', () => {
 
     it('refuses to save a block with no name', async () => {
       const root = await mount();
-      await press(root, 'Routine');
+      await press(root, 'Edit routine');
       await press(root, 'Add your first block');
       await type(root, 'Block name', '   ');
 
@@ -223,6 +223,28 @@ describe('RoutineScreen (wired to the real persistence layer)', () => {
   });
 
   describe("today's checklist", () => {
+    it('shows every block in one card, with its time, and what is next', async () => {
+      const midday = new Date();
+      midday.setHours(12, 0, 0, 0);
+      harness.time.setNow(midday.getTime());
+      const morning = await seedBlock('Morning', 7 * 60, 0);
+      await seedBlock('Reading', 13 * 60, 1);
+      await seedBlock('Wind-down', 21 * 60, 2);
+      await harness.data.routine.setCompletion(morning.id, 'done');
+
+      const root = await mount();
+      const text = textOf(root);
+      expect(text).toContain('1 of 3 | Kept');
+      expect(text).toContain('Next block at 13:00. | Two left today.');
+      expect(
+        root.findAll(
+          node =>
+            typeof node.type === 'string' &&
+            node.props.testID === 'checklist-row',
+        ),
+      ).toHaveLength(3);
+    });
+
     it('writes a completion row keyed on the local day', async () => {
       const created = await seedBlock('Morning', 7 * 60, 0);
 
@@ -313,7 +335,7 @@ describe('RoutineScreen (wired to the real persistence layer)', () => {
       expect(before).toHaveLength(1);
 
       const root = await mount();
-      await press(root, 'Routine');
+      await press(root, 'Edit routine');
       await press(root, 'Edit Morning, 07:00 – 08:00, Every day');
       await type(root, 'Block name', 'Completely different');
       await press(root, 'Start later');
@@ -338,7 +360,7 @@ describe('RoutineScreen (wired to the real persistence layer)', () => {
       });
 
       const root = await mount();
-      await press(root, 'Routine');
+      await press(root, 'Edit routine');
       await press(root, 'Edit Morning, 07:00 – 08:00, Every day');
       await press(root, 'Remove from routine');
 
@@ -378,7 +400,7 @@ describe('RoutineScreen (wired to the real persistence layer)', () => {
     it('does not create completion rows for past days when a block is added', async () => {
       const past = addLocalDays(today(), -4);
       const root = await mount();
-      await press(root, 'Routine');
+      await press(root, 'Edit routine');
       await press(root, 'Add your first block');
       await press(root, 'Add to routine');
 

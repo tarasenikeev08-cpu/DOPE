@@ -24,18 +24,38 @@
  * ══════════════════════════════════════════════════════════════════════════
  * No journal text, no trigger tags, no notes, no session history. A home
  * screen is visible to anyone glancing at the phone, and none of that needs to
- * be there for the widget to do its job. The score with its range, the routine
- * count, the day's focus time and a short nudge are the whole payload.
+ * be there for the widget to do its job. The score with its range, which blocks
+ * are done, the day's focus time and a short nudge are the whole payload.
+ *
+ * The nudge NAMES THE NEXT BLOCK, in the user's own words: "Deep work at
+ * 14:00." That is the one piece of their text on the home screen. Only blocks
+ * scheduled for today are in it, and nothing says whether one was missed.
  */
+import type { RoutineBlock } from '../data/models';
+import { dayNudge, routineAhead } from '../utils/dayNudge';
 import { formatDurationMinutes } from '../utils/formatDuration';
 import type { SettlingRange } from '../scoring/settling';
 
 /** Bump when the shape changes. The Swift reader rejects anything else. */
-export const WIDGET_SNAPSHOT_VERSION = 2;
+export const WIDGET_SNAPSHOT_VERSION = 3;
 
 export type WidgetRoutineProgress = {
-  done: number;
-  scheduled: number;
+  /** One per block scheduled today, in order: is it done? */
+  done: boolean[];
+};
+
+/**
+ * What is left of the day, from a given minute of it.
+ *
+ * The app may not run again today, and "Deep work at 14:00" is wrong at three.
+ * So it writes down every version of the nudge the day has left, and the widget
+ * shows the one for the time it is.
+ */
+export type WidgetNudge = {
+  /** Minutes from local midnight. */
+  fromMinute: number;
+  line: string;
+  detail: string | null;
 };
 
 export type WidgetSnapshot = {
@@ -60,8 +80,8 @@ export type WidgetSnapshot = {
   routine: WidgetRoutineProgress | null;
   /** Today's focus time, ready to show: "25 min", "1h 5m". */
   focusTime: string;
-  /** One short line. Already localised copy; the widget does no formatting. */
-  nudge: string;
+  /** In order, and never empty. Ready-made copy; the widget formats nothing. */
+  nudges: WidgetNudge[];
 };
 
 export type WidgetSnapshotInputs = {
@@ -69,44 +89,55 @@ export type WidgetSnapshotInputs = {
   score: number | null;
   isProvisional: boolean;
   range: SettlingRange | null;
-  routineDone: number;
-  routineScheduled: number;
+  /** Scheduled for today, in the order Home shows them. */
+  blocks: Pick<RoutineBlock, 'id' | 'label' | 'startMinute' | 'endMinute'>[];
+  doneIds: ReadonlySet<string>;
+  /** Anything recorded at all: done, skipped or missed. */
+  markedIds: ReadonlySet<string>;
+  /** Whether there are any blocks at all, on any day. */
+  hasRoutine: boolean;
   hasJournalToday: boolean;
   focusMinutesToday: number;
   writtenAtMs: number;
+  /** The same moment, in minutes from local midnight. */
+  nowMinute: number;
 };
 
 /**
- * The nudge, in priority order: the thing most worth doing next.
+ * The nudge now, and each time it changes before midnight.
  *
- * Copy lives here rather than in Swift so it sits with the app's other copy,
- * is diffable, and can be tested without a simulator.
+ * It can only change when a block starts or ends. Copy lives in dayNudge.ts,
+ * where Home gets it too, so the widget and the app cannot disagree.
  */
-export function deriveNudge(inputs: WidgetSnapshotInputs): string {
-  const { routineDone, routineScheduled, hasJournalToday, focusMinutesToday } =
-    inputs;
+export function deriveNudges(inputs: WidgetSnapshotInputs): WidgetNudge[] {
+  const { blocks, nowMinute } = inputs;
+  const minutes = new Set([nowMinute]);
+  for (const { startMinute, endMinute } of blocks) {
+    for (const minute of [startMinute, endMinute]) {
+      if (minute > nowMinute && minute < 24 * 60) {
+        minutes.add(minute);
+      }
+    }
+  }
 
-  const remaining = Math.max(0, routineScheduled - routineDone);
-
-  if (routineScheduled === 0 && !hasJournalToday && focusMinutesToday === 0) {
-    // Nothing configured and nothing done: the useful nudge is to set up.
-    return 'Set up your routine to get started';
+  const nudges: WidgetNudge[] = [];
+  for (const fromMinute of [...minutes].sort((a, b) => a - b)) {
+    const [line, detail] = dayNudge(
+      {
+        hasRoutine: inputs.hasRoutine,
+        scheduledToday: blocks.length,
+        ahead: routineAhead(blocks, inputs.markedIds, fromMinute),
+        hasCheckIn: inputs.hasJournalToday,
+        isScoreSettling: inputs.score === null || inputs.isProvisional,
+      },
+      true,
+    );
+    const last = nudges[nudges.length - 1];
+    if (!last || last.line !== line || last.detail !== detail) {
+      nudges.push({ fromMinute, line, detail });
+    }
   }
-  if (remaining > 0) {
-    return remaining === 1
-      ? '1 routine block left today'
-      : `${remaining} routine blocks left today`;
-  }
-  if (routineScheduled > 0 && !hasJournalToday) {
-    return 'Routine done — check in to finish the day';
-  }
-  if (!hasJournalToday) {
-    return 'No check-in yet today';
-  }
-  if (routineScheduled > 0) {
-    return 'Routine and check-in done';
-  }
-  return 'Checked in for today';
+  return nudges;
 }
 
 /** Builds the payload. Pure, so the whole shape is testable. */
@@ -125,16 +156,10 @@ export function buildWidgetSnapshot(
         ? { low: range.low, high: range.high }
         : null,
     routine:
-      inputs.routineScheduled > 0
-        ? {
-            done: Math.max(
-              0,
-              Math.min(inputs.routineDone, inputs.routineScheduled),
-            ),
-            scheduled: inputs.routineScheduled,
-          }
+      inputs.blocks.length > 0
+        ? { done: inputs.blocks.map(({ id }) => inputs.doneIds.has(id)) }
         : null,
     focusTime: formatDurationMinutes(inputs.focusMinutesToday),
-    nudge: deriveNudge(inputs),
+    nudges: deriveNudges(inputs),
   };
 }

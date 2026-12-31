@@ -58,3 +58,14 @@ export function formatLocalDateShort(localDate: LocalDate): string {
   const [, month, day] = localDate.split('-');
   return `${Number(day)} ${MONTH_SHORT[Number(month) - 1]}`;
 }
+
+/** '2026-06-15' -> 'Mon 15 Jun' — for a screen's header. */
+export function formatLocalDateBrief(localDate: LocalDate): string {
+  const weekday = WEEKDAY_NAMES[localDateWeekday(localDate)].slice(0, 3);
+  return `${weekday} ${formatLocalDateShort(localDate)}`;
+}
+
+/** '2026-06-15' -> 'M' — under a week of bars. */
+export function formatWeekdayInitial(localDate: LocalDate): string {
+  return WEEKDAY_NAMES[localDateWeekday(localDate)].charAt(0);
+}

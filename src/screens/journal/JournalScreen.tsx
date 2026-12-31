@@ -20,15 +20,16 @@
  * SKIPPABLE: nothing is written until Save is tapped, a day may legitimately
  * have no entry, and an existing entry can be deleted outright.
  *
- * LAYOUT: sizes as % of 390x844 via wp()/hp(), with exactly ONE flex spacer
- * between the fields and the actions.
+ * LAYOUT: sizes as % of 390x844 via wp()/hp(). Three ratings one pitch apart,
+ * then the triggers, then Save, all margin to margin; the practices follow
+ * below as a section of their own. The note is one quiet row until it is
+ * wanted.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
   Platform,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -36,15 +37,15 @@ import {
 } from 'react-native';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { useDayFocusEffect } from '../../utils/useDayFocusEffect';
-import { Screen } from '../../components/layout/Screen';
+import { Screen, ScreenScroll } from '../../components/layout/Screen';
 import { ScreenHeader } from '../../components/layout/ScreenHeader';
 import { Button } from '../../components/Button';
-import { Card } from '../../components/Card';
 import { Eyebrow } from '../../components/Eyebrow';
+import { TextAction } from '../../components/TextAction';
 import { useDataLayer } from '../../data/DataProvider';
 import { useFocusScoreSync } from '../../scoring/FocusScoreSync';
 import { Routes } from '../../navigation/routes';
-import type { RootStackNavigationProp } from '../../navigation/types';
+import type { MainTabNavigationProp } from '../../navigation/types';
 import { PracticesSection } from '../activities/components/PracticesSection';
 import { useActivities } from '../activities/useActivities';
 import { useDictation } from '../../dictation';
@@ -54,9 +55,13 @@ import type { JournalEntry } from '../../data/models';
 import type { LocalDate } from '../../data/time/localDay';
 import { getPlaybackController } from '../../audio/playbackController';
 import { colors, radius, spacing, typography, sections } from '../../theme';
+import { useIsLargeType } from '../../utils/largeType';
 import { useTabBarClearance } from '../../navigation/tabBarMetrics';
 import { hp, touchHeight, wp } from '../../utils/proportions';
-import { formatLocalDateLabel } from '../../utils/formatDate';
+import {
+  formatLocalDateBrief,
+  formatLocalDateLabel,
+} from '../../utils/formatDate';
 import { RatingSlider } from './components/RatingSlider';
 import { TriggerTags } from './components/TriggerTags';
 import {
@@ -96,7 +101,7 @@ async function pausePlayback(data: DataLayer): Promise<void> {
 
 export function JournalScreen() {
   const data = useDataLayer();
-  const navigation = useNavigation<RootStackNavigationProp>();
+  const navigation = useNavigation<MainTabNavigationProp<'Journal'>>();
   const { refresh: refreshFocusScore } = useFocusScoreSync();
   const [activities, activityActions] = useActivities();
   const [state, setState] = useState<ScreenState>(() => ({
@@ -106,7 +111,9 @@ export function JournalScreen() {
     form: EMPTY_FORM,
   }));
   const clearance = useTabBarClearance();
+  const isLargeType = useIsLargeType();
   const [noteCutShort, setNoteCutShort] = useState(false);
+  const [noteOpened, setNoteOpened] = useState(false);
   const [scrollEnabled, setScrollEnabled] = useState(true);
 
   const noteRef = useRef('');
@@ -267,53 +274,48 @@ export function JournalScreen() {
     return 'Not checked in yet';
   })();
 
+  // A note that exists is never hidden behind a button.
+  const showsNote = noteOpened || form.note !== '' || noteCutShort;
+  const isLocked = status !== 'ready' || busy;
+
   return (
-    <Screen section="journal" edges={['top', 'left', 'right']}>
+    <Screen section="journal" edges={['top', 'left', 'right']} wide>
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        {/*
-          Scrollable with flexGrow, which keeps the one-flex-gap rule intact:
-          with room to spare the gap expands exactly as before, and when the
-          content is taller than the screen it collapses and this scrolls.
-          Without it the check-in simply ran off the bottom at large Dynamic
-          Type sizes, with no way to reach Save.
-        */}
-        <ScrollView
-          style={styles.flex}
-          contentContainerStyle={[
-            styles.scroll,
-            { paddingBottom: clearance + spacing.sm },
-          ]}
+        <ScreenScroll
+          contentContainerStyle={{ paddingBottom: clearance + hp(spacing.lg) }}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           scrollEnabled={scrollEnabled}
         >
           <ScreenHeader
-            title={formatLocalDateLabel(day)}
+            title="Check-in"
             subtitle={
               /*
                 No numberOfLines: this line carries the save state and any
                 error message, so clamping it to one line hides the thing the
                 user most needs to read at large text sizes.
               */
-              <Text style={[styles.status, error ? styles.statusError : null]}>
-                {statusLine}
+              <Text
+                style={[
+                  styles.status,
+                  isLargeType ? null : styles.statusBeside,
+                  error ? styles.statusError : null,
+                ]}
+                accessibilityLabel={`${formatLocalDateLabel(
+                  day,
+                )}. ${statusLine}`}
+              >
+                {error
+                  ? statusLine
+                  : `${formatLocalDateBrief(day)} · ${statusLine}`}
               </Text>
             }
           />
 
-          <View style={styles.fields}>
-            <RatingSlider
-              label="Mood"
-              value={form.mood}
-              anchorLabel="Low → High"
-              onChange={rating => patchForm({ mood: rating })}
-              onClear={() => patchForm({ mood: null })}
-              onDragActiveChange={holdPageStill}
-              disabled={status !== 'ready' || busy}
-            />
+          <View style={styles.ratings}>
             <RatingSlider
               label="Focus"
               value={form.focusRating}
@@ -321,7 +323,7 @@ export function JournalScreen() {
               onChange={rating => patchForm({ focusRating: rating })}
               onClear={() => patchForm({ focusRating: null })}
               onDragActiveChange={holdPageStill}
-              disabled={status !== 'ready' || busy}
+              disabled={isLocked}
             />
             <RatingSlider
               label="Urges"
@@ -331,60 +333,120 @@ export function JournalScreen() {
               onChange={rating => patchForm({ urgeIntensity: rating })}
               onClear={() => patchForm({ urgeIntensity: null })}
               onDragActiveChange={holdPageStill}
-              disabled={status !== 'ready' || busy}
+              disabled={isLocked}
             />
+            <RatingSlider
+              label="Mood"
+              value={form.mood}
+              anchorLabel="Low → High"
+              onChange={rating => patchForm({ mood: rating })}
+              onClear={() => patchForm({ mood: null })}
+              onDragActiveChange={holdPageStill}
+              disabled={isLocked}
+            />
+          </View>
+
+          <View style={styles.triggers}>
             <TriggerTags
               label="Triggers"
               options={TRIGGER_OPTIONS}
               selected={form.triggers}
               onToggle={tag => patchForm(toggleTrigger(form, tag))}
-              disabled={status !== 'ready' || busy}
+              disabled={isLocked}
             />
+          </View>
 
-            <Card>
-              <View style={styles.noteLabelRow}>
+          <View style={[styles.note, showsNote && styles.noteOpen]}>
+            {showsNote ? (
+              <>
                 <Eyebrow>Note</Eyebrow>
-                <Text style={styles.optional}>Optional</Text>
-              </View>
-              <TextInput
-                value={form.note}
-                onChangeText={note => {
-                  setNoteCutShort(false);
-                  patchForm({ note });
-                }}
-                editable={status === 'ready' && !busy}
-                placeholder="Anything worth remembering"
-                placeholderTextColor={colors.textMuted}
-                maxLength={NOTE_MAX_LENGTH}
-                returnKeyType="done"
-                accessibilityLabel="Note"
-                style={styles.noteInput}
-              />
+                <TextInput
+                  value={form.note}
+                  onChangeText={note => {
+                    setNoteCutShort(false);
+                    patchForm({ note });
+                  }}
+                  editable={!isLocked}
+                  placeholder="Anything worth remembering"
+                  placeholderTextColor={colors.textMuted}
+                  maxLength={NOTE_MAX_LENGTH}
+                  returnKeyType="done"
+                  accessibilityLabel="Note"
+                  style={styles.noteInput}
+                />
 
-              {/*
-                Dictation writes INTO the note field and nowhere else: the
-                transcript becomes ordinary editable text that the user reads
-                and corrects before anything is saved. Nothing is stored
-                until Save, exactly as when typing.
-              */}
-              <DictationControl
-                state={dictation}
-                disabled={status !== 'ready' || busy}
-                onBegin={beginDictation}
-                onFinish={() => {
-                  dictationActions.finish();
+                {/*
+                  Dictation writes INTO the note field and nowhere else: the
+                  transcript becomes ordinary editable text that the user reads
+                  and corrects before anything is saved. Nothing is stored
+                  until Save, exactly as when typing.
+                */}
+                <DictationControl
+                  state={dictation}
+                  disabled={isLocked}
+                  onBegin={beginDictation}
+                  onFinish={() => {
+                    dictationActions.finish();
+                  }}
+                  onAbandon={() => {
+                    dictationActions.abandon();
+                  }}
+                />
+                {noteCutShort ? (
+                  <Text style={styles.noteLimit}>
+                    A note holds {NOTE_MAX_LENGTH} characters, so the end of
+                    what you said was left out.
+                  </Text>
+                ) : null}
+              </>
+            ) : (
+              <TextAction
+                onPress={() => setNoteOpened(true)}
+                accessibilityLabel="Add a note"
+              >
+                Add a note
+              </TextAction>
+            )}
+          </View>
+
+          <View style={styles.actions}>
+            <Button
+              label={isEditing ? 'Update check-in' : 'Save check-in'}
+              onPress={() => {
+                handleSave();
+              }}
+              disabled={!canSave}
+              style={styles.save}
+            />
+            {/* One slot, always filled, so nothing below it moves. */}
+            {isDirty ? (
+              <Button
+                label="Discard changes"
+                variant="quiet"
+                onPress={() => {
+                  setNoteCutShort(false);
+                  setNoteOpened(false);
+                  patchForm(formFromEntry(saved));
                 }}
-                onAbandon={() => {
-                  dictationActions.abandon();
-                }}
+                disabled={busy}
               />
-              {noteCutShort ? (
-                <Text style={styles.noteLimit}>
-                  A note holds {NOTE_MAX_LENGTH} characters, so the end of what
-                  you said was left out.
-                </Text>
-              ) : null}
-            </Card>
+            ) : isEditing ? (
+              <Button
+                label="Delete entry"
+                variant="quiet"
+                destructive
+                onPress={confirmDelete}
+                disabled={busy}
+              />
+            ) : (
+              // Writes nothing: a day without an entry is a skipped day.
+              <Button
+                label="Skip today"
+                variant="quiet"
+                onPress={() => navigation.navigate(Routes.Home)}
+                disabled={busy}
+              />
+            )}
           </View>
 
           {/*
@@ -413,43 +475,7 @@ export function JournalScreen() {
             onReview={() => navigation.navigate(Routes.PracticeReview)}
             canReview={activities.snapshot.adoptedIds.length > 0}
           />
-
-          {/* THE single flex gap */}
-          <View style={styles.gap} />
-
-          <View style={styles.actions}>
-            <Button
-              label={isEditing ? 'Update check-in' : 'Save check-in'}
-              onPress={() => {
-                handleSave();
-              }}
-              disabled={!canSave}
-            />
-            {isDirty ? (
-              <Button
-                label="Discard changes"
-                variant="quiet"
-                onPress={() => {
-                  setNoteCutShort(false);
-                  patchForm(formFromEntry(saved));
-                }}
-                disabled={busy}
-              />
-            ) : isEditing ? (
-              <Button
-                label="Delete entry"
-                variant="quiet"
-                destructive
-                onPress={confirmDelete}
-                disabled={busy}
-              />
-            ) : (
-              // Keeps the actions block a stable height, so the single flex gap
-              // does not jump as the secondary action appears and disappears.
-              <View style={styles.actionPlaceholder} />
-            )}
-          </View>
-        </ScrollView>
+        </ScreenScroll>
       </KeyboardAvoidingView>
     </Screen>
   );
@@ -459,39 +485,39 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
-  scroll: {
-    flexGrow: 1,
-  },
   status: {
-    color: colors.textMuted,
-    fontSize: wp(typography.fontSize.micro),
-    lineHeight: wp(typography.fontSize.micro) * typography.lineHeight.snug,
-    // Sits in the header row's right-hand slot: shrinks before the date does,
-    // and wraps toward the title rather than away from it.
+    color: colors.textLabel,
+    fontSize: wp(typography.fontSize.caption),
+    lineHeight: wp(typography.fontSize.caption) * typography.lineHeight.snug,
     flexShrink: 1,
+  },
+  /**
+   * In the header row's right-hand slot: shrinks before the title does, and
+   * wraps toward it rather than away. Under the title it starts where that does.
+   */
+  statusBeside: {
     textAlign: 'right',
   },
   statusError: {
     color: colors.danger,
   },
-  fields: {
-    gap: spacing.sm,
+  /** The rows bring their own 44pt of touch, so this is the pitch's slack. */
+  ratings: {
+    marginTop: hp(spacing.md),
+    gap: hp(spacing.lg),
+  },
+  triggers: {
+    marginTop: hp(spacing.lg),
+  },
+  note: {
     marginTop: hp(spacing.sm),
+    gap: hp(spacing.sm),
   },
-  noteLabelRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    columnGap: spacing.md,
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.sm,
-  },
-  optional: {
-    color: colors.textMuted,
-    fontSize: wp(typography.fontSize.micro),
+  /** As far from the triggers as they are from the sliders. */
+  noteOpen: {
+    marginTop: hp(spacing.xl),
   },
   noteLimit: {
-    marginTop: spacing.xs,
     color: colors.textMuted,
     fontSize: wp(typography.fontSize.micro),
     lineHeight: wp(typography.fontSize.micro) * typography.lineHeight.normal,
@@ -507,14 +533,11 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     fontSize: wp(typography.fontSize.label),
   },
-  gap: {
-    flex: 1,
-    minHeight: hp(spacing.md),
-  },
   actions: {
-    gap: spacing.xs,
+    marginTop: hp(spacing.md),
+    gap: hp(spacing.xs),
   },
-  actionPlaceholder: {
-    minHeight: touchHeight(44),
+  save: {
+    minHeight: touchHeight(64),
   },
 });

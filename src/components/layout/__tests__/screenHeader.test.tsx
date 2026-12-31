@@ -11,7 +11,7 @@ import React from 'react';
 import { Text, View } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 import { ScreenHeader } from '../ScreenHeader';
-import { hp } from '../../../utils/proportions';
+import { touchHeight } from '../../../utils/proportions';
 
 const flatten = (style: unknown): Record<string, unknown> =>
   Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
@@ -38,24 +38,26 @@ describe('ScreenHeader', () => {
   });
 
   it('reserves a band of proportional height', () => {
-    // minHeight so Dynamic Type and a wrapped error can grow it; hp() so the
-    // band tracks the 844-tall reference rather than being an absolute guess.
-    const style = headerStyle(
-      <ScreenHeader title="Sound" subtitle="Plays in the background" />,
-    );
-    expect(style.minHeight).toBeCloseTo(hp(40), 5);
-    expect(style.height).toBeUndefined();
+    // minHeight so Dynamic Type and a wrapped error can grow it, and the same
+    // band on every screen, so the content below starts at the same place.
+    for (const header of [
+      <ScreenHeader title="Sound" />,
+      <ScreenHeader title="Journal" subtitle="Saved" />,
+      <ScreenHeader title="Monday" trailing={<Text>Settings</Text>} />,
+    ]) {
+      const style = headerStyle(header);
+      expect(style.minHeight).toBeCloseTo(touchHeight(44), 5);
+      expect(style.height).toBeUndefined();
+    }
   });
 
-  it('shares a baseline with text, and centres against a control', () => {
-    expect(
-      headerStyle(<ScreenHeader title="Journal" subtitle="Saved" />).alignItems,
-    ).toBe('baseline');
-    expect(
-      headerStyle(
-        <ScreenHeader title="Monday" trailing={<Text>Settings</Text>} />,
-      ).alignItems,
-    ).toBe('center');
+  it('puts the title and its companion on one centre line, text or control', () => {
+    for (const header of [
+      <ScreenHeader title="Journal" subtitle="Saved" />,
+      <ScreenHeader title="Monday" trailing={<Text>Settings</Text>} />,
+    ]) {
+      expect(headerStyle(header).alignItems).toBe('center');
+    }
   });
 
   it('puts exactly one companion in the slot, never two', () => {

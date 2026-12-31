@@ -136,8 +136,8 @@ export function PracticesSection({
 
 const styles = StyleSheet.create({
   section: {
-    // A new subject, so further from the note above than the fields are apart.
-    marginTop: hp(spacing.xl),
+    // A new subject, so further from the check-in above than the fields are apart.
+    marginTop: hp(spacing.xxl),
     gap: spacing.sm,
   },
   suggestion: {

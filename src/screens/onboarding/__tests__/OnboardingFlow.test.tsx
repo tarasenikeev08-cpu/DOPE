@@ -118,7 +118,7 @@ describe('Onboarding flow (wired to the real persistence layer)', () => {
       // Never shows a frame of onboarding...
       expect(text).not.toContain('Take back your attention.');
       // ...and lands on Home.
-      expect(text).toContain('Focus score');
+      expect(text).toContain('This week');
     });
   });
 
@@ -175,7 +175,7 @@ describe('Onboarding flow (wired to the real persistence layer)', () => {
 
       // And the app replaced onboarding rather than stacking on top of it.
       const text = textOf(root);
-      expect(text).toContain('Focus score');
+      expect(text).toContain('This week');
       expect(text).not.toContain('Take back your attention.');
     });
 
@@ -194,7 +194,7 @@ describe('Onboarding flow (wired to the real persistence layer)', () => {
       // Relaunch against the same database.
       const second = await mount();
       expect(textOf(second)).not.toContain('Take back your attention.');
-      expect(textOf(second)).toContain('Focus score');
+      expect(textOf(second)).toContain('This week');
     });
   });
 
@@ -213,7 +213,7 @@ describe('Onboarding flow (wired to the real persistence layer)', () => {
       expect(settings.blockerIntent).toEqual([]);
       expect(settings.onboardingCompleted).toBe(true);
       expect(await harness.data.routine.listBlocks()).toHaveLength(0);
-      expect(textOf(root)).toContain('Focus score');
+      expect(textOf(root)).toContain('This week');
     });
 
     it('can continue past the routine step with nothing selected', async () => {

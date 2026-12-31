@@ -16,7 +16,7 @@
  * the real viewport instead of assuming it, which also means the composition
  * is correct on every device rather than only on the reference one.
  *
- *   pane = window height − top safe-area inset − tab bar clearance − seam peek
+ *   pane = window height − top safe-area inset − tab bar clearance
  *
  * The clearance is the floating bar AND the gap beneath it: content scrolls
  * under both, so neither is space a card can be read in.
@@ -25,31 +25,22 @@
  * more than a screenful, and it must be allowed to grow and scroll rather
  * than clip. Below the pane's own height the flex gap distributes the
  * remainder exactly as before; above it the gap collapses and the page
- * scrolls. Home did not scroll at all before this, so that is a repair as
- * well as a consequence.
+ * scrolls.
+ *
+ * The pane takes all of it: "This week" starts out of sight, exactly below. Home
+ * flashes the scroll indicator and the arc is a way down.
  */
 import { useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTabBarClearance } from '../../navigation/tabBarMetrics';
-import { hp } from '../../utils/proportions';
-
-/**
- * How much of the next section is left showing below the fold.
- *
- * This is the scroll affordance, and it is a layout constant rather than a
- * decoration: the seam's title lands inside this strip, so a user who never
- * scrolls still SEES that a section begins here.
- */
-export const SEAM_PEEK = hp(56);
 
 /**
  * A guard against a pane of zero or negative height in a pathological window
  * — split view, a very short simulator, an unusually tall tab bar.
  *
  * ABSOLUTE points, deliberately, not hp(): a proportional floor grows on tall
- * devices, where it could exceed the real available height, force the pane
- * past the viewport and push the seam off screen — losing the affordance on
- * exactly the devices with the most room for it. At 360 this never binds on a
+ * devices, where it could exceed the real available height and force the pane past
+ * the viewport. At 360 this never binds on a
  * real phone; it only stops the arithmetic going negative.
  */
 export const MIN_PANE_HEIGHT = 360;
@@ -66,10 +57,7 @@ export function firstPaneHeight(viewport: {
   // The bar floats inside the bottom inset, so the inset is not subtracted
   // as well. Screen applies the top inset, so the pane starts below it.
   const available =
-    viewport.windowHeight -
-    viewport.topInset -
-    viewport.tabBarHeight -
-    SEAM_PEEK;
+    viewport.windowHeight - viewport.topInset - viewport.tabBarHeight;
 
   return Math.max(MIN_PANE_HEIGHT, available);
 }

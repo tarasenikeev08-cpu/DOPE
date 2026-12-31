@@ -10,6 +10,8 @@ import {
   type RoutineCompletion,
   type RoutineCompletionStatus,
 } from '../../data/models';
+import { countWord, type Nudge, type RoutineAhead } from '../../utils/dayNudge';
+import { formatMinuteOfDay } from '../../utils/formatTime';
 
 /** Steppers move in quarter hours: enough control, few taps. */
 export const TIME_STEP_MINUTES = 15;
@@ -251,4 +253,25 @@ export function reorderedIds(
   const next = [...ids];
   [next[index], next[target]] = [next[target], next[index]];
   return next;
+}
+
+/**
+ * What is next and how many are left, under the list.
+ *
+ * Shorter than Home's version of the same thing: the blocks are right above it,
+ * so it does not have to name them.
+ */
+export function routineNudge(ahead: RoutineAhead): Nudge {
+  const { left, next, isOnNow, unmarkedPast } = ahead;
+  if (next) {
+    return [
+      isOnNow
+        ? `${next.label} is on now.`
+        : `Next block at ${formatMinuteOfDay(next.startMinute)}.`,
+      `${countWord(left)} left today.`,
+    ];
+  }
+  return unmarkedPast > 0
+    ? ['Nothing left today.', `${countWord(unmarkedPast)} not marked.`]
+    : ['Nothing left today.', null];
 }

@@ -1,66 +1,110 @@
 /**
- * Statistics — pure derivation from repository results to what the screen
- * renders. No queries here; see useStatistics.ts for those.
+ * This week — pure derivation from repository results to what the lower half of
+ * Home renders. No queries here; see useStatistics.ts for those.
  *
  * Data-integrity rules applied throughout:
- *  - the Focus Score chart is drawn on a ZERO baseline across the full 0-100
- *    index, so a 6-point move looks like a 6-point move;
- *  - a day with no score is rendered as a gap, never as a zero bar — those
- *    mean completely different things;
- *  - nothing is charted from a single point; every section has an explicit
- *    low-data state instead.
+ *  - the bars stand on a ZERO baseline across the full 0-100 index, so a
+ *    6-point move looks like a 6-point move;
+ *  - a day with no score is a gap, never a zero bar — those mean completely
+ *    different things, and so is a day that has not happened yet;
+ *  - averages and comparisons use settled days only. A settling score is held
+ *    near 50 and released a little each day, so it climbs on identical
+ *    behaviour; averaging it in would be reporting the formula;
+ *  - nothing here says why a number moved.
  */
 import type {
   FocusDurationTotal,
   FocusScoreRecord,
   JournalTriggerSummary,
   LocalDate,
+  RoutineBlock,
+  RoutineCompletion,
 } from '../../data/models';
-import { enumerateLocalDates } from '../../data/time/localDay';
+import {
+  addLocalDays,
+  enumerateLocalDates,
+  localDateFromMs,
+  localDateWeekday,
+} from '../../data/time/localDay';
 import { isSettling, settlingRange } from '../../scoring/settling';
+import { formatDurationMs } from '../../utils/formatDuration';
 
 export const RANGE_OPTIONS = [
-  { days: 7, label: '7 days' },
-  { days: 30, label: '30 days' },
-  { days: 90, label: '90 days' },
+  { days: 7, title: 'This week', short: 'Week', before: 'last week' },
+  {
+    days: 30,
+    title: 'Last 30 days',
+    short: '30',
+    before: 'the 30 days before',
+  },
+  {
+    days: 90,
+    title: 'Last 90 days',
+    short: '90',
+    before: 'the 90 days before',
+  },
 ] as const;
 
 export type StatsRangeDays = (typeof RANGE_OPTIONS)[number]['days'];
-export const DEFAULT_RANGE_DAYS: StatsRangeDays = 30;
+export const DEFAULT_RANGE_DAYS: StatsRangeDays = 7;
 
 export const FOCUS_SCORE_MAX = 100;
 
-export type TrendDirection = 'up' | 'down' | 'flat';
+export type StatsPeriod = {
+  from: LocalDate;
+  to: LocalDate;
+  previousFrom: LocalDate;
+  previousTo: LocalDate;
+};
+
+/**
+ * The days a range covers, and the same number before them.
+ *
+ * Seven days is the calendar week, Monday to Sunday, so its bars always sit
+ * under M T W T F S S and "last week" means last week. The longer ranges end
+ * today.
+ */
+export function statsPeriod(
+  rangeDays: StatsRangeDays,
+  today: LocalDate,
+): StatsPeriod {
+  const from =
+    rangeDays === 7
+      ? addLocalDays(today, -localDateWeekday(today))
+      : addLocalDays(today, -(rangeDays - 1));
+  return {
+    from,
+    to: addLocalDays(from, rangeDays - 1),
+    previousFrom: addLocalDays(from, -rangeDays),
+    previousTo: addLocalDays(from, -1),
+  };
+}
 
 /** One calendar day in the charted range. `score: null` means no entry. */
 export type TrendSlot = {
   localDate: LocalDate;
   score: number | null;
-  /** The most recent scored day in the range — highlighted in the chart. */
-  isLatest: boolean;
+  /** The best day shown, which is drawn brightest. Never a settling one. */
+  isBest: boolean;
+  isToday: boolean;
   /** That day's score was still settling, so its bar is steel. */
   isSettling: boolean;
 };
 
-export type FocusTrendState = 'empty' | 'single' | 'ready';
-
 export type FocusTrend = {
-  state: FocusTrendState;
   slots: TrendSlot[];
-  scoredCount: number;
-  totalDays: number;
-  latest: number | null;
-  /** How to print the latest score: a band while it is settling. */
-  latestLabel: string;
+  /** '74', a band such as '43–57' while settling, or an em dash. */
+  headline: string;
+  /** What the headline is: 'Avg', 'Settling' or 'No scores'. */
+  headlineLabel: string;
   isSettling: boolean;
+  /** One line under the headline: the change, or why there is none. */
+  detail: string;
+  /** Mean of the settled days, or null without any. */
   average: number | null;
-  best: number | null;
-  /** First settled day to last. null until there are two settled days. */
+  scoredCount: number;
+  /** Against the period before, or null when the two cannot be compared. */
   change: number | null;
-  direction: TrendDirection | null;
-  /** States the finding, not the chart type. */
-  finding: string;
-  coverage: string;
 };
 
 export type TriggerRow = {
@@ -71,229 +115,224 @@ export type TriggerRow = {
 };
 
 export type TriggerPatterns = {
-  state: 'empty' | 'ready';
   rows: TriggerRow[];
-  entryCount: number;
-  taggedEntryCount: number;
-  averageUrgeIntensity: number | null;
-  finding: string;
+  /** 'Boredom', or why there is no top trigger. */
+  top: string;
+  /** 'From 5 check-ins · average urge 4.2' */
+  basis: string;
 };
 
-export type ReclaimedFocus = {
-  state: 'empty' | 'ready';
-  totalMs: number;
-  sessionCount: number;
-  perDayMs: number;
-};
-
-export type ReclaimedAttempts = {
-  state: 'empty' | 'ready';
-  count: number;
-  previousCount: number;
-  /** Negative is an improvement. Null when there is nothing to compare to. */
-  change: number | null;
-  direction: TrendDirection | null;
-  hasComparison: boolean;
+export type StatFact = {
+  value: string;
+  /** In full, for a screen reader. */
+  spoken: string;
 };
 
 export type StatisticsViewModel = {
   rangeDays: StatsRangeDays;
   from: LocalDate;
   to: LocalDate;
+  title: string;
   focus: FocusTrend;
   triggers: TriggerPatterns;
-  reclaimedFocus: ReclaimedFocus;
-  reclaimedAttempts: ReclaimedAttempts;
+  /** Focus time, which is the only time this app measures. */
+  reclaimed: StatFact;
+  keptRoutine: StatFact;
 };
 
 export type StatisticsQueryResult = {
   rangeDays: StatsRangeDays;
-  from: LocalDate;
-  to: LocalDate;
+  today: LocalDate;
   scores: FocusScoreRecord[];
-  averageScore: number | null;
+  previousScores: FocusScoreRecord[];
   triggerSummary: JournalTriggerSummary;
   focusTotal: FocusDurationTotal;
-  attemptsTotal: number;
-  previousAttemptsTotal: number;
-  /** False when the range extends past the first day we have any data for. */
-  hasPreviousPeriodData: boolean;
+  /** Disabled blocks included: a removed block was still due before it went. */
+  blocks: RoutineBlock[];
+  completions: RoutineCompletion[];
 };
 
-function directionOf(change: number): TrendDirection {
-  return change > 0 ? 'up' : change < 0 ? 'down' : 'flat';
-}
+const plural = (count: number, noun: string) =>
+  `${count} ${noun}${count === 1 ? '' : 's'}`;
+
+/** Fewer settled days than this is a number, not something to compare. */
+const MIN_COMPARABLE_DAYS = 2;
+
+const mean = (values: number[]) =>
+  values.reduce((sum, value) => sum + value, 0) / values.length;
 
 function deriveFocusTrend(
-  scores: FocusScoreRecord[],
-  averageScore: number | null,
-  from: LocalDate,
-  to: LocalDate,
+  { scores, previousScores, today, rangeDays }: StatisticsQueryResult,
+  period: StatsPeriod,
 ): FocusTrend {
   const byDate = new Map(scores.map(record => [record.localDate, record]));
-  const days = enumerateLocalDates(from, to);
-  const scored = scores
-    .slice()
-    .sort((a, b) => (a.localDate < b.localDate ? -1 : 1));
+  const settled = scores.filter(record => !isSettling(record));
+  const before = previousScores.filter(record => !isSettling(record));
+  const best = settled.length
+    ? Math.max(...settled.map(record => record.score))
+    : null;
 
-  const latestDate = scored.length ? scored[scored.length - 1].localDate : null;
-
-  const slots: TrendSlot[] = days.map(localDate => {
+  const slots = enumerateLocalDates(period.from, period.to).map(localDate => {
     const record = byDate.get(localDate);
+    const settling = record !== undefined && isSettling(record);
     return {
       localDate,
       score: record?.score ?? null,
-      isLatest: localDate === latestDate,
-      isSettling: record !== undefined && isSettling(record),
+      isBest: record !== undefined && !settling && record.score === best,
+      isToday: localDate === today,
+      isSettling: settling,
     };
   });
 
-  const values = scored.map(record => record.score);
-  const latest = values.length ? values[values.length - 1] : null;
-  const best = values.length ? Math.max(...values) : null;
+  const base = { slots, scoredCount: scores.length };
+  if (scores.length === 0) {
+    return {
+      ...base,
+      headline: '—',
+      headlineLabel: 'No scores',
+      isSettling: false,
+      detail: 'A score appears once you have used DOPE for a day.',
+      average: null,
+      change: null,
+    };
+  }
 
-  // Only settled days are compared, as on Home. A settling score is held near
-  // 50 and released a little each day, so it climbs on identical behaviour;
-  // calling that "up 12 points" would be reporting the formula.
-  const latestRecord = scored.length ? scored[scored.length - 1] : null;
-  const settling = latestRecord !== null && isSettling(latestRecord);
-  const settled = scored.filter(record => !isSettling(record));
+  if (settled.length === 0) {
+    // Nothing here has settled, so there is no average to give: the latest
+    // band is the honest headline, as on the arc.
+    const latest = scores.reduce((a, b) => (a.localDate > b.localDate ? a : b));
+    const band = settlingRange(latest);
+    return {
+      ...base,
+      headline:
+        band && band.low !== band.high
+          ? `${band.low}–${band.high}`
+          : String(latest.score),
+      headlineLabel: 'Settling',
+      isSettling: true,
+      detail: 'An average needs settled days.',
+      average: null,
+      change: null,
+    };
+  }
+
+  const average = Math.round(mean(settled.map(record => record.score)));
   const change =
-    !settling && settled.length >= 2
-      ? settled[settled.length - 1].score - settled[0].score
+    settled.length >= MIN_COMPARABLE_DAYS &&
+    before.length >= MIN_COMPARABLE_DAYS
+      ? average - Math.round(mean(before.map(record => record.score)))
       : null;
-  const range = latestRecord ? settlingRange(latestRecord) : null;
-  const latestLabel =
-    latest === null
-      ? '—'
-      : range && range.low !== range.high
-      ? `${range.low}–${range.high}`
-      : String(latest);
-
-  // One point is a number, not a trend — never chart it.
-  const state: FocusTrendState =
-    values.length === 0 ? 'empty' : values.length === 1 ? 'single' : 'ready';
-
-  const finding = (() => {
-    if (state === 'empty') {
-      return 'No scores recorded yet';
-    }
-    if (state === 'single') {
-      return 'One day scored — a trend needs two';
-    }
-    if (change === null) {
-      return 'Still settling — too early for a trend';
-    }
-    if (change > 0) {
-      return `Up ${change} ${change === 1 ? 'point' : 'points'}`;
-    }
-    if (change < 0) {
-      return `Down ${Math.abs(change)} ${
-        Math.abs(change) === 1 ? 'point' : 'points'
-      }`;
-    }
-    return 'Holding steady';
-  })();
+  const against = RANGE_OPTIONS.find(
+    option => option.days === rangeDays,
+  )!.before;
 
   return {
-    state,
-    slots,
-    scoredCount: values.length,
-    totalDays: days.length,
-    latest,
-    latestLabel,
-    isSettling: settling,
-    best,
-    average: averageScore,
+    ...base,
+    headline: String(average),
+    headlineLabel: 'Avg',
+    isSettling: false,
+    detail:
+      change === null
+        ? `From ${plural(settled.length, 'scored day')}`
+        : change === 0
+        ? `Same as ${against}`
+        : `${change > 0 ? '+' : '−'}${Math.abs(change)} vs ${against}`,
+    average,
     change,
-    direction: change === null ? null : directionOf(change),
-    finding,
-    coverage: `${values.length} of ${days.length} days scored`,
   };
 }
 
 function deriveTriggerPatterns(
   summary: JournalTriggerSummary,
 ): TriggerPatterns {
-  const max = summary.topTriggers.reduce(
-    (highest, row) => Math.max(highest, row.count),
-    0,
+  const { topTriggers, entryCount, averageUrgeIntensity } = summary;
+  const max = Math.max(1, ...topTriggers.map(row => row.count));
+  return {
+    rows: topTriggers.map(row => ({
+      trigger: row.trigger,
+      count: row.count,
+      share: row.count / max,
+    })),
+    top:
+      topTriggers[0]?.trigger ??
+      (entryCount === 0 ? 'No check-ins yet' : 'None tagged'),
+    basis: `From ${plural(entryCount, 'check-in')}${
+      averageUrgeIntensity === null
+        ? ''
+        : ` · average urge ${averageUrgeIntensity.toFixed(1)}`
+    }`,
+  };
+}
+
+/**
+ * Days on which every block that was due was done.
+ *
+ * A block counts as due from the day it was created. One that has since been
+ * removed counts as due until the day it last changed, so removing the block
+ * you missed does not turn that day into a kept one.
+ */
+export function keptRoutineDays(
+  from: LocalDate,
+  to: LocalDate,
+  blocks: readonly RoutineBlock[],
+  completions: readonly RoutineCompletion[],
+): number {
+  const done = new Set(
+    completions
+      .filter(({ status }) => status === 'done')
+      .map(({ localDate, blockId }) => `${localDate} ${blockId}`),
   );
-  const rows: TriggerRow[] = summary.topTriggers.map(row => ({
-    trigger: row.trigger,
-    count: row.count,
-    share: max === 0 ? 0 : row.count / max,
+  const lifetimes = blocks.map(block => ({
+    block,
+    created: localDateFromMs(block.createdAtMs),
+    removed: block.isEnabled ? null : localDateFromMs(block.updatedAtMs),
   }));
-
-  const state: 'empty' | 'ready' = rows.length === 0 ? 'empty' : 'ready';
-  const finding =
-    state === 'empty'
-      ? summary.entryCount === 0
-        ? 'No check-ins in this range'
-        : 'No triggers tagged yet'
-      : `${rows[0].trigger} comes up most`;
-
-  return {
-    state,
-    rows,
-    entryCount: summary.entryCount,
-    taggedEntryCount: summary.taggedEntryCount,
-    averageUrgeIntensity: summary.averageUrgeIntensity,
-    finding,
-  };
-}
-
-function deriveReclaimedFocus(
-  total: FocusDurationTotal,
-  totalDays: number,
-): ReclaimedFocus {
-  return {
-    state: total.sessionCount === 0 ? 'empty' : 'ready',
-    totalMs: total.totalMs,
-    sessionCount: total.sessionCount,
-    perDayMs: totalDays === 0 ? 0 : Math.round(total.totalMs / totalDays),
-  };
-}
-
-function deriveReclaimedAttempts(
-  count: number,
-  previousCount: number,
-  hasPreviousPeriodData: boolean,
-): ReclaimedAttempts {
-  // Without a comparable previous period, a delta would be meaningless: a
-  // first-time user's "0 before" is absence of data, not an absence of opens.
-  const hasComparison = hasPreviousPeriodData;
-  const change = hasComparison ? count - previousCount : null;
-  return {
-    state: count === 0 && !hasComparison ? 'empty' : 'ready',
-    count,
-    previousCount,
-    change,
-    direction: change === null ? null : directionOf(change),
-    hasComparison,
-  };
+  return enumerateLocalDates(from, to).filter(day => {
+    // eslint-disable-next-line no-bitwise -- weekday sets are an INTEGER bitmask
+    const weekdayBit = 1 << localDateWeekday(day);
+    const due = lifetimes.filter(
+      ({ block, created, removed }) =>
+        // eslint-disable-next-line no-bitwise
+        (block.daysOfWeek & weekdayBit) !== 0 &&
+        created <= day &&
+        (removed === null || day < removed),
+    );
+    return (
+      due.length > 0 && due.every(({ block }) => done.has(`${day} ${block.id}`))
+    );
+  }).length;
 }
 
 export function deriveStatistics(
   result: StatisticsQueryResult,
 ): StatisticsViewModel {
-  const focus = deriveFocusTrend(
-    result.scores,
-    result.averageScore,
-    result.from,
-    result.to,
-  );
+  const { rangeDays, today, focusTotal, blocks } = result;
+  const period = statsPeriod(rangeDays, today);
+  const { from, to } = period;
+
+  const focusTime = formatDurationMs(focusTotal.totalMs);
+  const kept = keptRoutineDays(from, to, blocks, result.completions);
+  const hasRoutine = blocks.length > 0;
+
   return {
-    rangeDays: result.rangeDays,
-    from: result.from,
-    to: result.to,
-    focus,
+    rangeDays,
+    from,
+    to,
+    title: RANGE_OPTIONS.find(option => option.days === rangeDays)!.title,
+    focus: deriveFocusTrend(result, period),
     triggers: deriveTriggerPatterns(result.triggerSummary),
-    reclaimedFocus: deriveReclaimedFocus(result.focusTotal, focus.totalDays),
-    reclaimedAttempts: deriveReclaimedAttempts(
-      result.attemptsTotal,
-      result.previousAttemptsTotal,
-      result.hasPreviousPeriodData,
-    ),
+    reclaimed: {
+      value: focusTime,
+      spoken: `${focusTime} of focus time, from ${plural(
+        focusTotal.sessionCount,
+        'session',
+      )}`,
+    },
+    keptRoutine: hasRoutine
+      ? {
+          value: plural(kept, 'day'),
+          spoken: `Every block done on ${plural(kept, 'day')}`,
+        }
+      : { value: 'No routine yet', spoken: 'No routine yet' },
   };
 }

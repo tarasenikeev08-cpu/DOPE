@@ -1,7 +1,7 @@
 /**
  * Home — the real reads.
  *
- * Six date-bounded queries in parallel, all keyed on the user's LOCAL day via
+ * Six small queries in parallel, all keyed on the user's LOCAL day via
  * the step-2 helpers. Re-read on every focus, not just mount: Home is a tab
  * that stays mounted while the user journals, ticks off routine blocks and
  * plays soundwaves on other tabs, and the local day can roll over underneath it.
@@ -14,8 +14,8 @@ import type { DataLayer } from '../../data';
 import { addLocalDays, todayLocal } from '../../data/time/localDay';
 import { deriveHomeViewModel, type HomeViewModel } from './homeViewModel';
 
-/** Days of history behind the hero sparkline. */
-export const HOME_TREND_DAYS = 14;
+/** How far back to look for the last two scores. */
+const LOOKBACK_DAYS = 14;
 
 function minuteOfDay(at: Date): number {
   return at.getHours() * 60 + at.getMinutes();
@@ -23,24 +23,31 @@ function minuteOfDay(at: Date): number {
 
 export async function loadHomeData(data: DataLayer): Promise<HomeViewModel> {
   const today = data.today();
-  const from = addLocalDays(today, -(HOME_TREND_DAYS - 1));
+  const from = addLocalDays(today, -(LOOKBACK_DAYS - 1));
 
-  const [scoreSeries, blocks, completions, focusToday, journalToday] =
-    await Promise.all([
-      data.focusScores.getSeries(from, today),
-      // Weekday mask applied, so a weekday-only block is absent at the weekend.
-      data.routine.listBlocksForDate(today),
-      data.routine.getCompletions(today),
-      data.focusSessions.totalInRange(today, today),
-      data.journal.getByDate(today),
-    ]);
+  const [
+    scoreSeries,
+    blocks,
+    allBlocks,
+    completions,
+    focusToday,
+    journalToday,
+  ] = await Promise.all([
+    data.focusScores.getSeries(from, today),
+    // Weekday mask applied, so a weekday-only block is absent at the weekend.
+    data.routine.listBlocksForDate(today),
+    data.routine.listBlocks(),
+    data.routine.getCompletions(today),
+    data.focusSessions.totalInRange(today, today),
+    data.journal.getByDate(today),
+  ]);
 
   return deriveHomeViewModel({
     today,
-    from,
     nowMinute: minuteOfDay(new Date(data.nowMs())),
     scoreSeries,
     blocks,
+    hasRoutine: allBlocks.length > 0,
     completions,
     focusTodayMs: focusToday.totalMs,
     journalToday,
@@ -52,10 +59,10 @@ export function emptyHomeViewModel(): HomeViewModel {
   const today = todayLocal();
   return deriveHomeViewModel({
     today,
-    from: addLocalDays(today, -(HOME_TREND_DAYS - 1)),
     nowMinute: minuteOfDay(new Date()),
     scoreSeries: [],
     blocks: [],
+    hasRoutine: false,
     completions: [],
     focusTodayMs: 0,
     journalToday: null,

@@ -1,36 +1,35 @@
 /**
  * Daily routine — WIRED to the real persistence layer.
  *
- * Two modes behind one switch:
- *   Today    — the blocks scheduled for today, with completion tracking. Each
- *              tick writes a routine_completions row keyed on the LOCAL day, so
- *              it feeds the adherence Home already reads.
- *   Routine  — the configuration itself: add, edit, reorder, remove.
+ * Two states behind one control in the header:
+ *   today    — how much of today is kept, the blocks to tick, and what is next.
+ *              Each tick writes a routine_completions row keyed on the LOCAL
+ *              day, so it feeds the adherence Home already reads.
+ *   editing  — the configuration itself: add, edit, reorder, remove.
  *
  * HISTORY: removing a block disables it rather than deleting it, so past
  * completion records (and therefore past adherence) are never rewritten. See
  * useRoutine.ts for why that matters.
  *
- * LAYOUT: sizes as % of 390x844 via wp()/hp(), with ONE flex region between the
- * pinned header and the pinned footer. Here that region holds the list rather
- * than being an empty spacer, and scrolls when a routine outgrows the screen —
- * a configuration list cannot be capped at whatever fits.
+ * LAYOUT: sizes as % of 390x844 via wp()/hp(). The number, the segments and
+ * the card share both margins, and the whole page scrolls as one.
  */
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Screen } from '../../components/layout/Screen';
+import { StyleSheet, Text, View } from 'react-native';
+import { Screen, ScreenScroll } from '../../components/layout/Screen';
 import { ScreenHeader } from '../../components/layout/ScreenHeader';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { EmptyState } from '../../components/EmptyState';
+import { Headline } from '../../components/Headline';
+import { NudgeLines } from '../../components/NudgeLines';
 import { RoutineSegments } from '../../components/RoutineSegments';
-import { SegmentedControl } from '../../components/SegmentedControl';
-import { Stat } from '../../components/Stat';
+import { TextAction } from '../../components/TextAction';
 import { useTabBarClearance } from '../../navigation/tabBarMetrics';
 import { colors, spacing, typography } from '../../theme';
 import { hp, wp } from '../../utils/proportions';
+import { routineAhead } from '../../utils/dayNudge';
 import { routineSegmentStatus } from '../../utils/routineSegment';
-import { formatLocalDateLabel } from '../../utils/formatDate';
 import type { RoutineBlock } from '../../data/models';
 import { BlockConfigRow } from './components/BlockConfigRow';
 import { BlockEditorSheet } from './components/BlockEditorSheet';
@@ -38,27 +37,20 @@ import { ChecklistRow } from './components/ChecklistRow';
 import {
   draftFromBlock,
   newDraft,
+  routineNudge,
   type BlockDraft,
   type TodayChecklist,
 } from './routineViewModel';
 import { useRoutine } from './useRoutine';
 
-type Mode = 'today' | 'config';
-
-const MODE_OPTIONS = [
-  { value: 'today' as Mode, label: 'Today' },
-  { value: 'config' as Mode, label: 'Routine' },
-];
-
 export function RoutineScreen() {
-  const [mode, setMode] = useState<Mode>('today');
+  const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState<BlockDraft | null>(null);
   const [state, actions] = useRoutine();
   const clearance = useTabBarClearance();
 
   const snapshot = state.snapshot;
   const blocks = snapshot?.blocks ?? [];
-  const checklist = snapshot?.checklist;
 
   const openNew = () => setDraft(newDraft());
   const openEdit = (block: RoutineBlock) => setDraft(draftFromBlock(block));
@@ -82,48 +74,35 @@ export function RoutineScreen() {
   };
 
   return (
-    <Screen section="routine" edges={['top', 'left', 'right']}>
-      <ScreenHeader
-        title="Routine"
-        subtitle={
-          mode === 'today' && snapshot
-            ? formatLocalDateLabel(snapshot.today)
-            : `${blocks.length} ${blocks.length === 1 ? 'block' : 'blocks'}`
-        }
-      />
+    <Screen section="routine" edges={['top', 'left', 'right']} wide>
+      <ScreenScroll
+        contentContainerStyle={{ paddingBottom: clearance + hp(spacing.lg) }}
+        showsVerticalScrollIndicator={false}
+      >
+        <ScreenHeader
+          title={isEditing ? 'Edit routine' : 'Routine'}
+          trailing={
+            <TextAction
+              onPress={() => setIsEditing(editing => !editing)}
+              accessibilityLabel={
+                isEditing ? 'Done editing routine' : 'Edit routine'
+              }
+            >
+              {isEditing ? 'Done' : 'Edit'}
+            </TextAction>
+          }
+        />
 
-      <SegmentedControl
-        options={MODE_OPTIONS}
-        value={mode}
-        onChange={setMode}
-        accessibilityLabel="Routine view"
-      />
+        {state.status === 'error' && state.message ? (
+          <Text style={styles.error}>{state.message}</Text>
+        ) : null}
 
-      {state.status === 'error' && state.message ? (
-        <Text style={styles.error} numberOfLines={2}>
-          {state.message}
-        </Text>
-      ) : null}
-
-      {/* THE single flex region */}
-      <View style={styles.body}>
-        <ScrollView
-          contentContainerStyle={styles.scroll}
-          showsVerticalScrollIndicator={false}
-        >
-          {state.status === 'loading' && !snapshot ? (
-            <EmptyState title="Loading…" />
-          ) : mode === 'today' ? (
-            <TodayList
-              checklist={checklist}
-              busy={state.busy}
-              onToggle={actions.toggleDone}
-              onBuild={() => {
-                setMode('config');
-                openNew();
-              }}
-            />
-          ) : (
+        <View style={styles.body}>
+          {!snapshot ? (
+            state.status === 'loading' ? (
+              <EmptyState title="Loading…" />
+            ) : null
+          ) : isEditing ? (
             <ConfigList
               blocks={blocks}
               busy={state.busy}
@@ -131,20 +110,20 @@ export function RoutineScreen() {
               onMove={actions.moveBlock}
               onCreate={openNew}
             />
+          ) : (
+            <Today
+              checklist={snapshot.checklist}
+              nowMinute={snapshot.nowMinute}
+              busy={state.busy}
+              onToggle={actions.toggleDone}
+              onBuild={() => {
+                setIsEditing(true);
+                openNew();
+              }}
+            />
           )}
-        </ScrollView>
-      </View>
-
-      <View style={{ paddingBottom: clearance + spacing.sm }}>
-        {mode === 'today' ? (
-          <TodayProgress
-            checklist={checklist}
-            nowMinute={snapshot?.nowMinute ?? 0}
-          />
-        ) : (
-          <Button label="Add block" onPress={openNew} disabled={state.busy} />
-        )}
-      </View>
+        </View>
+      </ScreenScroll>
 
       <BlockEditorSheet
         visible={draft !== null}
@@ -161,21 +140,19 @@ export function RoutineScreen() {
 
 // ── Today ───────────────────────────────────────────────────────────────────
 
-function TodayList({
+function Today({
   checklist,
+  nowMinute,
   busy,
   onToggle,
   onBuild,
 }: {
-  checklist: TodayChecklist | undefined;
+  checklist: TodayChecklist;
+  nowMinute: number;
   busy: boolean;
   onToggle: (blockId: string, isDone: boolean) => Promise<void>;
   onBuild: () => void;
 }) {
-  if (!checklist) {
-    return null;
-  }
-
   if (checklist.state === 'no-routine') {
     return (
       <View style={styles.guide}>
@@ -197,51 +174,46 @@ function TodayList({
     );
   }
 
-  return (
-    <View style={styles.list}>
-      {checklist.items.map(item => (
-        <ChecklistRow
-          key={item.block.id}
-          item={item}
-          disabled={busy}
-          onToggle={() => {
-            onToggle(item.block.id, item.isDone);
-          }}
-        />
-      ))}
-    </View>
-  );
-}
-
-/** The same bar as Home, in this section's hue. */
-function TodayProgress({
-  checklist,
-  nowMinute,
-}: {
-  checklist: TodayChecklist | undefined;
-  nowMinute: number;
-}) {
-  if (!checklist || checklist.state !== 'ready') {
-    return <View style={styles.footerSpacer} />;
-  }
-
-  const { doneCount, total } = checklist;
-  const segments = checklist.items.map(({ block, status }) => ({
+  const { doneCount, total, items } = checklist;
+  const segments = items.map(({ block, status }) => ({
     id: block.id,
     status: routineSegmentStatus(block, status, nowMinute),
   }));
+  const ahead = routineAhead(
+    items.map(({ block }) => block),
+    new Set(items.filter(item => item.status).map(({ block }) => block.id)),
+    nowMinute,
+  );
+
   return (
-    <Card>
-      <View
-        accessible
-        accessibilityLabel={`${doneCount} of ${total} blocks done today`}
-      >
-        <Stat label="Today" value={String(doneCount)} unit={`of ${total}`} />
-        <View style={styles.progress}>
-          <RoutineSegments segments={segments} />
-        </View>
+    <>
+      <Headline
+        value={`${doneCount} of ${total}`}
+        label="Kept"
+        accessibilityLabel={`${doneCount} of ${total} blocks kept today`}
+      />
+      <View style={styles.segments}>
+        <RoutineSegments segments={segments} />
       </View>
-    </Card>
+
+      <Card style={styles.list}>
+        {items.map((item, index) => (
+          <ChecklistRow
+            key={item.block.id}
+            item={item}
+            isFirst={index === 0}
+            disabled={busy}
+            onToggle={() => {
+              onToggle(item.block.id, item.isDone);
+            }}
+          />
+        ))}
+      </Card>
+
+      <View style={styles.nudge}>
+        <NudgeLines nudge={routineNudge(ahead)} />
+      </View>
+    </>
   );
 }
 
@@ -273,52 +245,63 @@ function ConfigList({
   }
 
   return (
-    <View style={styles.list}>
-      {blocks.map((block, index) => (
-        <BlockConfigRow
-          key={block.id}
-          block={block}
-          disabled={busy}
-          canMoveUp={index > 0}
-          canMoveDown={index < blocks.length - 1}
-          onEdit={() => onEdit(block)}
-          onMoveUp={() => {
-            onMove(block.id, -1);
-          }}
-          onMoveDown={() => {
-            onMove(block.id, 1);
-          }}
-        />
-      ))}
-    </View>
+    <>
+      <View style={styles.configList}>
+        {blocks.map((block, index) => (
+          <BlockConfigRow
+            key={block.id}
+            block={block}
+            disabled={busy}
+            canMoveUp={index > 0}
+            canMoveDown={index < blocks.length - 1}
+            onEdit={() => onEdit(block)}
+            onMoveUp={() => {
+              onMove(block.id, -1);
+            }}
+            onMoveDown={() => {
+              onMove(block.id, 1);
+            }}
+          />
+        ))}
+      </View>
+      <Button
+        label="Add block"
+        onPress={onCreate}
+        disabled={busy}
+        style={styles.add}
+      />
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   error: {
     color: colors.danger,
-    fontSize: wp(typography.fontSize.micro),
-    marginTop: spacing.sm,
+    fontSize: wp(typography.fontSize.caption),
+    marginTop: hp(spacing.sm),
   },
   body: {
-    flex: 1,
-    minHeight: hp(spacing.md),
-  },
-  scroll: {
-    paddingTop: spacing.md,
-    paddingBottom: spacing.md,
+    marginTop: hp(spacing.sm),
   },
   guide: {
-    gap: spacing.md,
+    gap: hp(spacing.md),
   },
-  /** One card per block, on the grid. */
+  segments: {
+    marginTop: hp(spacing.md),
+  },
+  /** The rows carry the side padding, so a press fills the card's width. */
   list: {
-    gap: spacing.sm,
+    marginTop: hp(spacing.xl),
+    padding: spacing.none,
+    overflow: 'hidden',
   },
-  footerSpacer: {
-    minHeight: hp(spacing.xxl),
+  nudge: {
+    marginTop: hp(spacing.xl),
   },
-  progress: {
-    marginTop: hp(spacing.sm),
+  configList: {
+    gap: hp(spacing.sm),
+  },
+  add: {
+    marginTop: hp(spacing.lg),
   },
 });

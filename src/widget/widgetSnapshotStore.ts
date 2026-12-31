@@ -11,6 +11,7 @@
 import { isSettling, settlingRange } from '../scoring/settling';
 import { NativeModules, Platform } from 'react-native';
 import type { DataLayer } from '../data';
+import { localMinuteOfDay } from '../data/time/localDay';
 import { buildWidgetSnapshot, type WidgetSnapshot } from './widgetSnapshot';
 
 type WidgetSnapshotNativeModule = {
@@ -47,21 +48,24 @@ export async function readWidgetSnapshotInputs(
 ): Promise<Parameters<typeof buildWidgetSnapshot>[0]> {
   const today = data.today();
 
-  const [latest, blocks, completions, journalToday, focusToday] =
+  const [latest, blocks, allBlocks, completions, journalToday, focusToday] =
     await Promise.all([
       data.focusScores.getLatest(),
       // Weekday mask applied, so a weekday-only block is absent at the weekend.
       data.routine.listBlocksForDate(today),
+      data.routine.listBlocks(),
       data.routine.getCompletions(today),
       data.journal.getByDate(today),
       data.focusSessions.totalMsForDate(today),
     ]);
 
-  const scheduledIds = new Set(blocks.map(block => block.id));
-  const done = completions.filter(
-    completion =>
-      completion.status === 'done' && scheduledIds.has(completion.blockId),
-  ).length;
+  const now = data.nowMs();
+  const idsWith = (isWanted: (status: string) => boolean) =>
+    new Set(
+      completions
+        .filter(({ status }) => isWanted(status))
+        .map(({ blockId }) => blockId),
+    );
 
   // Only today's score goes on the widget. An older one is still written —
   // with its own localDate — so the widget can say WHICH day it is showing
@@ -71,11 +75,14 @@ export async function readWidgetSnapshotInputs(
     score: latest?.score ?? null,
     isProvisional: latest !== null && isSettling(latest),
     range: latest === null ? null : settlingRange(latest),
-    routineDone: done,
-    routineScheduled: blocks.length,
+    blocks,
+    doneIds: idsWith(status => status === 'done'),
+    markedIds: idsWith(() => true),
+    hasRoutine: allBlocks.length > 0,
     hasJournalToday: journalToday !== null,
     focusMinutesToday: Math.round(focusToday / 60_000),
-    writtenAtMs: data.nowMs(),
+    writtenAtMs: now,
+    nowMinute: localMinuteOfDay(now, data.timeZone()),
   };
 }
 

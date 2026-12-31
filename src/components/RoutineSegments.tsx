@@ -37,8 +37,8 @@ const SEGMENT_COLOR: Record<RoutineSegmentStatus, string | null> = {
  *   pending         full-height hollow             — not yet; outlined
  *   skipped/missed  a thin rule                    — recorded, did not happen
  *
- * The underline is the same idiom the sparkline and the trend chart use to
- * mark today: position, not hue. One mark means one thing across the app.
+ * The underline is position, not hue, and it is the only mark in the row that
+ * sits below the line.
  */
 export const SEGMENT_SHAPE: Record<
   RoutineSegmentStatus,
@@ -60,25 +60,38 @@ export const SEGMENT_MARKED: Record<RoutineSegmentStatus, boolean> = {
   missed: false,
 };
 
-/** With no routine there is one empty track, so the row keeps its height. */
+/** What stands in for a routine that has not been set up. */
+const EMPTY_SLOTS = ['empty-1', 'empty-2', 'empty-3'];
+
+type RoutineSegmentsProps = {
+  segments: RoutineSegmentMark[];
+  /**
+   * Fixed-width marks against the right edge, for a row that already has a
+   * label on its left. Without it the marks share the full width equally.
+   */
+  compact?: boolean;
+};
+
 export function RoutineSegments({
   segments,
-}: {
-  segments: RoutineSegmentMark[];
-}) {
+  compact = false,
+}: RoutineSegmentsProps) {
   const section = useSection();
+  const slot = compact ? styles.slotCompact : styles.slot;
   return (
-    <View style={styles.segments}>
-      {segments.length === 0 ? (
-        <View style={styles.slot}>
-          <View style={[styles.segment, styles.empty]} />
-        </View>
-      ) : null}
+    <View style={[styles.segments, compact && styles.segmentsCompact]}>
+      {segments.length === 0
+        ? EMPTY_SLOTS.map(id => (
+            <View key={id} style={slot}>
+              <View style={[styles.segment, styles.empty]} />
+            </View>
+          ))
+        : null}
       {segments.map(({ id, status }) => {
         const shape = SEGMENT_SHAPE[status];
         const color = SEGMENT_COLOR[status] ?? section.fill;
         return (
-          <View key={id} style={styles.slot}>
+          <View key={id} style={slot}>
             <View
               style={[
                 styles.segment,
@@ -104,25 +117,40 @@ export function RoutineSegments({
 const styles = StyleSheet.create({
   segments: {
     flexDirection: 'row',
+    gap: wp(spacing.sm),
+  },
+  segmentsCompact: {
+    flexShrink: 1,
+    justifyContent: 'flex-end',
     gap: wp(spacing.xs),
   },
-  /**
-   * Fixed-height row so a thin segment does not shift its neighbours, with
-   * room beneath for the active underline so marked and unmarked slots align.
-   */
+  /** Every slot is one height, so a thin mark does not shift its neighbours. */
   slot: {
     flex: 1,
-    height: hp(spacing.md),
-    justifyContent: 'flex-start',
+    height: hp(spacing.sm),
+    justifyContent: 'center',
   },
-  /** "You are here." Same mark the sparkline uses for today. */
+  slotCompact: {
+    width: wp(20),
+    height: hp(6),
+    // A long routine narrows its marks rather than pushing the label out.
+    flexShrink: 1,
+    justifyContent: 'center',
+  },
+  /**
+   * "You are here." Out of the flow, so the row stays centred on the marks themselves.
+   */
   mark: {
-    height: wp(3),
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: '100%',
     marginTop: hp(spacing.xs),
+    height: wp(2),
     borderRadius: radius.pill,
   },
   segment: {
-    height: hp(spacing.sm),
+    height: '100%',
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.transparent,
@@ -130,10 +158,10 @@ const styles = StyleSheet.create({
   },
   thin: {
     height: wp(2),
-    marginTop: (hp(spacing.sm) - wp(2)) / 2,
   },
+  /** Fainter than a block still to do, because it is not one. */
   empty: {
     backgroundColor: colors.transparent,
-    borderColor: colors.progressTrack,
+    borderColor: colors.borderFaint,
   },
 });

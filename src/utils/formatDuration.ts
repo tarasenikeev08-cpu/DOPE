@@ -18,3 +18,14 @@ export function formatDurationMinutes(minutes: number): string {
 export function formatDurationMs(ms: number): string {
   return formatDurationMinutes(Math.round(ms / MS_PER_MINUTE));
 }
+
+/** A running clock: 724000 -> '12:04'; 3724000 -> '1:02:04'. */
+export function formatElapsed(ms: number): string {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  const pad = (value: number) => String(value).padStart(2, '0');
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor(seconds / 60) % 60;
+  return hours > 0
+    ? `${hours}:${pad(minutes)}:${pad(seconds % 60)}`
+    : `${minutes}:${pad(seconds % 60)}`;
+}

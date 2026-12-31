@@ -1,10 +1,11 @@
 /**
  * Section colour — where you are.
  *
- * A section owns one hue and uses it for exactly four things: labels, controls,
- * its tab when active, and a tint in its card backgrounds. Nothing here means
- * anything: a state (attention, settling) comes from colors.ts and is the same
- * on every screen.
+ * A section owns one hue and uses it for controls, marks, its tab when active
+ * and a tint in its card backgrounds. Labels are neutral grey on every screen,
+ * so the hue only ever marks something you can act on or a value being shown.
+ * Nothing here means anything: a state (attention, settling) comes from
+ * colors.ts and is the same on every screen.
  *
  * Components read these through `useSection()`, so a Card or a Button is one
  * component that takes on the hue of the screen it is on.
@@ -20,15 +21,19 @@
 import { palette } from './colors';
 
 export type SectionTokens = {
-  /** The hue as ink: section labels, values that belong to the section. */
+  /** The hue as ink: a value that belongs to the section. */
   ink: string;
   /** The hue as a surface. Its label is always `colors.onFill`. */
   fill: string;
+  /** The hue near white: a slider's thumb, a chart's best day. */
+  high: string;
+  /** Behind something selected: the active tab, a chosen pill. */
+  tint: string;
   /** Card background: the hue at the edge of visibility. */
   card: string;
-  /** The same card while pressed. The lightest surface text ever sits on. */
+  /** The same card while pressed. */
   cardPressed: string;
-  /** Hairline inside a card, and the outline of an unselected pill. */
+  /** Hairline inside a card. */
   line: string;
 };
 
@@ -38,35 +43,45 @@ export const sections: Record<SectionName, SectionTokens> = {
   home: {
     ink: palette.fuchsia,
     fill: palette.fuchsia,
-    card: '#110A13',
-    cardPressed: '#1C1120',
-    line: '#33203A',
+    high: palette.fuchsiaHigh,
+    tint: '#271136',
+    card: '#0E0D14',
+    cardPressed: '#1A1822',
+    line: '#24212D',
   },
   routine: {
     ink: palette.lime,
     fill: palette.lime,
-    card: '#0C100A',
-    cardPressed: '#151C11',
-    line: '#29341F',
+    high: '#ECFCCB',
+    tint: '#1D2A0D',
+    card: '#0D100B',
+    cardPressed: '#171C13',
+    line: '#22281C',
   },
   journal: {
     ink: palette.rose,
     fill: palette.rose,
-    card: '#140B0D',
-    cardPressed: '#211316',
-    line: '#3A2429',
+    high: '#FFE4E6',
+    tint: '#38191F',
+    card: '#130D0F',
+    cardPressed: '#211719',
+    line: '#2E2125',
   },
   sound: {
     ink: palette.cyan,
     fill: palette.cyan,
-    card: '#081315',
-    cardPressed: '#0F1F22',
-    line: '#1C363B',
+    high: '#CFFAFE',
+    tint: '#0B2A32',
+    card: '#0A1315',
+    cardPressed: '#101F22',
+    line: '#1A2B2F',
   },
   /** Settings, legal and setup: no section, so no hue. */
   neutral: {
     ink: palette.grey400,
     fill: palette.grey200,
+    high: palette.grey50,
+    tint: '#26262B',
     card: '#0D0D0F',
     cardPressed: '#1A1A1D',
     line: palette.hairline,

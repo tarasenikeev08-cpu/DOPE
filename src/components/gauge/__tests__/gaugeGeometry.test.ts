@@ -7,15 +7,21 @@ import {
   GAUGE_SWEEP,
   TEXT_CLEARANCE,
   angleForScore,
+  boxClearance,
   capDegrees,
+  capLine,
+  distanceToStroke,
+  gaugeBox,
   layoutGaugeText,
   lightForScore,
   scoreSpan,
   trackSpan,
 } from '../gaugeGeometry';
+import { typography } from '../../../theme';
 
-const RADIUS = 104;
-const STROKE = 16;
+/** Home's arc on the 390pt reference phone. */
+const RADIUS = 112;
+const STROKE = 14;
 const cap = capDegrees(RADIUS, STROKE);
 /** The scores a drawn stroke reaches, round caps included. */
 const reach = (low: number, high: number) => {
@@ -61,6 +67,14 @@ describe('the arc', () => {
     expect(scoreSpan(100, 100, RADIUS, STROKE).to).toBeCloseTo(track.to, 6);
   });
 
+  it('is drawn symmetrically about its own centre line', () => {
+    const track = trackSpan(RADIUS, STROKE);
+    // Equal angles either side of straight up, so the two ends are level.
+    expect(270 - track.from).toBeCloseTo(track.to - 270, 6);
+    const box = gaugeBox(RADIUS, STROKE, 11);
+    expect(box.centreX).toBeCloseTo(box.width / 2, 6);
+  });
+
   it('is visibly brighter on a better day, at every step', () => {
     const light = [0, 20, 40, 60, 80, 100].map(lightForScore);
     expect(light[0]).toBe(0);
@@ -73,60 +87,99 @@ describe('the arc', () => {
   });
 });
 
+describe('distance to the stroke', () => {
+  it('is measured to the ink, beside the arc and below its ends', () => {
+    const inner = RADIUS - STROKE / 2;
+    expect(distanceToStroke(0, 0, RADIUS, STROKE)).toBeCloseTo(inner, 6);
+    expect(distanceToStroke(inner, 0, RADIUS, STROKE)).toBeCloseTo(0, 6);
+    expect(distanceToStroke(0, -inner, RADIUS, STROKE)).toBeCloseTo(0, 6);
+    // Straight down there is no arc, only the opening between its two ends.
+    expect(distanceToStroke(0, inner, RADIUS, STROKE)).toBeGreaterThan(40);
+    // The same on either side.
+    expect(distanceToStroke(-60, 30, RADIUS, STROKE)).toBe(
+      distanceToStroke(60, 30, RADIUS, STROKE),
+    );
+  });
+});
+
 describe('text inside the arc', () => {
-  const inner = RADIUS - STROKE / 2;
   /** Every iOS text size, from the default to the largest accessibility one. */
   const SCALES = [1, 1.12, 1.35, 1.64, 1.94, 2.35, 2.76, 3.12];
-  /** Advance per character in em, measured wide: SF digits and tracked caps. */
+  /** Advance per character in em, measured wide in SF. */
   const DIGIT = 0.65;
   const CAPITAL = 0.84;
+  const LETTER = 0.55;
 
-  const layout = (scale: number, rangeChars: number, wordChars: number) =>
+  const layout = (
+    scale: number,
+    rangeChars: number,
+    wordChars: number,
+    noteChars = 0,
+  ) =>
     layoutGaugeText({
       radius: RADIUS,
       stroke: STROKE,
       numeralScale: Math.min(scale, 1.3),
       wordScale: Math.min(scale, 1.6),
-      numeral: 72,
-      range: 48,
-      word: 12,
+      numeral: typography.fontSize.hero,
+      range: typography.fontSize.heroRange,
+      word: typography.fontSize.state,
+      note: typography.fontSize.caption,
       wordChars,
       rangeChars,
+      noteChars,
     });
-  const corner = (width: number, top: number, bottom: number) =>
-    Math.hypot(width / 2, Math.max(Math.abs(top), Math.abs(bottom)));
+  const clearance = (width: number, top: number, height: number) =>
+    boxClearance(width, top, height, RADIUS, STROKE);
 
   it.each(SCALES)('clears the stroke at %sx', scale => {
-    for (const [word, range] of [
-      ['HOLDING', '43–57'],
-      ['SETTLING', '88–100'],
-      ['NO READING', '43–57'],
+    for (const [word, range, note] of [
+      ['SETTLING', '43–57', '1 day of data'],
+      ['SETTLING', '88–100', 'From yesterday'],
+      ['SETTLING', '43–57', ''],
+      ['NO READING', '43–57', ''],
     ]) {
-      const at = layout(scale, range.length, word.length);
-      const limit = inner - TEXT_CLEARANCE;
+      const at = layout(scale, range.length, word.length, note.length);
       const bottom = at.numeralTop + at.numeralHeight;
       const middle = (at.numeralTop + bottom) / 2;
-      const half = at.rangeSize * 0.52;
-      expect(
-        corner(3 * DIGIT * at.numeralSize, at.numeralTop, bottom),
-      ).toBeLessThanOrEqual(limit);
-      expect(
-        corner(
+      for (const box of [
+        [3 * DIGIT * at.numeralSize, at.numeralTop, at.numeralHeight],
+        [
           range.length * DIGIT * at.rangeSize,
-          middle - half,
-          middle + half,
-        ),
-      ).toBeLessThanOrEqual(limit);
-      expect(
-        corner(
-          word.length * CAPITAL * at.wordSize,
-          at.wordTop,
-          at.wordTop + at.wordHeight,
-        ),
-      ).toBeLessThanOrEqual(limit);
-      // Nor do the number and the word touch each other.
+          middle - at.rangeSize / 2,
+          at.rangeSize,
+        ],
+        [word.length * CAPITAL * at.wordSize, at.wordTop, at.wordHeight],
+        [note.length * LETTER * at.noteSize, at.noteTop, at.noteHeight],
+      ] as const) {
+        expect(clearance(...box)).toBeGreaterThanOrEqual(TEXT_CLEARANCE);
+      }
+      // Nor do the lines touch each other.
       expect(at.wordTop).toBeGreaterThan(bottom);
+      if (note) {
+        expect(at.noteTop).toBeGreaterThanOrEqual(at.wordTop + at.wordHeight);
+      }
     }
+  });
+
+  it('centres the number and its word on the arc, as one group', () => {
+    for (const scale of SCALES) {
+      const at = layout(scale, 5, 8, 13);
+      expect(at.numeralTop).toBeCloseTo(-(at.wordTop + at.wordHeight), 6);
+    }
+  });
+
+  it('centres the note between the two ends of the arc', () => {
+    const at = layout(1, 5, 8, 13);
+    expect(at.noteTop + at.noteHeight / 2).toBeCloseTo(
+      capLine(RADIUS, STROKE),
+      6,
+    );
+  });
+
+  it('moves nothing when the note comes or goes', () => {
+    const { numeralTop, wordTop } = layout(1, 5, 8);
+    expect(layout(1, 5, 8, 14)).toMatchObject({ numeralTop, wordTop });
   });
 
   it('lets the word grow with the type size', () => {

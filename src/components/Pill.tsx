@@ -2,9 +2,9 @@
  * Pill — anything you can select.
  *
  * Trigger tags, onboarding choices, a block's type, a date range and a
- * practice's outcome are one control. Selected is a solid fill in the section's
- * hue with a near-black, heavier label; unselected is an outline. Fill against
- * outline is visible with no colour vision, so the hue is never the only
+ * practice's outcome are one control. Selected is outlined in the section's hue
+ * over a tint of it, with a white label; unselected has no outline and a grey
+ * one. The outline is there or it is not, so the hue is never the only
  * difference.
  */
 import React from 'react';
@@ -64,10 +64,10 @@ export function Pill({
       style={({ pressed }) => [
         styles.pill,
         grow ? styles.grow : styles.hug,
-        { backgroundColor: section.card, borderColor: section.line },
+        { backgroundColor: section.card },
         pressed && { backgroundColor: section.cardPressed },
         selected && {
-          backgroundColor: section.fill,
+          backgroundColor: section.tint,
           borderColor: section.fill,
         },
         pressed && selected && styles.pressedSelected,
@@ -98,7 +98,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: hp(spacing.xs),
     borderRadius: radius.pill,
+    // Always there, so a pill does not grow when it is chosen.
     borderWidth: 1,
+    borderColor: colors.transparent,
   },
   hug: {
     paddingHorizontal: wp(spacing.md),
@@ -118,8 +120,7 @@ const styles = StyleSheet.create({
     ...typography.tabularNums,
   },
   labelSelected: {
-    color: colors.onFill,
-    fontWeight: typography.fontWeight.semibold,
+    color: colors.textPrimary,
   },
   detail: {
     color: colors.textMuted,
@@ -127,6 +128,6 @@ const styles = StyleSheet.create({
     marginTop: hp(spacing.xs),
   },
   detailSelected: {
-    color: colors.onFill,
+    color: colors.textSecondary,
   },
 });

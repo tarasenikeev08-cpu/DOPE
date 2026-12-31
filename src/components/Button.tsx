@@ -92,7 +92,7 @@ export function Button({
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: touchHeight(52),
+    minHeight: touchHeight(56),
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',

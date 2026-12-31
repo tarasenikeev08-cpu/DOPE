@@ -118,10 +118,11 @@ struct DopeEntry: TimelineEntry {
 // from the widget's own refresh budget, and it is what keeps the widget
 // current in ordinary use.
 //
-// So the timeline only has to cover what changes WITHOUT new data: the day
-// turning over, which moves the snapshot from today to recent to old. One
-// entry per local midnight does that exactly, and `.atEnd` then asks for a new
-// timeline only once the last one is reached — about a week out.
+// So the timeline only has to cover what changes WITHOUT new data. That is two
+// things: a routine block starting or ending, which changes the nudge, and the
+// day turning over, which moves the snapshot from today to recent to old. One
+// entry at each does that exactly, and `.atEnd` then asks for a new timeline
+// only once the last one is reached — about a week out.
 //
 // A 15-minute `.after` policy would be the reflex choice and would be wrong
 // here: it spends the budget re-rendering identical content, and iOS would
@@ -152,6 +153,20 @@ struct DopeProvider: TimelineProvider {
     let calendar = Calendar.current
 
     var entries: [DopeEntry] = [.make(snapshot: snapshot, at: now)]
+
+    // One entry each time the nudge changes, while it is still that day's.
+    if let snapshot, calendar.isDate(snapshot.writtenAt, inSameDayAs: now) {
+      for nudge in snapshot.nudges {
+        if let at = calendar.date(
+          bySettingHour: nudge.fromMinute / 60,
+          minute: nudge.fromMinute % 60,
+          second: 0,
+          of: now
+        ), at > now {
+          entries.append(.make(snapshot: snapshot, at: at))
+        }
+      }
+    }
 
     // One entry at each upcoming local midnight. startOfDay handles DST, so a
     // 23- or 25-hour day lands on the right instant rather than now + 86400.

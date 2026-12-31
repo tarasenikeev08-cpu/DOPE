@@ -76,6 +76,12 @@ function failures(
   );
 }
 
+/** A section's tint: behind the active tab's label and a chosen trigger's. */
+const tints = SECTION_NAMES.map((name): [string, string] => [
+  `${name} tint`,
+  sections[name].tint,
+]);
+
 describe('text (4.5:1)', () => {
   it('every neutral ink passes on every surface', () => {
     const inks = (
@@ -132,15 +138,20 @@ describe('text (4.5:1)', () => {
     );
   });
 
-  it('the 9px tab labels pass on the tab bar, active and not', () => {
-    const inks: [string, string][] = [
-      ['tabInactive', colors.tabInactive],
-      ['home', sections.home.ink],
-      ['routine', sections.routine.ink],
-      ['journal', sections.journal.ink],
-      ['sound', sections.sound.ink],
-    ];
-    expect(failures(inks, [['tab bar', colors.tabBar]], TEXT_MIN)).toEqual([]);
+  it('the tab labels pass on the tab bar', () => {
+    expect(
+      failures(
+        [['tabInactive', colors.tabInactive]],
+        [['tab bar', colors.tabBar]],
+        TEXT_MIN,
+      ),
+    ).toEqual([]);
+  });
+
+  it('the active tab’s label and a chosen trigger’s pass on every tint', () => {
+    expect(
+      failures([['textPrimary', colors.textPrimary]], tints, TEXT_MIN),
+    ).toEqual([]);
   });
 });
 
@@ -166,6 +177,16 @@ describe('labels on a saturated fill', () => {
 });
 
 describe('marks (3:1)', () => {
+  it('the tab dots show on the bar, and each section’s own on its pill', () => {
+    expect(
+      contrastRatio(colors.progressTrack, colors.tabBar),
+    ).toBeGreaterThanOrEqual(NON_TEXT_MIN);
+    for (const name of SECTION_NAMES) {
+      const { fill, tint } = sections[name];
+      expect(contrastRatio(fill, tint)).toBeGreaterThanOrEqual(NON_TEXT_MIN);
+    }
+  });
+
   it('a bar is visible at its dimmest, on the card it is drawn on', () => {
     const dim = (hue: string, surface: string) =>
       contrastRatio(blend(hue, surface, DIMMEST_BAR), surface);
@@ -292,7 +313,7 @@ describe('the widget uses the same colours as the app', () => {
   it('draws the unlit track as light ink that lands on the app’s own', () => {
     const opacity = Number(/trackOpacity = ([\d.]+)/.exec(source)?.[1]);
     const drawn = channels(
-      blend(colors.textPrimary, colors.background, opacity),
+      blend(colors.scoreNumeral, colors.background, opacity),
     );
     channels(colors.gaugeTrack).forEach((value, i) => {
       expect(Math.abs(value - drawn[i])).toBeLessThanOrEqual(4);
@@ -300,10 +321,14 @@ describe('the widget uses the same colours as the app', () => {
   });
 
   it('every widget text colour clears 4.5:1 on the widget background', () => {
-    const { background, ...tokens } = widgetTokens();
+    // The outline of a block not yet done is a mark, not text.
+    const { background, progressTrack, ...tokens } = widgetTokens();
     expect(
       failures(Object.entries(tokens), [['widget', background]], TEXT_MIN),
     ).toEqual([]);
+    expect(contrastRatio(progressTrack, background)).toBeGreaterThanOrEqual(
+      NON_TEXT_MIN,
+    );
   });
 
   it('draws the arc by the same rules as the app', () => {

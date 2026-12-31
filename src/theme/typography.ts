@@ -1,17 +1,17 @@
 /**
  * DOPE — Typography tokens.
  *
- * ONE PAIRING, USED EVERYWHERE: a large numeral (24 to 44) with a 10px
- * tracked-out uppercase label above it. See `Stat`. Everything else on a card
- * is body or caption, and there is nothing in between competing with the
- * number.
+ * ONE PAIRING, USED EVERYWHERE: a large numeral (24 to 44) with a small
+ * tracked-out uppercase label, either above it (`Stat`) or on its baseline
+ * (`Headline`). Everything else is body or caption, and there is nothing in
+ * between competing with the number.
  *
  * Sizes are at the 390x844 reference and scaled at the use site with `wp()`,
  * so type grows with the device. Dynamic Type then multiplies on top.
  *
  * Tracking is written in points, converted from em at the size each token is
- * used at: 0.14em at 10px is 1.4pt, 0.16em at 12px is 1.92pt, 0.08em at 9px is
- * 0.72pt.
+ * used at: 0.14em at 12px is 1.68pt, 0.16em at 14px is 2.24pt, 0.08em at 10px
+ * is 0.8pt.
  */
 import { Platform } from 'react-native';
 
@@ -27,7 +27,7 @@ export const fontSize = {
   /** Two numbers and a dash, in the same space. */
   heroRange: 48,
   /** HOLDING / SETTLING. */
-  state: 12,
+  state: 14,
 
   // ── Numerals: the large half of the pairing ─────────────────────────────
   numeralLg: 44,
@@ -44,9 +44,9 @@ export const fontSize = {
   caption: 12,
   micro: 11,
   /** The small half of the pairing: tracked out, uppercase. */
-  eyebrow: 10,
-  /** Tab labels only. Capped at 1.6x; see FloatingTabBar. */
-  tab: 9,
+  eyebrow: 12,
+  /** Tab labels only, and capped so they stay inside their cell. */
+  tab: 10,
 } as const;
 
 export const fontWeight = {
@@ -63,12 +63,12 @@ export const lineHeight = {
 } as const;
 
 export const letterSpacing = {
-  /** 0.16em at 12px — the state word. */
-  state: 1.92,
-  /** 0.14em at 10px — every eyebrow. */
-  eyebrow: 1.4,
-  /** 0.08em at 9px — tab labels. */
-  tab: 0.72,
+  /** 0.16em at 14px — the state word. */
+  state: 2.24,
+  /** 0.14em at 12px — every eyebrow. */
+  eyebrow: 1.68,
+  /** 0.08em at 10px — tab labels. */
+  tab: 0.8,
   /** Headings and body labels. */
   tight: -0.4,
   /** Large numerals close up a little more. */
