@@ -1,5 +1,5 @@
 /**
- * The rating slider: continuous to the finger, whole numbers to the database.
+ * The rating row: ten cells, one whole number.
  *
  * The pure mapping is tested directly; the component is tested through the
  * handlers it actually installs, because react-test-renderer has no layout and
@@ -8,19 +8,22 @@
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import {
-  MAGNETISM,
+  CELL_GAP,
+  LEVEL_OPACITY,
   RATING_MAX,
   RATING_MIN,
-  RatingSlider,
-  THUMB_SIZE,
-  fractionForTouch,
-  fractionForValue,
-  magnetisedFraction,
-  valueForFraction,
-} from '../components/RatingSlider';
-import { typography } from '../../../theme';
+  RatingRow,
+  ratingAt,
+} from '../components/RatingRow';
+import {
+  SectionProvider,
+  colors,
+  sections,
+  spacing,
+  typography,
+} from '../../../theme';
 import { MIN_TOUCH_TARGET } from '../../../utils/proportions';
-import { NativeModules } from 'react-native';
+import { NativeModules, StyleSheet } from 'react-native';
 import {
   __resetHapticsForTest,
   __setReduceMotionForTest,
@@ -31,18 +34,15 @@ type Instance = ReactTestRenderer.ReactTestInstance;
 const flatten = (style: unknown): Record<string, unknown> =>
   Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
 
-function render(
-  props: Partial<React.ComponentProps<typeof RatingSlider>> = {},
-) {
+function render(props: Partial<React.ComponentProps<typeof RatingRow>> = {}) {
   const onChange = jest.fn();
   const onClear = jest.fn();
   let tree!: ReactTestRenderer.ReactTestRenderer;
   act(() => {
     tree = ReactTestRenderer.create(
-      <RatingSlider
+      <RatingRow
         label="Focus"
         value={null}
-        anchorLabel="Scattered → Locked in"
         onChange={onChange}
         onClear={onClear}
         {...props}
@@ -112,12 +112,12 @@ function touchEvent(at: Point, from: Point = at) {
   };
 }
 
-const WIDTH = 300;
-
-/** The x a finger has to be at for a position on the scale. */
-const xFor = (fraction: number) =>
-  THUMB_SIZE / 2 + fraction * (WIDTH - THUMB_SIZE);
-const xForValue = (value: number) => xFor(fractionForValue(value));
+/** The row on the 390pt phone: 16 of screen margin and 16 of card each side. */
+const WIDTH = 326;
+const PITCH = (WIDTH + CELL_GAP) / 10;
+/** The middle of a cell. */
+const xForValue = (value: number) =>
+  (value - RATING_MIN) * PITCH + (PITCH - CELL_GAP) / 2;
 
 async function layOut(tree: ReactTestRenderer.ReactTestRenderer) {
   await act(async () => {
@@ -141,7 +141,7 @@ async function gesture(
   });
   let last = start;
   for (const point of moves) {
-    // Re-read every time: a parent re-renders the slider as the value changes.
+    // Re-read every time: a parent re-renders the row as the value changes.
     const event = touchEvent(point, last);
     await act(async () => {
       track(tree).props.onResponderMove?.(event);
@@ -160,57 +160,95 @@ async function gesture(
   }
 }
 
-/** Lays the track out and taps at `x` within it. */
+/** Lays the row out and taps at `x` within it. */
 async function touchAt(tree: ReactTestRenderer.ReactTestRenderer, x: number) {
   await layOut(tree);
   await gesture(tree, [{ x }]);
 }
 
-/** Where the thumb is drawn, in points from the left of the track. */
-function thumbX(tree: ReactTestRenderer.ReactTestRenderer): number {
-  const thumb = tree.root.findAllByProps({ testID: 'rating-thumb-focus' })[0];
-  const [{ translateX }] = flatten(thumb.props.style).transform as [
-    { translateX: { __getValue(): number } },
-  ];
-  return translateX.__getValue();
-}
+/** The ten cells, left to right, as they are drawn. */
+const cells = (tree: ReactTestRenderer.ReactTestRenderer) =>
+  tree.root
+    .findAll(
+      node =>
+        typeof node.type === 'string' && node.props.testID === 'rating-cell',
+    )
+    .map(node => StyleSheet.flatten(node.props.style));
 
-describe('the value mapping', () => {
-  it('puts the floor at the left edge and the ceiling at the right', () => {
-    expect(fractionForValue(RATING_MIN)).toBe(0);
-    expect(fractionForValue(RATING_MAX)).toBe(1);
+describe('the row', () => {
+  it('is ten cells, 44 tall, 2 apart and about 31 wide', () => {
+    const { tree } = render();
+    expect(cells(tree)).toHaveLength(10);
+    const row = flatten(track(tree).props.style);
+    expect(row.gap).toBe(2);
+    expect(row.height).toBe(MIN_TOUCH_TARGET);
+    // What the card's own padding has to be for that.
+    const card = tree.root.findAllByProps({ testID: 'rating-card' })[0];
+    expect(StyleSheet.flatten(card.props.style).padding).toBeCloseTo(
+      spacing.md * (750 / 390),
+      0,
+    );
+    expect(Math.round(PITCH - CELL_GAP)).toBe(31);
   });
 
-  it('round-trips every whole number on the scale', () => {
+  it('fills the chosen cell and tints the ones below it', () => {
+    let tree!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {
+      tree = ReactTestRenderer.create(
+        <SectionProvider section="journal">
+          <RatingRow
+            label="Mood"
+            value={4}
+            onChange={jest.fn()}
+            onClear={jest.fn()}
+          />
+        </SectionProvider>,
+      );
+    });
+    const { fill } = sections.journal;
+    expect(
+      cells(tree).map(({ backgroundColor, opacity = 1 }) => [
+        backgroundColor,
+        opacity,
+      ]),
+    ).toEqual([
+      [fill, LEVEL_OPACITY],
+      [fill, LEVEL_OPACITY],
+      [fill, LEVEL_OPACITY],
+      [fill, 1],
+      ...Array(6).fill([colors.track, 1]),
+    ]);
+    expect(LEVEL_OPACITY).toBe(0.3);
+    expect(colors.track).toBe('#2C2C2E');
+  });
+
+  it('says the value above the cells, and which end is which', () => {
+    const { tree } = render({ value: 7 });
+    const words = tree.root
+      .findAll(node => (node.type as unknown) === 'Text')
+      .map(node => node.props.children);
+    expect(words).toEqual(['Focus', 'Clear', '7', 'Low', 'High']);
+    const value = tree.root.findAllByProps({ testID: 'rating-value' })[0];
+    expect(StyleSheet.flatten(value.props.style).textAlign).toBe('right');
+    expect(typography.fontSize.rating).toBe(34);
+  });
+});
+
+describe('which cell a touch is on', () => {
+  it('is the one under the finger, all the way across it', () => {
     for (let rating = RATING_MIN; rating <= RATING_MAX; rating += 1) {
-      expect(valueForFraction(fractionForValue(rating))).toBe(rating);
+      const left = (rating - RATING_MIN) * PITCH;
+      for (const x of [left + 0.1, xForValue(rating), left + PITCH - 2.1]) {
+        expect(ratingAt(x, WIDTH)).toBe(rating);
+      }
     }
   });
 
-  it('rounds a continuous position to the nearest whole number', () => {
-    // The thumb can sit anywhere; the value cannot. Half of one step either
-    // side of 5's position still reads 5.
-    const fifth = fractionForValue(5);
-    const halfStep = 0.5 / (RATING_MAX - RATING_MIN);
-    expect(valueForFraction(fifth)).toBe(5);
-    expect(valueForFraction(fifth + halfStep * 0.9)).toBe(5);
-    expect(valueForFraction(fifth - halfStep * 0.9)).toBe(5);
-    // Past the halfway mark it becomes the next number up.
-    expect(valueForFraction(fifth + halfStep * 1.1)).toBe(6);
-  });
-
-  it('never leaves the scale, whatever position it is given', () => {
-    for (const fraction of [-5, -0.0001, 1.0001, 99, Number.MAX_SAFE_INTEGER]) {
-      const value = valueForFraction(fraction);
-      expect(value).toBeGreaterThanOrEqual(RATING_MIN);
-      expect(value).toBeLessThanOrEqual(RATING_MAX);
-    }
-  });
-
-  it('only ever yields whole numbers', () => {
-    for (let i = 0; i <= 200; i += 1) {
-      expect(Number.isInteger(valueForFraction(i / 200))).toBe(true);
-    }
+  it('never leaves the scale, however far the finger goes', () => {
+    expect(ratingAt(-500, WIDTH)).toBe(RATING_MIN);
+    expect(ratingAt(0, WIDTH)).toBe(RATING_MIN);
+    expect(ratingAt(WIDTH, WIDTH)).toBe(RATING_MAX);
+    expect(ratingAt(5000, WIDTH)).toBe(RATING_MAX);
   });
 });
 
@@ -222,16 +260,11 @@ describe('unset is a real state', () => {
     expect(value.now).toBeUndefined();
   });
 
-  it('shows no thumb until there is a value', () => {
-    const unset = render({ value: null });
-    expect(
-      unset.tree.root.findAllByProps({ testID: 'rating-thumb-focus' }),
-    ).toHaveLength(0);
-
-    const set = render({ value: 4 });
-    expect(
-      set.tree.root.findAllByProps({ testID: 'rating-thumb-focus' }).length,
-    ).toBeGreaterThan(0);
+  it('lights no cell until there is a value', () => {
+    const { tree } = render({ value: null });
+    for (const cell of cells(tree)) {
+      expect(cell.backgroundColor).toBe(colors.track);
+    }
   });
 
   it('offers Clear only once there is something to clear', () => {
@@ -254,10 +287,8 @@ describe('unset is a real state', () => {
   });
 });
 
-describe('a touch on the track', () => {
-  it('sets a value from unset in ONE gesture, as a tap used to', () => {
-    // The check-in has to stay fast: setting a rating must not cost more than
-    // the single tap the old boxes needed.
+describe('a touch on the row', () => {
+  it('sets a value from unset in one tap', () => {
     const { tree, onChange } = render({ value: null });
     return touchAt(tree, 0).then(() => {
       expect(onChange).toHaveBeenCalledWith(RATING_MIN);
@@ -265,23 +296,13 @@ describe('a touch on the track', () => {
     });
   });
 
-  it('maps the far end of the track to the top of the scale', async () => {
+  it('sets the cell that was tapped', async () => {
     const { tree, onChange } = render({ value: null });
-    await touchAt(tree, 300);
+    await touchAt(tree, xForValue(RATING_MAX));
     expect(onChange).toHaveBeenCalledWith(RATING_MAX);
   });
 
-  it('reports a whole number, never the raw position', async () => {
-    const { tree, onChange } = render({ value: null });
-    // Deliberately between two steps.
-    await touchAt(tree, 147);
-    const reported = onChange.mock.calls.map(call => call[0]);
-    expect(reported.every(Number.isInteger)).toBe(true);
-  });
-
-  it('says nothing while the finger stays inside one step', async () => {
-    // This is what stops the control feeling notched AND stops it writing to
-    // the form on every frame.
+  it('says nothing while the finger stays inside one cell', async () => {
     const { tree, onChange } = render({ value: 6 });
     await layOut(tree);
     const atSix = xForValue(6);
@@ -289,7 +310,7 @@ describe('a touch on the track', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it('ignores a touch before the track has been laid out', async () => {
+  it('ignores a touch before the row has been laid out', async () => {
     // Width 0 would divide by zero and report NaN into the form.
     const { tree, onChange } = render({ value: null });
     await gesture(tree, [{ x: 10 }]);
@@ -302,46 +323,22 @@ describe('a touch on the track', () => {
   });
 });
 
-describe('where the touch lands', () => {
-  it('puts the ends of the scale where the thumb actually stops', () => {
-    expect(fractionForTouch(THUMB_SIZE / 2, WIDTH)).toBe(0);
-    expect(fractionForTouch(WIDTH - THUMB_SIZE / 2, WIDTH)).toBe(1);
-    expect(fractionForTouch(WIDTH / 2, WIDTH)).toBeCloseTo(0.5, 10);
-  });
-
-  it('answers something sane on a track narrower than its thumb', () => {
-    expect(fractionForTouch(5, THUMB_SIZE)).toBe(0);
-  });
-
-  it('keeps the thumb under the finger from one end to the other', async () => {
-    const { tree } = render({ value: 5 });
-    await layOut(tree);
-    for (const at of [40, 90, 150, 210, 260]) {
-      await gesture(tree, [{ x: 150 }, { x: 160 }, { x: at }], 'held');
-      // Magnetism may lead or lag by a point. Nothing else may.
-      expect(Math.abs(thumbX(tree) + THUMB_SIZE / 2 - at)).toBeLessThan(1);
-    }
-  });
-
-  it('lets neither the track nor the thumb take the touch', () => {
-    // React Native measures a touch from the corner of whichever view it hit.
-    // When the thumb took it, grabbing the thumb threw the value toward 1.
-    const { tree } = render({ value: 8 });
-    const host = tree.root.findAll(
-      node =>
-        typeof node.type === 'string' &&
-        node.props.accessibilityRole === 'adjustable',
-    )[0];
-    const children = host.children as Instance[];
-    expect(children).toHaveLength(2);
-    for (const child of children) {
-      expect(child.props.pointerEvents).toBe('none');
-    }
-  });
+it('lets no cell take the touch', () => {
+  // React Native measures a touch from the corner of whichever view it hit, so
+  // a cell that took it would read as the first one.
+  const { tree } = render({ value: 8 });
+  const host = tree.root.findAll(
+    node =>
+      typeof node.type === 'string' &&
+      node.props.accessibilityRole === 'adjustable',
+  )[0];
+  for (const child of host.children as Instance[]) {
+    expect(child.props.pointerEvents).toBe('none');
+  }
 });
 
 describe('a scroll is not an answer', () => {
-  it('records nothing when a scroll starts on the slider', async () => {
+  it('records nothing when a scroll starts on the row', async () => {
     for (const end of ['lift', 'stolen'] as const) {
       const { tree, onChange } = render({ value: null });
       await layOut(tree);
@@ -416,10 +413,9 @@ describe('re-rendering during a drag', () => {
     const before = track(tree).props.onResponderMove;
     act(() => {
       tree.update(
-        <RatingSlider
+        <RatingRow
           label="Focus"
           value={5}
-          anchorLabel="Scattered → Locked in"
           onChange={second}
           onClear={jest.fn()}
         />,
@@ -431,24 +427,33 @@ describe('re-rendering during a drag', () => {
     expect(second).toHaveBeenCalledWith(8);
   });
 
-  it('moves the thumb when the value changes from outside', async () => {
+  it('steps from the newest value when it changes from outside', () => {
+    const onChange = jest.fn();
     const { tree } = render({ value: 2 });
-    await layOut(tree);
     act(() => {
       tree.update(
-        <RatingSlider
+        <RatingRow
           label="Focus"
-          value={9}
-          anchorLabel="Scattered → Locked in"
-          onChange={jest.fn()}
+          value={8}
+          onChange={onChange}
           onClear={jest.fn()}
         />,
       );
     });
-    expect(thumbX(tree)).toBeCloseTo(
-      fractionForValue(9) * (WIDTH - THUMB_SIZE),
-      5,
-    );
+    act(() => {
+      track(tree).props.onAccessibilityAction({
+        nativeEvent: { actionName: 'increment' },
+      });
+    });
+    expect(onChange).toHaveBeenCalledWith(9);
+  });
+
+  it('does not tick or report again for a value it already has', async () => {
+    // A controlled parent can hand back the old value for a frame.
+    const { tree, onChange } = render({ value: null });
+    await layOut(tree);
+    await gesture(tree, [{ x: xForValue(3) }, { x: xForValue(6) }], 'held');
+    expect(onChange.mock.calls).toEqual([[6]]);
   });
 });
 
@@ -519,7 +524,7 @@ describe('not everyone can drag', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it('reads the value back, with the scale, and carries the anchor as a hint', () => {
+  it('reads the value back, with the scale, and says which way it runs', () => {
     const { tree } = render({ value: 7 });
     const node = track(tree);
     expect(node.props.accessibilityValue).toEqual({
@@ -529,19 +534,11 @@ describe('not everyone can drag', () => {
       text: `7 of ${RATING_MAX}`,
     });
     expect(node.props.accessibilityLabel).toBe('Focus');
-    expect(node.props.accessibilityHint).toBe('Scattered → Locked in');
+    expect(node.props.accessibilityHint).toBe('From low to high');
   });
 });
 
 describe('the touch target', () => {
-  it('is a full 44pt tall even though the track is a hairline', () => {
-    // Absolute, not proportional: a finger is the same size on every phone.
-    const { tree } = render({ value: 4 });
-    const style = flatten(track(tree).props.style);
-    expect(style.minHeight).toBe(MIN_TOUCH_TARGET);
-    expect(MIN_TOUCH_TARGET).toBeGreaterThanOrEqual(44);
-  });
-
   it('gives Clear a hit area past 44pt without adding a row', () => {
     const { tree } = render({ value: 4 });
     const clear = tree.root.findAll(
@@ -595,14 +592,14 @@ describe('haptic feedback', () => {
     expect(ticks[0]).toBe('prepare');
   });
 
-  it('ticks when the value crosses into a new integer', async () => {
+  it('ticks when the value changes', async () => {
     const { tree, onChange } = render({ value: null });
-    await touchAt(tree, 300);
+    await touchAt(tree, xForValue(RATING_MAX));
     expect(onChange).toHaveBeenCalledWith(RATING_MAX);
     expect(ticks).toContain('tick');
   });
 
-  it('stays silent while the finger is inside one step', async () => {
+  it('stays silent while the finger is inside one cell', async () => {
     // The tick marks a boundary going past. No boundary, no tick — which is
     // also what stops a slow drag buzzing continuously.
     const { tree } = render({ value: 6 });
@@ -615,7 +612,7 @@ describe('haptic feedback', () => {
   it('fires nothing when Reduce Motion is on', async () => {
     __setReduceMotionForTest(true);
     const { tree, onChange } = render({ value: null });
-    await touchAt(tree, 300);
+    await touchAt(tree, xForValue(RATING_MAX));
     // The value still changes — only the feedback is suppressed.
     expect(onChange).toHaveBeenCalledWith(RATING_MAX);
     expect(ticks.filter(t => t !== 'finish')).toEqual([]);
@@ -623,26 +620,26 @@ describe('haptic feedback', () => {
 
   it('still works with no haptics bridge in the build', async () => {
     // The Xcode step is manual, so "not added to the target yet" has to be a
-    // state the slider lives in rather than crashes in.
+    // state the row lives in rather than crashes in.
     delete (NativeModules as Record<string, unknown>).HapticsBridge;
     const { tree, onChange } = render({ value: null });
-    await touchAt(tree, 300);
+    await touchAt(tree, xForValue(RATING_MAX));
     expect(onChange).toHaveBeenCalledWith(RATING_MAX);
   });
 
-  it('adds NOTHING to the motion — the thumb is still continuous', async () => {
-    // The guard that matters most. Feedback was asked for; snapping was not.
-    // A position between two integers must still report the rounded value and
-    // leave the position itself alone.
-    const fifth = fractionForValue(5);
-    const halfStep = 0.5 / (RATING_MAX - RATING_MIN);
-    const offDetent = fifth + halfStep * 0.6;
-
-    expect(valueForFraction(offDetent)).toBe(5);
-    // Nothing in the mapping quantises the position itself: the fraction a
-    // touch produces is the fraction the thumb gets.
-    expect(offDetent).not.toBe(fractionForValue(5));
-    expect(offDetent).not.toBe(fractionForValue(6));
+  it('ticks once for every cell crossed, and not for the one it started on', async () => {
+    jest.spyOn(Date, 'now').mockImplementation(() => (clock += 100));
+    const { tree } = render({ value: 3 });
+    await layOut(tree);
+    await gesture(tree, [
+      { x: xForValue(3) },
+      { x: xForValue(3) + 6 },
+      { x: xForValue(4) },
+      { x: xForValue(5) },
+      { x: xForValue(6) },
+    ]);
+    expect(ticks.filter(t => t === 'tick')).toHaveLength(3);
+    jest.restoreAllMocks();
   });
 
   it('lets the engine spin down when the gesture ends', async () => {
@@ -663,188 +660,5 @@ describe('haptic feedback', () => {
     });
     expect(onChange).toHaveBeenLastCalledWith(6);
     expect(ticks.filter(t => t === 'tick')).toHaveLength(0);
-  });
-});
-
-/**
- * MAGNETISM IS A BIAS, NOT A SNAP.
- *
- * Each of these is one of the four structural properties that separate the
- * two. If any fails, the control has acquired a notch.
- */
-describe('magnetism', () => {
-  const STEPS = RATING_MAX - RATING_MIN;
-  /** Every strength that matters, including both extremes. */
-  const STRENGTHS = [0, 0.2, MAGNETISM, 0.7, 1];
-  const midpoints = Array.from(
-    { length: STEPS },
-    (_, i) =>
-      (fractionForValue(RATING_MIN + i) +
-        fractionForValue(RATING_MIN + i + 1)) /
-      2,
-  );
-
-  it('ships well under maximum, as the brief asks', () => {
-    expect(MAGNETISM).toBeGreaterThan(0);
-    expect(MAGNETISM).toBeLessThanOrEqual(0.5);
-  });
-
-  it('is exactly off at strength 0 — the old linear thumb', () => {
-    for (let i = 0; i <= 100; i += 1) {
-      expect(magnetisedFraction(i / 100, 0)).toBeCloseTo(i / 100, 10);
-    }
-  });
-
-  it('leaves a thumb resting on a value exactly on it', () => {
-    // The release animation targets fractionForValue(value); if the warp moved
-    // the detents, the thumb would settle somewhere the value is not.
-    for (const strength of STRENGTHS) {
-      for (let value = RATING_MIN; value <= RATING_MAX; value += 1) {
-        const detent = fractionForValue(value);
-        expect(magnetisedFraction(detent, strength)).toBeCloseTo(detent, 10);
-      }
-    }
-  });
-
-  it('leaves the position where the VALUE changes untouched', () => {
-    // The one property that keeps this from being snapping by stealth: the
-    // boundary between two numbers does not move, at any strength.
-    for (const strength of STRENGTHS) {
-      for (const midpoint of midpoints) {
-        expect(magnetisedFraction(midpoint, strength)).toBeCloseTo(
-          midpoint,
-          10,
-        );
-      }
-    }
-  });
-
-  it('never moves the thumb against the finger', () => {
-    // Monotonic. A snap reverses direction; that reversal IS the click.
-    for (const strength of STRENGTHS) {
-      let previous = -Infinity;
-      for (let i = 0; i <= 4000; i += 1) {
-        const next = magnetisedFraction(i / 4000, strength);
-        expect(next).toBeGreaterThanOrEqual(previous);
-        previous = next;
-      }
-    }
-  });
-
-  it('stays inside the track at every strength', () => {
-    for (const strength of STRENGTHS) {
-      for (const fraction of [-5, -0.001, 0, 0.5, 1, 1.001, 99]) {
-        const warped = magnetisedFraction(fraction, strength);
-        expect(warped).toBeGreaterThanOrEqual(0);
-        expect(warped).toBeLessThanOrEqual(1);
-      }
-    }
-  });
-
-  it('clamps a strength outside 0-1 rather than distorting the track', () => {
-    const detent = fractionForValue(5);
-    expect(magnetisedFraction(0.37, -1)).toBeCloseTo(
-      magnetisedFraction(0.37, 0),
-      10,
-    );
-    expect(magnetisedFraction(0.37, 99)).toBeCloseTo(
-      magnetisedFraction(0.37, 1),
-      10,
-    );
-    expect(magnetisedFraction(detent, 99)).toBeCloseTo(detent, 10);
-  });
-
-  it('pulls TOWARD the nearest value, never away from it', () => {
-    // The direction check. Below a midpoint the thumb is drawn back toward the
-    // lower value; above it, forward toward the higher one.
-    for (let i = 0; i < STEPS; i += 1) {
-      const low = fractionForValue(RATING_MIN + i);
-      const high = fractionForValue(RATING_MIN + i + 1);
-      const quarter = low + (high - low) * 0.25;
-      const threeQuarter = low + (high - low) * 0.75;
-
-      expect(magnetisedFraction(quarter, MAGNETISM)).toBeLessThan(quarter);
-      expect(magnetisedFraction(threeQuarter, MAGNETISM)).toBeGreaterThan(
-        threeQuarter,
-      );
-    }
-  });
-
-  it('drifts by a couple of points at most, not a whole step', () => {
-    // If the thumb could drift far it would stop tracking the finger, which is
-    // the complaint this was meant to fix rather than cause.
-    let widest = 0;
-    for (let i = 0; i <= 4000; i += 1) {
-      const fraction = i / 4000;
-      widest = Math.max(
-        widest,
-        Math.abs(magnetisedFraction(fraction, MAGNETISM) - fraction),
-      );
-    }
-    // In steps, then in points on a 300pt track.
-    expect(widest * STEPS).toBeLessThan(0.05);
-    expect(widest * 300).toBeLessThan(2);
-  });
-
-  it('gets stronger with strength, and strongest nearest the value', () => {
-    const detent = fractionForValue(5);
-    const step = 1 / STEPS;
-    const near = detent + step * 0.15;
-    const far = detent + step * 0.42;
-
-    const pullNear = near - magnetisedFraction(near, MAGNETISM);
-    const pullFar = far - magnetisedFraction(far, MAGNETISM);
-    expect(pullNear).toBeGreaterThan(pullFar);
-
-    // Monotonic in strength, too, so the tunable behaves predictably.
-    const pulls = STRENGTHS.map(s => near - magnetisedFraction(near, s));
-    for (let i = 1; i < pulls.length; i += 1) {
-      expect(pulls[i]).toBeGreaterThanOrEqual(pulls[i - 1]);
-    }
-  });
-
-  it('does NOT change which number a finger position produces', () => {
-    // The whole safety argument. Value and haptic come from the raw position,
-    // so magnetism at 0 and at 1 must read identically.
-    for (let i = 0; i <= 2000; i += 1) {
-      const fraction = i / 2000;
-      const value = valueForFraction(fraction);
-      for (const strength of STRENGTHS) {
-        // The thumb is never on the far side of a boundary from its value.
-        expect(valueForFraction(magnetisedFraction(fraction, strength))).toBe(
-          value,
-        );
-      }
-    }
-  });
-
-  it('reports the raw value while showing the eased thumb', async () => {
-    // End to end: a touch between two numbers still reports the rounded raw
-    // value, exactly as it did before magnetism existed.
-    const fifth = fractionForValue(5);
-    const offDetent = fifth + 0.6 * (0.5 / STEPS);
-    const { tree, onChange } = render({ value: null });
-    await touchAt(tree, xFor(offDetent));
-    expect(onChange).toHaveBeenLastCalledWith(5);
-  });
-
-  it('keeps the haptic firing at the same crossings', async () => {
-    // The tick hangs off the raw value changing, so magnetism cannot move it.
-    (NativeModules as Record<string, unknown>).HapticsBridge = {
-      prepare: () => {},
-      selectionChanged: () => {},
-      finish: () => {},
-    };
-    __setReduceMotionForTest(false);
-    try {
-      const { tree, onChange } = render({ value: null });
-      // Just past the 5/6 boundary: the value must be 6, warp or no warp.
-      const boundary = midpoints[4];
-      await touchAt(tree, xFor(boundary + 0.001));
-      expect(onChange).toHaveBeenLastCalledWith(6);
-    } finally {
-      delete (NativeModules as Record<string, unknown>).HapticsBridge;
-      __resetHapticsForTest();
-    }
   });
 });

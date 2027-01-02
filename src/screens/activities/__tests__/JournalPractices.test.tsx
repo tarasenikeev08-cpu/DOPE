@@ -87,25 +87,25 @@ describe('practices on the Journal screen', () => {
   }
 
   /**
-   * Drives a rating slider through its accessibility actions.
+   * Drives a rating row through its accessibility actions.
    *
-   * Ratings are a continuous slider, so there is no "Focus 4" button. This is
+   * Ratings are a row of cells, so there is no "Focus 4" button. This is
    * the screen-reader path, which is the only one available without a real
    * gesture — and the one that has to keep working for anyone who cannot drag.
    */
   async function setRating(root: Instance, label: string, target: number) {
     for (let step = 0; step < target; step += 1) {
-      const slider = root.findAll(
+      const row = root.findAll(
         node =>
           node.props?.accessibilityRole === 'adjustable' &&
           node.props?.accessibilityLabel === label,
         { deep: true },
       )[0];
-      if (!slider) {
+      if (!row) {
         throw new Error(`No adjustable labelled "${label}"`);
       }
       await ReactTestRenderer.act(async () => {
-        slider.props.onAccessibilityAction({
+        row.props.onAccessibilityAction({
           nativeEvent: { actionName: 'increment' },
         });
       });

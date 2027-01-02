@@ -52,8 +52,8 @@ type HapticsNativeModule = {
 /**
  * The shortest gap between two ticks.
  *
- * A drag reports at the display's refresh rate, and the rating slider's ten
- * steps sit about 30pt apart on a 300pt track — so a quick flick across the
+ * A drag reports at the display's refresh rate, and the journal's ten rating
+ * cells are about 31pt wide — so a quick flick across the
  * whole thing crosses nine of them in well under a second. Unthrottled that is
  * a buzz rather than nine ticks, and the Taptic Engine starts dropping and
  * overlapping them anyway.
@@ -88,7 +88,7 @@ export function isHapticsSupported(): boolean {
  * One selection ticker per gesture.
  *
  * Holding the throttle per instance rather than in a module-level variable
- * means two sliders dragged in sequence do not silence each other's first
+ * means two ratings dragged in sequence do not silence each other's first
  * tick, and nothing leaks between tests.
  */
 export type SelectionTicker = {

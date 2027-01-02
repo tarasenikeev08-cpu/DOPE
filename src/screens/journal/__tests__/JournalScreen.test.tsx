@@ -26,7 +26,7 @@ import { createTestDataLayer } from '../../../data/testing/createTestDataLayer';
 import type { TestDataLayer } from '../../../data/testing/createTestDataLayer';
 import { toLocalDate } from '../../../data/time/localDay';
 import { JournalScreen } from '../JournalScreen';
-import { RATING_MAX } from '../components/RatingSlider';
+import { RATING_MAX } from '../components/RatingRow';
 
 const Stack = createNativeStackNavigator();
 const METRICS = {
@@ -56,8 +56,8 @@ function pressableByLabel(root: Instance, label: string): Instance {
   return matches[0];
 }
 
-/** Finds a rating slider by its accessible label. */
-function sliderByLabel(root: Instance, label: string): Instance {
+/** Finds a rating row by its accessible label. */
+function ratingByLabel(root: Instance, label: string): Instance {
   const matches = root.findAll(
     node =>
       node.props?.accessibilityRole === 'adjustable' &&
@@ -121,14 +121,14 @@ describe('JournalScreen (wired to the real persistence layer)', () => {
   }
 
   /**
-   * Drives a rating slider to an exact value through its accessibility actions.
+   * Drives a rating row to an exact value through its accessibility actions.
    *
-   * Ratings are a continuous slider, so there is no "Mood 4" button to press.
+   * Ratings are a row of cells, so there is no "Mood 4" button to press.
    * Incrementing and decrementing is the screen-reader path and the only one
    * available without a real gesture, so these tests exercise it — which also
    * means every one of them is proof the control works without dragging.
    *
-   * Steps from wherever the slider currently is, including from unset, where
+   * Steps from wherever the row currently is, including from unset, where
    * the first action lands on the floor of the scale.
    */
   async function setRating(root: Instance, label: string, target: number) {
@@ -139,9 +139,9 @@ describe('JournalScreen (wired to the real persistence layer)', () => {
       }
       const action =
         current === null || current < target ? 'increment' : 'decrement';
-      const slider = sliderByLabel(root, label);
+      const row = ratingByLabel(root, label);
       await ReactTestRenderer.act(async () => {
-        slider.props.onAccessibilityAction({
+        row.props.onAccessibilityAction({
           nativeEvent: { actionName: action },
         });
       });
@@ -154,9 +154,9 @@ describe('JournalScreen (wired to the real persistence layer)', () => {
     await press(root, `Clear ${label.toLowerCase()} rating`);
   }
 
-  /** What the slider reports to a screen reader right now. */
+  /** What the row reports to a screen reader right now. */
   function ratingValue(root: Instance, label: string): number | null {
-    const value = sliderByLabel(root, label).props.accessibilityValue;
+    const value = ratingByLabel(root, label).props.accessibilityValue;
     return typeof value?.now === 'number' ? value.now : null;
   }
 
@@ -241,12 +241,12 @@ describe('JournalScreen (wired to the real persistence layer)', () => {
     expect(text).not.toContain('Not checked in yet');
     expect(text).toContain('Saved');
 
-    // The sliders report the stored values, and the one the user never
+    // The rows report the stored values, and the one the user never
     // answered stays unset rather than resting on a default.
     expect(ratingValue(root, 'Mood')).toBe(2);
     expect(ratingValue(root, 'Focus')).toBe(5);
     expect(ratingValue(root, 'Urges')).toBeNull();
-    expect(sliderByLabel(root, 'Urges').props.accessibilityValue.text).toBe(
+    expect(ratingByLabel(root, 'Urges').props.accessibilityValue.text).toBe(
       'Not rated',
     );
     expect(pressableByLabel(root, 'Boredom').props.accessibilityState).toEqual(
@@ -277,7 +277,7 @@ describe('JournalScreen (wired to the real persistence layer)', () => {
     await harness.data.journal.upsert({ mood: 3, focusRating: 4 });
 
     const root = await mount();
-    // A slider has no chosen box to tap twice, so clearing is explicit. It
+    // Tapping a chosen cell again does nothing, so clearing is explicit. It
     // appears only once there is a value to clear.
     expect(ratingValue(root, 'Mood')).toBe(3);
     await clearRating(root, 'Mood');
@@ -358,7 +358,7 @@ describe('JournalScreen (wired to the real persistence layer)', () => {
     // than coming back as "Not rated".
     expect(ratingValue(remounted, 'Urges')).toBe(1);
     expect(
-      sliderByLabel(remounted, 'Urges').props.accessibilityValue.text,
+      ratingByLabel(remounted, 'Urges').props.accessibilityValue.text,
     ).toBe('1 of 10');
     expect((await harness.data.journal.getToday())?.urgeIntensity).toBe(1);
   });
@@ -436,7 +436,7 @@ describe('JournalScreen (wired to the real persistence layer)', () => {
   it('keeps every change when two arrive before a render', async () => {
     const root = await mount();
     await press(root, 'Add a note');
-    const mood = sliderByLabel(root, 'Mood');
+    const mood = ratingByLabel(root, 'Mood');
     const note = root.findByType(TextInput);
     await ReactTestRenderer.act(async () => {
       mood.props.onAccessibilityAction({

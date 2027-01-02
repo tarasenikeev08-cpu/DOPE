@@ -67,6 +67,7 @@ export function DictationControl({
         <View style={styles.actions}>
           <Button
             label="Keep"
+            variant="ghost"
             onPress={onFinish}
             disabled={!isLive}
             accessibilityLabel="Stop dictating and keep the text"

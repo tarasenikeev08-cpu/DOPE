@@ -18,7 +18,7 @@ hand. The app runs without them.
 
 | Feature | Steps |
 |---|---|
-| Slider haptics | `ios/DOPE/SLIDER_FEEL_SETUP.md` |
+| Rating haptics | `ios/DOPE/RATING_HAPTICS_SETUP.md` |
 | Dictation | `ios/DOPE/DICTATION_SETUP.md` |
 | Home-screen widget | `ios/DOPEWidget/README.md` |
 

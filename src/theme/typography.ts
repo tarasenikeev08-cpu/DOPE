@@ -30,6 +30,8 @@ export const fontSize = {
   // ── Numerals: the large half of the pairing ─────────────────────────────
   numeralLg: 44,
   numeralMd: 32,
+  /** A rating, above its row of cells. */
+  rating: 34,
   numeralSm: 24,
   /** The unit or "of 4" beside a numeral. */
   unit: 14,

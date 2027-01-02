@@ -20,10 +20,9 @@
  * SKIPPABLE: nothing is written until Save is tapped, a day may legitimately
  * have no entry, and an existing entry can be deleted outright.
  *
- * LAYOUT: sizes as % of 390x844 via wp()/hp(). Three ratings one pitch apart,
- * then the triggers, then Save, all margin to margin; the practices follow
- * below as a section of their own. The note is one quiet row until it is
- * wanted.
+ * LAYOUT: sizes as % of 390x844 via wp()/hp(). Three ratings, the triggers and
+ * the note, each in a card of its own, then Save; the practices follow below as
+ * a section of their own. The note is one quiet row until it is wanted.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -40,8 +39,8 @@ import { useDayFocusEffect } from '../../utils/useDayFocusEffect';
 import { Screen, ScreenScroll } from '../../components/layout/Screen';
 import { ScreenHeader } from '../../components/layout/ScreenHeader';
 import { Button } from '../../components/Button';
+import { Card } from '../../components/Card';
 import { Eyebrow } from '../../components/Eyebrow';
-import { TextAction } from '../../components/TextAction';
 import { useDataLayer } from '../../data/DataProvider';
 import { useFocusScoreSync } from '../../scoring/FocusScoreSync';
 import { Routes } from '../../navigation/routes';
@@ -62,7 +61,7 @@ import {
   formatLocalDateBrief,
   formatLocalDateLabel,
 } from '../../utils/formatDate';
-import { RatingSlider } from './components/RatingSlider';
+import { RatingRow } from './components/RatingRow';
 import { TriggerTags } from './components/TriggerTags';
 import {
   appendToNote,
@@ -279,7 +278,7 @@ export function JournalScreen() {
   const isLocked = status !== 'ready' || busy;
 
   return (
-    <Screen section="journal" edges={['top', 'left', 'right']} wide>
+    <Screen section="journal" edges={['top', 'left', 'right']}>
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -315,50 +314,44 @@ export function JournalScreen() {
             }
           />
 
-          <View style={styles.ratings}>
-            <RatingSlider
+          <View style={styles.cards}>
+            <RatingRow
               label="Focus"
               value={form.focusRating}
-              anchorLabel="Scattered → Locked in"
               onChange={rating => patchForm({ focusRating: rating })}
               onClear={() => patchForm({ focusRating: null })}
               onDragActiveChange={holdPageStill}
               disabled={isLocked}
             />
-            <RatingSlider
+            <RatingRow
               label="Urges"
               value={form.urgeIntensity}
-              // 1 is none: the slider has no zero, so the floor has to say so.
-              anchorLabel="None → Constant"
               onChange={rating => patchForm({ urgeIntensity: rating })}
               onClear={() => patchForm({ urgeIntensity: null })}
               onDragActiveChange={holdPageStill}
               disabled={isLocked}
             />
-            <RatingSlider
+            <RatingRow
               label="Mood"
               value={form.mood}
-              anchorLabel="Low → High"
               onChange={rating => patchForm({ mood: rating })}
               onClear={() => patchForm({ mood: null })}
               onDragActiveChange={holdPageStill}
               disabled={isLocked}
             />
-          </View>
 
-          <View style={styles.triggers}>
-            <TriggerTags
-              label="Triggers"
-              options={TRIGGER_OPTIONS}
-              selected={form.triggers}
-              onToggle={tag => patchForm(toggleTrigger(form, tag))}
-              disabled={isLocked}
-            />
-          </View>
+            <Card style={styles.card}>
+              <TriggerTags
+                label="Triggers"
+                options={TRIGGER_OPTIONS}
+                selected={form.triggers}
+                onToggle={tag => patchForm(toggleTrigger(form, tag))}
+                disabled={isLocked}
+              />
+            </Card>
 
-          <View style={[styles.note, showsNote && styles.noteOpen]}>
             {showsNote ? (
-              <>
+              <Card style={[styles.card, styles.note]}>
                 <Eyebrow>Note</Eyebrow>
                 <TextInput
                   value={form.note}
@@ -398,14 +391,15 @@ export function JournalScreen() {
                     what you said was left out.
                   </Text>
                 ) : null}
-              </>
+              </Card>
             ) : (
-              <TextAction
+              <Card
                 onPress={() => setNoteOpened(true)}
                 accessibilityLabel="Add a note"
+                style={[styles.card, styles.noteClosed]}
               >
-                Add a note
-              </TextAction>
+                <Eyebrow>Add a note</Eyebrow>
+              </Card>
             )}
           </View>
 
@@ -501,21 +495,19 @@ const styles = StyleSheet.create({
   statusError: {
     color: colors.danger,
   },
-  /** The rows bring their own 44pt of touch, so this is the pitch's slack. */
-  ratings: {
+  cards: {
     marginTop: hp(spacing.md),
-    gap: hp(spacing.lg),
+    gap: wp(spacing.tile),
   },
-  triggers: {
-    marginTop: hp(spacing.lg),
+  card: {
+    padding: wp(spacing.md),
   },
   note: {
-    marginTop: hp(spacing.sm),
     gap: hp(spacing.sm),
   },
-  /** As far from the triggers as they are from the sliders. */
-  noteOpen: {
-    marginTop: hp(spacing.xl),
+  noteClosed: {
+    minHeight: touchHeight(56),
+    justifyContent: 'center',
   },
   noteLimit: {
     color: colors.textMuted,
@@ -534,7 +526,7 @@ const styles = StyleSheet.create({
     fontSize: wp(typography.fontSize.label),
   },
   actions: {
-    marginTop: hp(spacing.md),
+    marginTop: hp(spacing.lg),
     gap: hp(spacing.xs),
   },
   save: {

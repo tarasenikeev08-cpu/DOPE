@@ -79,6 +79,7 @@ export function ActivityCard({
           {onAdopt ? (
             <Button
               label={adoptLabel}
+              variant="ghost"
               onPress={onAdopt}
               disabled={disabled}
               accessibilityLabel={`${adoptLabel} ${activity.name}`}

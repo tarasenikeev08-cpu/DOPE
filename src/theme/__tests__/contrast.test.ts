@@ -59,8 +59,8 @@ const SURFACES: [string, string][] = [
   ]),
 ];
 
-/** Journal and Sound lose their tints in the next two parts of this pass. */
-const LEFT_TINTED: SectionName[] = ['routine', 'journal', 'sound'];
+/** Sound loses its tint in the next part of this pass. */
+const LEFT_TINTED: SectionName[] = ['routine', 'sound'];
 
 /** The pairs that fall short, by name, so a failure says which. */
 function failures(

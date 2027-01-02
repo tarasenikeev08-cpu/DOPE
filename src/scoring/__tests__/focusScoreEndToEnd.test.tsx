@@ -156,14 +156,14 @@ function pressableByLabel(root: Instance, label: string): Instance {
 }
 
 /**
- * Finds a rating slider by its accessible label.
+ * Finds a rating row by its accessible label.
  *
- * Ratings are a continuous slider now, so there is no "Focus 5" button to
- * press. This drives the slider the way a VoiceOver user does — through its
+ * Ratings are a row of cells now, so there is no "Focus 5" button to
+ * press. This drives the row the way a VoiceOver user does — through its
  * increment action — which means the end-to-end test also proves the
  * accessible path works, not just the drag.
  */
-function sliderByLabel(root: Instance, label: string): Instance {
+function ratingByLabel(root: Instance, label: string): Instance {
   const matches = root.findAll(
     node =>
       node.props?.accessibilityRole === 'adjustable' &&
@@ -184,9 +184,9 @@ async function incrementTo(
   target: number,
 ): Promise<void> {
   for (let step = 0; step < target; step += 1) {
-    const slider = sliderByLabel(root, label);
+    const row = ratingByLabel(root, label);
     await ReactTestRenderer.act(async () => {
-      slider.props.onAccessibilityAction({
+      row.props.onAccessibilityAction({
         nativeEvent: { actionName: 'increment' },
       });
     });

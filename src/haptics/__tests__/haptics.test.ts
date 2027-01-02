@@ -4,7 +4,7 @@
  * Haptics cannot be observed in Jest or in the simulator, so what is tested
  * here is the decision — whether a tick is asked for — against a fake native
  * module. Whether the Taptic Engine then produces anything is iOS's call and
- * a real device's business; see ios/DOPE/SLIDER_FEEL_SETUP.md.
+ * a real device's business; see ios/DOPE/RATING_HAPTICS_SETUP.md.
  */
 import { NativeModules, Platform } from 'react-native';
 

@@ -68,11 +68,10 @@ export const sections: Record<SectionName, SectionTokens> = {
     ink: palette.rose,
     fill: palette.rose,
     high: '#FFE4E6',
+    ...NEUTRAL,
+    // A chosen trigger. The one place a hue sits behind anything, under an
+    // outline of the same hue.
     tint: '#38191F',
-    control: '#130D0F',
-    card: '#130D0F',
-    cardPressed: '#211719',
-    line: '#2E2125',
   },
   sound: {
     ink: palette.cyan,
@@ -90,5 +89,7 @@ export const sections: Record<SectionName, SectionTokens> = {
     fill: palette.grey200,
     high: palette.grey50,
     ...NEUTRAL,
+    // Setup screens put their pills straight on black.
+    control: palette.surface,
   },
 };

@@ -22,7 +22,7 @@ import {
 import {
   RATING_MAX,
   RATING_MIN,
-} from '../../screens/journal/components/RatingSlider';
+} from '../../screens/journal/components/RatingRow';
 
 const MINUTE = 60_000;
 
@@ -819,7 +819,7 @@ describe('a wider scale does not give self-report more say', () => {
   });
 
   it('agrees with the scale the Journal screen actually offers', () => {
-    // The engine's bounds and the slider's are two declarations of one fact.
+    // The engine's bounds and the rating row's are two declarations of one fact.
     // If they drift, every sub-score is quietly wrong.
     expect([RATING_FLOOR, RATING_CEILING]).toEqual([RATING_MIN, RATING_MAX]);
   });

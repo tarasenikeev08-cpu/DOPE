@@ -1,4 +1,4 @@
-# Rating slider feel — haptics setup, magnetism tuning, and how to verify
+# Rating haptics — setup, and how to verify
 
 Two files to add to the **DOPE app target**. No new dependency, **no pod**, no
 new target, no capability, no Info.plist key. Shorter than the dictation setup.
@@ -62,9 +62,9 @@ runtime; nothing needs registering.
 ### If you skip this step
 
 The app still works. `NativeModules.HapticsBridge` is simply absent, every
-call becomes a no-op, and the slider behaves exactly as it did before —
-continuous, silent, and fully functional. A test covers that path. Feedback is
-a refinement; its absence is not a broken build.
+call becomes a no-op, and the rating rows work exactly the same in silence. A
+test covers that path. Feedback is a refinement; its absence is not a broken
+build.
 
 ---
 
@@ -100,48 +100,18 @@ checking a haptic.
 
 | Check | What you should feel |
 |---|---|
-| **Slow drag** | Drag a rating slowly from 1 to 10. Ten distinct light ticks, one as each number appears. The tick should land with the number change, not after it. |
-| **Still continuous** | The thumb must follow your finger with no catching. It is eased gently toward whole numbers (see *Tuning the magnetism*), so expect a slight lingering on each value — but never a jump, a click, or a sense that it is resisting you. |
-| **Magnetism** | Try to land on a specific number. It should feel easier than a purely linear thumb without feeling like the thumb is doing it for you. If it clicks into place, turn `MAGNETISM` down. |
-| **Tap and scroll** | Tap anywhere on a track: it goes to that number. Swipe up starting on a track: the page scrolls and **no rating changes**. |
-| **Inside one step** | Wiggle your finger within one number without crossing. Silence. |
-| **Fast flick** | Flick across the whole track. A few ticks, not a buzz or a smear. Throttled to one per 40ms. |
-| **Reduce Motion** | Settings ▸ Accessibility ▸ Motion ▸ **Reduce Motion** on. Drag again: **no ticks at all**, and the slider still works normally. Turn it off and the ticks come back **without relaunching** — it follows the system event live. |
+| **Slow drag** | Put a finger on a rating's first cell and drag slowly to the last. One light tick as each new cell fills, landing with the change and not after it. |
+| **Tap and scroll** | Tap any cell: the row fills to it, with one tick. Swipe up starting on a row: the page scrolls and **no rating changes**. |
+| **Inside one cell** | Wiggle your finger within one cell without crossing. Silence. |
+| **Fast flick** | Flick across the whole row. A few ticks, not a buzz or a smear. Throttled to one per 40ms. |
+| **Reduce Motion** | Settings ▸ Accessibility ▸ Motion ▸ **Reduce Motion** on. Drag again: **no ticks at all**, and the row still works normally. Turn it off and the ticks come back **without relaunching** — it follows the system event live. |
 | **System Haptics off** | Settings ▸ Sounds & Haptics ▸ System Haptics off. No ticks. |
 | **VoiceOver** | Turn VoiceOver on, focus a rating, swipe up and down. The value changes and is read aloud. **No tick from us** — VoiceOver makes its own feedback and doubling it would be noise. |
 
 ---
 
-## Tuning the magnetism
-
-The thumb is eased toward whole numbers so a number is easier to land on. The
-strength is **one constant**, and nothing else needs touching:
-
-```
-src/screens/journal/components/RatingSlider.tsx  →  export const MAGNETISM
-```
-
-| Value | How it feels |
-|---|---|
-| `0` | Off — a purely linear thumb. |
-| **`0.3`** | **Shipped default.** 0.70x finger speed on a value, 1.15x between; 0.96pt of drift at most on a 300pt track. Barely-visible lingering. |
-| `0.45` | 0.55x and 1.44pt. The next stop up if `0.3` does not help enough. |
-| `0.7` | 4.5x velocity ratio, 2.25pt drift. Starts to read as sticky. |
-| `1` | The thumb stops dead on each value. A notched feel — do not ship. |
-
-Change it, save, and shake the device to reload — this is JavaScript, so there
-is **no Xcode rebuild** for a tuning pass. Err downward: the brief is to be too
-subtle rather than too strong.
-
-**It cannot change which number you get.** The displayed value and the haptic
-tick are both read from the raw finger position, never the eased one, so
-`MAGNETISM` moves the thumb and nothing else. Tests hold that at every
-strength, including `1`.
-
-### What a simulator *can* still tell you
+## What a simulator *can* still tell you
 
 Everything except the sensation. The logic that decides whether to ask for a
-tick is covered by tests, and on the simulator you can still confirm the
-numbers change correctly, the thumb stays smooth, and nothing crashes with or
-without the module added. **Magnetism is visual, so a simulator shows it
-honestly** — only the haptic needs the device.
+tick is covered by tests, and on the simulator you can still confirm that the
+cells fill correctly and nothing crashes with or without the module added.

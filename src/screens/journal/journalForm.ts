@@ -6,7 +6,7 @@
  */
 import type { JournalEntry, JournalEntryInput } from '../../data/models';
 import type { LocalDate } from '../../data/time/localDay';
-import { RATING_MAX, RATING_MIN } from './components/RatingSlider';
+import { RATING_MAX, RATING_MIN } from './components/RatingRow';
 import { formatClockTime } from '../../utils/formatTime';
 
 export type JournalForm = {
@@ -120,15 +120,13 @@ export function toggleTrigger(form: JournalForm, tag: string): JournalForm {
 /**
  * Clamps a rating to the stored scale and rounds it to a whole number.
  *
- * The slider reports integers already, so this is a boundary guard rather than
+ * The rating row reports integers already, so this is a boundary guard rather than
  * a conversion: anything reaching the form from outside it — a restored entry
  * written by an older build, a value nudged by an accessibility action — ends
  * up as a whole number inside the bounds or as null, never as a fraction the
  * repository would reject.
  *
- * `setRating` used to live here and meant "tapping the chosen box again clears
- * it". A slider has no box to tap twice, so clearing is now an explicit
- * control on the label row and the form just takes null.
+ * Clearing is an explicit control on the label row, and the form takes null.
  */
 export function normaliseRating(value: number | null): number | null {
   if (value === null || !Number.isFinite(value)) {

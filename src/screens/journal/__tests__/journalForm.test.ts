@@ -124,7 +124,7 @@ describe('toggleTrigger', () => {
 
 describe('normaliseRating', () => {
   // `setRating` lived here and meant "tapping the chosen box again clears it".
-  // There is no box to tap twice on a slider; clearing is its own control and
+  // Tapping a chosen cell again does nothing; clearing is its own control and
   // the form simply takes null. What is left is a boundary guard.
 
   it('passes a whole number inside the scale straight through', () => {
