@@ -17,11 +17,16 @@ import type {
   RoutineCompletion,
 } from '../../data/models';
 import { addLocalDays } from '../../data/time/localDay';
-import { isSettling, settlingRange } from '../../scoring/settling';
 import {
   BLOCKING_PHASE,
   type BlockingPhase,
 } from '../../features/blocking/blockingStatus';
+import {
+  calibrationState,
+  daysBehind,
+  type CalibrationState,
+} from '../../utils/calibration';
+import { MIN_TREND_DAYS } from '../statistics/statisticsViewModel';
 import { dayNudge, routineAhead, type Nudge } from '../../utils/dayNudge';
 import {
   formatLocalDateBrief,
@@ -37,28 +42,15 @@ import {
 // ── Shapes the screen renders ───────────────────────────────────────────────
 
 export type HomeFocusScore = {
-  /** null until a score has been computed. */
+  /** Which of the gauge's three states this is. See utils/calibration.ts. */
+  state: CalibrationState;
+  /** null exactly when `state` is 'none'. */
   score: number | null;
-  /**
-   * The latest score is still hedged by the engine's warm-up, so it is pulled
-   * toward 50 and understates the inputs. The gauge shows a range instead of a
-   * number, which a caption alone would not make plain.
-   */
-  isWarmingUp: boolean;
-  /** Days of data behind the latest score; null when the engine did not say. */
-  daysOfData: number | null;
-  /** The band the score could settle in. null once settled. See settling.ts. */
-  scoreRange: { low: number; high: number } | null;
-  /**
-   * The last range there was, on the one day it closes into a number; null on
-   * every other day. The gauge plays the collapse from here.
-   */
-  settledFrom: { low: number; high: number } | null;
-  /**
-   * One short line in the arc's opening: which day the number is from when it
-   * is not today's, or how much data a settling one rests on. null when the
-   * number and its word already say everything.
-   */
+  /** Days of data behind it, for the calibration pill. */
+  daysOfData: number;
+  /** Calibration ended today. The gauge goes from grey to its accent once. */
+  justSettled: boolean;
+  /** Which day the number is from, when that is not today. */
   note: string | null;
   /** All of the above in words, for a screen reader. */
   spoken: string;
@@ -98,10 +90,11 @@ export type HomeViewModel = {
   focus: HomeFocusScore;
   blocker: HomeBlockerStatus;
   routine: HomeRoutineProgress;
-  /** Ready to show: '32 min', 'None yet today'. */
-  focusTime: string;
-  /** 'Logged' or 'Not yet today'. */
-  checkIn: string;
+  /** '32 min', or null when there is none yet and the tile asks for some. */
+  focusTime: string | null;
+  hasCheckIn: boolean;
+  /** Enough scored days for a trend. Without it there is nothing to show. */
+  hasTrends: boolean;
   /** What is left of today. */
   nudge: Nudge;
 };
@@ -112,6 +105,8 @@ export type HomeDataInput = {
   nowMinute: number;
   /** Recent scores. Only the last two are used. */
   scoreSeries: FocusScoreRecord[];
+  /** Days with a reading, over the longest range This week can show. */
+  scoredDays: number;
   /** Blocks scheduled for today, weekday mask already applied. */
   blocks: RoutineBlock[];
   /** Whether there are any blocks at all, on any day. */
@@ -132,66 +127,45 @@ function deriveFocusScore(
   );
   const latest = scored.length ? scored[scored.length - 1] : null;
   const previous = scored.length > 1 ? scored[scored.length - 2] : null;
+  const state = calibrationState(latest);
 
-  if (!latest) {
+  if (!latest || state === 'none') {
     return {
+      state: 'none',
       score: null,
-      isWarmingUp: false,
-      daysOfData: null,
-      scoreRange: null,
-      settledFrom: null,
+      daysOfData: 0,
+      justSettled: false,
       note: null,
-      spoken: 'Focus score not calculated yet.',
+      spoken: 'No focus score yet.',
     };
   }
 
-  const isWarmingUp = isSettling(latest);
-  const daysOfData = latest.breakdown.daysOfData ?? null;
-  const scoreRange = settlingRange(latest);
-  // Real ends, from the previous scored day's own warm-up arithmetic. Only for
-  // today's score: tomorrow morning still shows it, and has already seen it.
-  const settledFrom =
-    previous &&
-    latest.localDate === today &&
-    !isWarmingUp &&
-    isSettling(previous)
-      ? settlingRange(previous) ?? { low: previous.score, high: previous.score }
-      : null;
-
   // Nothing scored yet today, so the number is an earlier day's. It says which,
   // rather than letting it pass for this morning's.
-  const from =
+  const note =
     latest.localDate === today
       ? null
       : latest.localDate === addLocalDays(today, -1)
       ? 'From yesterday'
       : `From ${formatLocalDateShort(latest.localDate)}`;
-  // How much data it rests on. Never framed as a task with a percentage.
-  const basis = !isWarmingUp
-    ? null
-    : !daysOfData
-    ? 'Early days'
-    : `${daysOfData} ${daysOfData === 1 ? 'day' : 'days'} of data`;
-
-  const reading =
-    !isWarmingUp || !scoreRange || scoreRange.low === scoreRange.high
-      ? `Focus score ${isWarmingUp ? 'settling,' : 'holding at'} ${
-          latest.score
-        } out of 100`
-      : `Focus score settling, between ${scoreRange.low} and ${scoreRange.high} out of 100`;
 
   return {
+    state,
     score: latest.score,
-    isWarmingUp,
-    daysOfData,
-    scoreRange,
-    settledFrom,
-    note: from ?? basis,
+    daysOfData: daysBehind(latest),
+    // Only for today's score: tomorrow morning still shows it, and has already
+    // seen it happen.
+    justSettled:
+      state === 'settled' &&
+      latest.localDate === today &&
+      previous !== null &&
+      calibrationState(previous) !== 'settled',
+    note,
     spoken: [
-      reading,
-      from,
-      basis,
-      isWarmingUp ? 'Reads as one number after about a week' : null,
+      `Focus score ${state === 'settled' ? 'holding at' : 'so far,'} ${
+        latest.score
+      } out of 100`,
+      note,
     ]
       .filter(Boolean)
       .map(sentence => `${sentence}.`)
@@ -244,15 +218,15 @@ export function deriveHomeViewModel(input: HomeDataInput): HomeViewModel {
       total: segments.length,
       segments,
     },
-    focusTime:
-      focusMinutes > 0 ? formatDurationMinutes(focusMinutes) : 'None yet today',
-    checkIn: hasCheckIn ? 'Logged' : 'Not yet today',
+    focusTime: focusMinutes > 0 ? formatDurationMinutes(focusMinutes) : null,
+    hasCheckIn,
+    hasTrends: input.scoredDays >= MIN_TREND_DAYS,
     nudge: dayNudge({
       hasRoutine,
       scheduledToday: blocks.length,
       ahead: routineAhead(blocks, new Set(recorded.keys()), nowMinute),
       hasCheckIn,
-      isScoreSettling: focus.score === null || focus.isWarmingUp,
+      isScoreSettling: focus.state !== 'settled',
     }),
   };
 }

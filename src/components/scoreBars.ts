@@ -2,9 +2,9 @@
  * How bright a bar is.
  *
  * Height carries the value and brightness repeats it, so the best day is the
- * one that stands out before anything is read. The dimmest bar stops at 66%
- * because fuchsia at 65% drops under 3:1 on Home's card, and a bar nobody can
- * see is not a low score, it is a missing one.
+ * one that stands out before anything is read. The dimmest bar stops at 66%,
+ * which keeps the darkest grey in use over 3:1 on black: a bar nobody can see is
+ * not a low score, it is a missing one.
  */
 export const DIMMEST_BAR = 0.66;
 

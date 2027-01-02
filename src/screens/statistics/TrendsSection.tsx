@@ -2,8 +2,9 @@
  * This week — everything that was the Statistics tab, now the lower half of
  * Home.
  *
- * It is a SECTION, not a screen: no Screen wrapper, no ScrollView of its own,
- * and no flex gap. Home owns all three.
+ * It is a SECTION, not a screen: no Screen wrapper and no ScrollView of its
+ * own. Home owns both, and leaves the whole section out until there are at least
+ * MIN_TREND_DAYS scored days.
  *
  * One number and what it is, the days it came from, then three facts in three
  * equal cards. The trigger list underneath is what the TOP TRIGGER card is the
@@ -24,6 +25,7 @@ import { RangeSelector } from './components/RangeSelector';
 import { TriggerBreakdown } from './components/TriggerBreakdown';
 import {
   DEFAULT_RANGE_DAYS,
+  MIN_TREND_DAYS,
   RANGE_OPTIONS,
   type StatsRangeDays,
 } from './statisticsViewModel';
@@ -72,16 +74,17 @@ export function TrendsSection() {
               value={model.focus.headline}
               label={model.focus.headlineLabel}
               size="lg"
-              // Steel is the state's own colour, as it is on the arc.
-              color={model.focus.isSettling ? colors.settlingText : undefined}
             />
             <Text style={styles.detail}>{model.focus.detail}</Text>
           </View>
 
-          <FocusTrendChart
-            slots={model.focus.slots}
-            average={model.focus.average}
-          />
+          {/* Fewer than two bars is a row of gaps, not a chart. */}
+          {model.focus.scoredCount >= MIN_TREND_DAYS ? (
+            <FocusTrendChart
+              slots={model.focus.slots}
+              average={model.focus.average}
+            />
+          ) : null}
 
           <View style={styles.facts}>
             <Fact label="Time reclaimed" {...model.reclaimed} />

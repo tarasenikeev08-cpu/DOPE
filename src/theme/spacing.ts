@@ -2,7 +2,7 @@
  * DOPE — Spacing scale, on an 8-point grid.
  *
  * `xs` is the one half step, for two lines of text that belong together.
- * `card` is the one deliberate exception: card padding is 20.
+ * `tile` and `card` are the two deliberate exceptions, 12 and 20.
  *
  * For layout that should track the screen, pass a token through `wp()`/`hp()`
  * from `src/utils/proportions.ts` rather than writing a number.
@@ -15,9 +15,11 @@ export const spacing = {
   lg: 24,
   xl: 32,
   xxl: 48,
+  /** Between tiles in a grid. */
+  tile: 12,
   /** Card padding. */
   card: 20,
-  /** Each side of a tab screen: a tenth of the width. */
+  /** Each side of the Routine screen: a tenth of the width. */
   margin: 40,
 } as const;
 

@@ -59,6 +59,9 @@ const SURFACES: [string, string][] = [
   ]),
 ];
 
+/** Journal and Sound lose their tints in the next two parts of this pass. */
+const LEFT_TINTED: SectionName[] = ['routine', 'journal', 'sound'];
+
 /** The pairs that fall short, by name, so a failure says which. */
 function failures(
   inks: [string, string][],
@@ -76,11 +79,14 @@ function failures(
   );
 }
 
-/** A section's tint: behind the active tab's label and a chosen trigger's. */
-const tints = SECTION_NAMES.map((name): [string, string] => [
-  `${name} tint`,
-  sections[name].tint,
-]);
+/** What sits behind the active tab's label, and behind a chosen trigger's. */
+const tints: [string, string][] = [
+  ['selected tab', colors.tabSelected],
+  ...SECTION_NAMES.map((name): [string, string] => [
+    `${name} tint`,
+    sections[name].tint,
+  ]),
+];
 
 describe('text (4.5:1)', () => {
   it('every neutral ink passes on every surface', () => {
@@ -127,11 +133,10 @@ describe('text (4.5:1)', () => {
     }
   });
 
-  it('the score, its word and its range pass on black', () => {
+  it('the score passes on black, settled and calibrating', () => {
     const inks: [string, string][] = [
       ['scoreNumeral', colors.scoreNumeral],
-      ['scoreArc', colors.scoreArc],
-      ['settlingText', colors.settlingText],
+      ['scoreProvisional', colors.scoreProvisional],
     ];
     expect(failures(inks, [['black', colors.background]], TEXT_MIN)).toEqual(
       [],
@@ -183,20 +188,26 @@ describe('marks (3:1)', () => {
     ).toBeGreaterThanOrEqual(NON_TEXT_MIN);
     for (const name of SECTION_NAMES) {
       const { fill, tint } = sections[name];
-      expect(contrastRatio(fill, tint)).toBeGreaterThanOrEqual(NON_TEXT_MIN);
+      for (const behind of [colors.tabSelected, tint]) {
+        expect(contrastRatio(fill, behind)).toBeGreaterThanOrEqual(
+          NON_TEXT_MIN,
+        );
+      }
     }
   });
 
-  it('a bar is visible at its dimmest, on the card it is drawn on', () => {
-    const dim = (hue: string, surface: string) =>
-      contrastRatio(blend(hue, surface, DIMMEST_BAR), surface);
-    for (const surface of [colors.background, sections.home.card]) {
-      expect(dim(sections.home.fill, surface)).toBeGreaterThanOrEqual(
-        NON_TEXT_MIN,
-      );
-      expect(dim(colors.settlingText, surface)).toBeGreaterThanOrEqual(
-        NON_TEXT_MIN,
-      );
+  it('a bar is visible at its dimmest, on the black it is drawn on', () => {
+    for (const bar of [
+      colors.chartBar,
+      colors.chartBarBest,
+      colors.chartBarSettling,
+    ]) {
+      expect(
+        contrastRatio(
+          blend(bar, colors.background, DIMMEST_BAR),
+          colors.background,
+        ),
+      ).toBeGreaterThanOrEqual(NON_TEXT_MIN);
     }
   });
 
@@ -211,7 +222,7 @@ describe('marks (3:1)', () => {
 
   it('the lit arc stands clear of the unlit track beneath it', () => {
     // The track is decoration and may be dim. What is lit against it may not.
-    for (const lit of [colors.scoreArc, colors.settlingText]) {
+    for (const lit of [colors.scoreArc, colors.scoreProvisional]) {
       expect(contrastRatio(lit, colors.gaugeTrack)).toBeGreaterThanOrEqual(
         NON_TEXT_MIN,
       );
@@ -220,8 +231,28 @@ describe('marks (3:1)', () => {
 });
 
 describe('the direction, as numbers', () => {
-  it('sits on true black', () => {
+  it('uses the specified surfaces as given', () => {
     expect(colors.background).toBe('#000000');
+    expect(colors.surface).toBe('#1C1C1E');
+    expect(colors.gaugeTrack).toBe('#2C2C2E');
+    expect(colors.divider).toBe('#2C2C2E');
+    expect(colors.track).toBe('#2C2C2E');
+  });
+
+  it('never fills a surface with an accent', () => {
+    // Every surface outside Routine, which is deliberately left as it was.
+    // Journal's tint is the exception inside the rule: a chosen trigger pill.
+    const surfaces = SECTION_NAMES.filter(
+      name => !LEFT_TINTED.includes(name),
+    ).flatMap(name => {
+      const { card, cardPressed, control, line } = sections[name];
+      return [card, cardPressed, control, line];
+    });
+    surfaces.push(colors.tabBar, colors.tabSelected, colors.sheet);
+    for (const surface of surfaces) {
+      const [r, g, b] = channels(surface);
+      expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThanOrEqual(2);
+    }
   });
 
   it('uses the specified hues as given', () => {
@@ -310,14 +341,14 @@ describe('the widget uses the same colours as the app', () => {
     }
   });
 
-  it('draws the unlit track as light ink that lands on the app’s own', () => {
+  it('draws the lit arc clear of its own, darker track', () => {
+    // The one value the widget does not share: its track is light ink at a low
+    // opacity, and the app's is #2C2C2E.
     const opacity = Number(/trackOpacity = ([\d.]+)/.exec(source)?.[1]);
-    const drawn = channels(
-      blend(colors.scoreNumeral, colors.background, opacity),
-    );
-    channels(colors.gaugeTrack).forEach((value, i) => {
-      expect(Math.abs(value - drawn[i])).toBeLessThanOrEqual(4);
-    });
+    const track = blend(colors.scoreNumeral, colors.background, opacity);
+    for (const lit of [colors.scoreArc, colors.settlingText]) {
+      expect(contrastRatio(lit, track)).toBeGreaterThanOrEqual(NON_TEXT_MIN);
+    }
   });
 
   it('every widget text colour clears 4.5:1 on the widget background', () => {

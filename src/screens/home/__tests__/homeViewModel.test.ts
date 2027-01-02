@@ -13,6 +13,7 @@ const EMPTY: HomeDataInput = {
   today: TODAY,
   nowMinute: 11 * 60 + 12,
   scoreSeries: [],
+  scoredDays: 0,
   blocks: [],
   hasRoutine: false,
   completions: [],
@@ -27,15 +28,15 @@ const score = (localDate: string, value: number): FocusScoreRecord => ({
   computedAtMs: 0,
 });
 
-/** A score the engine was still warming up on, as it is actually stored. */
-const warmingScore = (
+/** A score as the engine stores it after `daysOfData` days. */
+const scoreAfter = (
   localDate: string,
   value: number,
   daysOfData: number,
 ): FocusScoreRecord => ({
   localDate,
   score: value,
-  breakdown: { warmUpFactor: daysOfData / 7, daysOfData },
+  breakdown: { warmUpFactor: Math.min(1, daysOfData / 7), daysOfData },
   computedAtMs: 0,
 });
 
@@ -86,10 +87,14 @@ describe('a brand-new install', () => {
   const model = deriveHomeViewModel(EMPTY);
 
   it('has no score and says so', () => {
-    expect(model.focus.score).toBeNull();
-    expect(model.focus.scoreRange).toBeNull();
-    expect(model.focus.note).toBeNull();
-    expect(model.focus.spoken).toBe('Focus score not calculated yet.');
+    expect(model.focus).toEqual({
+      state: 'none',
+      score: null,
+      daysOfData: 0,
+      justSettled: false,
+      note: null,
+      spoken: 'No focus score yet.',
+    });
   });
 
   it('reports no routine rather than a completed one', () => {
@@ -107,8 +112,8 @@ describe('a brand-new install', () => {
   });
 
   it('claims no check-in and no focus time', () => {
-    expect(model.checkIn).toBe('Not yet today');
-    expect(model.focusTime).toBe('None yet today');
+    expect(model.hasCheckIn).toBe(false);
+    expect(model.focusTime).toBeNull();
   });
 
   it('points at the first thing to do', () => {
@@ -272,8 +277,8 @@ describe('routine progress', () => {
 describe('focus time and check-in', () => {
   it('acknowledges a check-in', () => {
     expect(
-      deriveHomeViewModel({ ...EMPTY, journalToday: JOURNAL }).checkIn,
-    ).toBe('Logged');
+      deriveHomeViewModel({ ...EMPTY, journalToday: JOURNAL }).hasCheckIn,
+    ).toBe(true);
   });
 
   it('reports focus time once there is some', () => {
@@ -283,187 +288,99 @@ describe('focus time and check-in', () => {
     expect(focusTime(32 * 60_000)).toBe('32 min');
     expect(focusTime(95 * 60_000)).toBe('1h 35m');
     // Under half a minute rounds to nothing rather than "0 min".
-    expect(focusTime(400)).toBe('None yet today');
+    expect(focusTime(400)).toBeNull();
   });
 });
 
-describe('the Focus Score warm-up', () => {
-  it('says the score is still settling, and how much data it rests on', () => {
-    const focusFor = (record: FocusScoreRecord) =>
-      deriveHomeViewModel({ ...EMPTY, scoreSeries: [record] }).focus;
+describe('calibration', () => {
+  const YESTERDAY = '2026-06-14';
+  const DAY_BEFORE = '2026-06-13';
+  const focusOf = (...scoreSeries: FocusScoreRecord[]) =>
+    deriveHomeViewModel({ ...EMPTY, scoreSeries }).focus;
 
-    expect(focusFor(warmingScore(TODAY, 57, 1))).toMatchObject({
+  it('treats a stored score with no day of data as no score', () => {
+    // The engine can store its starting point before anything was recorded. It
+    // used to reach the screen as "19–50" over "0 days of data".
+    expect(focusOf(scoreAfter(TODAY, 50, 0))).toMatchObject({
+      state: 'none',
+      score: null,
+      daysOfData: 0,
+    });
+  });
+
+  it('calibrates for three days and settles on the fourth', () => {
+    const states = [0, 1, 2, 3, 4, 5, 7, 20].map(
+      days => focusOf(scoreAfter(TODAY, 60, days)).state,
+    );
+    expect(states).toEqual([
+      'none',
+      'calibrating',
+      'calibrating',
+      'calibrating',
+      'settled',
+      'settled',
+      'settled',
+      'settled',
+    ]);
+  });
+
+  it('gives one provisional number while it does, and says it is one', () => {
+    expect(focusOf(scoreAfter(TODAY, 57, 2))).toEqual({
+      state: 'calibrating',
       score: 57,
-      isWarmingUp: true,
-      daysOfData: 1,
-      note: '1 day of data',
+      daysOfData: 2,
+      justSettled: false,
+      note: null,
+      spoken: 'Focus score so far, 57 out of 100.',
     });
-    expect(focusFor(warmingScore(TODAY, 71, 3)).note).toBe('3 days of data');
+    expect(focusOf(scoreAfter(YESTERDAY, 57, 2)).spoken).toBe(
+      'Focus score so far, 57 out of 100. From yesterday.',
+    );
   });
 
-  it('treats a score with no warm-up data as settled, not as warming up', () => {
-    // Scores written before the engine recorded a warm-up factor, and any
-    // future score that omits it, must not all read as provisional.
-    const { focus } = deriveHomeViewModel({
-      ...EMPTY,
-      scoreSeries: [score(TODAY, 62)],
+  it('treats a score from before the count was stored as settled', () => {
+    expect(focusOf(score(TODAY, 62))).toMatchObject({
+      state: 'settled',
+      spoken: 'Focus score holding at 62 out of 100.',
     });
-
-    expect(focus.isWarmingUp).toBe(false);
-    expect(focus.daysOfData).toBeNull();
-    expect(focus.note).toBeNull();
-    expect(focus.spoken).toBe('Focus score holding at 62 out of 100.');
   });
 
-  it('reads the band, the day and the basis aloud, and no percentage', () => {
-    const { focus } = deriveHomeViewModel({
-      ...EMPTY,
-      scoreSeries: [
-        {
-          ...warmingScore('2026-06-14', 54, 1),
-          breakdown: {
-            warmUpFactor: 1 / 7,
-            breadthFactor: 1,
-            rawValue: 81,
-            daysOfData: 1,
-          },
-        },
-      ],
-    });
-    expect(focus.note).toBe('From yesterday');
-    expect(focus.spoken).toBe(
-      'Focus score settling, between 54 and 81 out of 100. From yesterday. ' +
-        '1 day of data. Reads as one number after about a week.',
+  it('works the count out of the warm-up factor when that is all there is', () => {
+    expect(
+      focusOf({ ...score(TODAY, 57), breakdown: { warmUpFactor: 2 / 7 } }),
+    ).toMatchObject({ state: 'calibrating', daysOfData: 2 });
+  });
+
+  it('lights up on the day calibration ends, and on no other', () => {
+    const lights = (...series: FocusScoreRecord[]) =>
+      focusOf(...series).justSettled;
+
+    expect(lights(scoreAfter(YESTERDAY, 60, 3), scoreAfter(TODAY, 66, 4))).toBe(
+      true,
+    );
+    // Still calibrating, settled before today, and the morning after.
+    expect(lights(scoreAfter(YESTERDAY, 58, 2), scoreAfter(TODAY, 60, 3))).toBe(
+      false,
+    );
+    expect(lights(scoreAfter(YESTERDAY, 66, 4), scoreAfter(TODAY, 68, 5))).toBe(
+      false,
+    );
+    expect(
+      lights(scoreAfter(DAY_BEFORE, 60, 3), scoreAfter(YESTERDAY, 66, 4)),
+    ).toBe(false);
+    // Nothing grey came before it.
+    expect(lights(scoreAfter(TODAY, 66, 4))).toBe(false);
+    // And never the other way.
+    expect(lights(scoreAfter(YESTERDAY, 66, 4), scoreAfter(TODAY, 60, 3))).toBe(
+      false,
     );
   });
 });
 
-/**
- * THE SETTLING RANGE.
- *
- * The range is derived from the warm-up arithmetic, not from a fixed spread.
- * These cases pin the derivation and the collapse; the formula that produces
- * the displayed score is tested in the engine's own suite.
- */
-describe('the settling range', () => {
-  const WARM_UP_DAYS = 7;
-
-  /** Exactly what the engine does, so these records are not hand-waved. */
-  const displayed = (raw: number, daysOfData: number, breadth = 1) =>
-    Math.round(
-      50 + (raw - 50) * Math.min(1, daysOfData / WARM_UP_DAYS) * breadth,
-    );
-
-  const settling = (
-    raw: number,
-    daysOfData: number,
-    breadth = 1,
-  ): FocusScoreRecord => ({
-    localDate: TODAY,
-    score: displayed(raw, daysOfData, breadth),
-    breakdown: {
-      warmUpFactor: Math.min(1, daysOfData / WARM_UP_DAYS),
-      breadthFactor: breadth,
-      rawValue: raw,
-      daysOfData,
-    },
-    computedAtMs: 0,
-  });
-
-  const rangeFor = (record: FocusScoreRecord) =>
-    deriveHomeViewModel({ ...EMPTY, scoreSeries: [record] }).focus.scoreRange;
-
-  it('reads these on day one, for the designer', () => {
-    // The spec illustrated the range as "43-57". That is the span of every
-    // possible DISPLAYED value on day one, not one user's range, so it is not
-    // preserved. These are the real day-one readings.
-    const dayOne: [number, [number, number]][] = [
-      [100, [57, 100]],
-      [90, [56, 90]],
-      [81, [54, 81]],
-      [75, [54, 75]],
-      [60, [51, 60]],
-      [40, [40, 49]],
-      [34, [34, 48]],
-      [20, [20, 46]],
-      [0, [0, 43]],
-    ];
-    for (const [raw, [low, high]] of dayOne) {
-      expect({ raw, range: rangeFor(settling(raw, 1)) }).toEqual({
-        raw,
-        range: { low, high },
-      });
-    }
-  });
-
-  it('narrows every day rather than widening', () => {
-    const widths = [1, 2, 3, 4, 5, 6].map(day => {
-      const range = rangeFor(settling(81, day));
-      return range === null ? -1 : range.high - range.low;
-    });
-    // Strictly decreasing: a range that grows as data accumulates would be
-    // backwards, which is why this and not the other candidate shipped.
-    for (let i = 1; i < widths.length; i += 1) {
-      expect(widths[i]).toBeLessThan(widths[i - 1]);
-    }
-  });
-
-  it('collapses to nothing on day seven, by arithmetic and not by staging', () => {
-    const { focus } = deriveHomeViewModel({
-      ...EMPTY,
-      scoreSeries: [settling(81, 7)],
-    });
-    expect(focus.isWarmingUp).toBe(false);
-    expect(focus.scoreRange).toBeNull();
-    expect(focus.score).toBe(81);
-  });
-
-  it('plays the collapse on the day the range closes, and on no other', () => {
-    const YESTERDAY = '2026-06-14';
-    const dayBefore = '2026-06-13';
-    const on = (localDate: string, record: FocusScoreRecord) => ({
-      ...record,
-      localDate,
-    });
-    const from = (scoreSeries: FocusScoreRecord[]) =>
-      deriveHomeViewModel({ ...EMPTY, scoreSeries }).focus.settledFrom;
-
-    // Yesterday's own range, from yesterday's own arithmetic.
-    const last = on(YESTERDAY, settling(81, 6));
-    expect(from([last, settling(81, 7)])).toEqual({ low: 77, high: 81 });
-
-    // Still settling, already settled, and the morning after with no new score.
-    expect(from([last, settling(81, 6)])).toBeNull();
-    expect(from([on(YESTERDAY, settling(81, 7)), settling(81, 8)])).toBeNull();
-    expect(
-      from([on(dayBefore, settling(81, 6)), on(YESTERDAY, settling(81, 7))]),
-    ).toBeNull();
-    // Nothing to collapse from.
-    expect(from([settling(81, 7)])).toBeNull();
-  });
-
-  it('holds a raw value of exactly 50 at a single number from day one', () => {
-    // Nothing to resolve: there is no spread between 50 and 50. The state word
-    // still says SETTLING, because the certainty claim has not changed.
-    const { focus } = deriveHomeViewModel({
-      ...EMPTY,
-      scoreSeries: [settling(50, 1)],
-    });
-    expect(focus.isWarmingUp).toBe(true);
-    expect(focus.scoreRange).toEqual({ low: 50, high: 50 });
-  });
-
-  it('narrows the range when breadth is partial, without closing it early', () => {
-    // Breadth is a property of today's inputs, not of elapsed time, so it is
-    // held fixed: the range spans what TIME could still change, nothing more.
-    const range = rangeFor(settling(90, 1, 0.5));
-    expect(range).not.toBeNull();
-    // settledEquivalent = 50 + 40 x 0.5 = 70, displayed = round(50 + 40 x
-    // (1/7) x 0.5) = 53.
-    expect(range).toEqual({ low: 53, high: 70 });
-  });
-
-  it('shows no range at all once the engine reports no raw value', () => {
-    expect(rangeFor(warmingScore(TODAY, 57, 1))).toBeNull();
+describe('this week', () => {
+  it('waits for two scored days', () => {
+    const hasTrends = (scoredDays: number) =>
+      deriveHomeViewModel({ ...EMPTY, scoredDays }).hasTrends;
+    expect([0, 1, 2, 30].map(hasTrends)).toEqual([false, false, true, true]);
   });
 });

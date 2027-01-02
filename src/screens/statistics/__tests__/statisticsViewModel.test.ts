@@ -142,18 +142,32 @@ describe('focus trend', () => {
         settling('2026-06-09', 60, 2 / 7),
       ],
     });
-    // The band the arc shows, not an average of two held-down numbers.
+    // The latest score, which is what the arc shows: one number, and not an
+    // average of two held-down ones.
     expect(early).toMatchObject({
-      headline: '60–85',
-      headlineLabel: 'Settling',
-      isSettling: true,
+      headline: '60',
+      headlineLabel: 'Latest',
       average: null,
       change: null,
     });
-    // Each settling day's own bar is marked, so the chart draws it in steel,
-    // and none of them is the best day.
+    // Each of those days' own bar is marked, so the chart draws it darker, and
+    // none of them is the best day.
     expect(early.slots.filter(slot => slot.isSettling)).toHaveLength(2);
     expect(early.slots.some(slot => slot.isBest)).toBe(false);
+  });
+
+  it('leaves a gap for a score with no day of data behind it', () => {
+    const { slots, scoredCount } = focusOf({
+      scores: [
+        {
+          ...score('2026-06-08', 50),
+          breakdown: { daysOfData: 0, warmUpFactor: 0, rawValue: 19 },
+        },
+        score(TODAY, 64),
+      ],
+    });
+    expect(scoredCount).toBe(1);
+    expect(slots[0].score).toBeNull();
   });
 
   it('leaves settling days out of the average and the comparison', () => {

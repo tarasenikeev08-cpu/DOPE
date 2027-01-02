@@ -4,13 +4,20 @@
  * ══════════════════════════════════════════════════════════════════════════
  * THREE KINDS OF COLOUR, AND ONLY ONE OF THEM CARRIES MEANING
  * ══════════════════════════════════════════════════════════════════════════
- *   SECTION hue   where you are. Fuchsia, lime, cyan, rose. It colours
- *                 controls, marks, the active tab and a barely-there card
- *                 tint. Labels are neutral. See sections.ts.
- *   STATE hue     what is true. Amber for attention and blocking, steel for
- *                 settling. Global: it is the same on every screen and always
+ *   SECTION hue   where you are. Fuchsia, lime, cyan, rose. The accent.
+ *   STATE hue     what is true. Amber for attention and for destructive
+ *                 actions. Global: it is the same on every screen and always
  *                 wins over the section hue.
- *   NEUTRAL ink   everything you read.
+ *   NEUTRAL ink   everything you read, and every surface.
+ *
+ * ══════════════════════════════════════════════════════════════════════════
+ * AN ACCENT NEVER FILLS A SURFACE
+ * ══════════════════════════════════════════════════════════════════════════
+ * It is allowed on arc and ring strokes, the hero numeral, status dots, the
+ * selected tab's icon, the cells of a rating row and one primary button per
+ * screen. Nowhere else: not cards, body text, section headers or chart bars.
+ * Surfaces are the neutral set below. The Routine screen is older than this
+ * rule and keeps its own tokens; see sections.ts.
  *
  * State colours live here and section colours live in sections.ts so that a
  * component cannot pick up a state colour by asking what section it is in.
@@ -26,8 +33,7 @@
  * MEASURED
  * ══════════════════════════════════════════════════════════════════════════
  * Ratios below are against #000000, then against the worst surface the token
- * can sit on, which is a pressed card in the Sound section. contrast.test.ts
- * holds every pair.
+ * can sit on, which is a pressed card. contrast.test.ts holds every pair.
  */
 const palette = {
   /** True black. This is what makes the colour read as emitted light. */
@@ -61,19 +67,35 @@ const palette = {
   grey600: '#6A6A74',
 
   // ── Surfaces and hairlines ──────────────────────────────────────────────
-  /** The unlit part of a gauge. Decorative: the number says the same thing. */
-  unlit: '#1B191F',
-  /** Between two rows. */
+  /** Cards, grouped rows and bars, on black. Also a sheet, one step up. */
+  surface: '#1C1C1E',
+  /** A card under a finger. The lightest every ink still clears 4.5:1 on. */
+  surfacePressed: '#212123',
+  /** Ring tracks, dividers, unlit cells. */
+  surfaceRaised: '#2C2C2E',
+  /** The same on a sheet, which is itself one step up. */
+  surfaceRaisedOnSheet: '#3A3A3C',
+  /** Between two rows on the Routine screen. */
   hairline: '#212127',
   outline: '#3A3A41',
-  /** The floating tab bar. */
-  bar: '#0C0A11',
 } as const;
 
 export const colors = {
   background: palette.black,
-  /** The floating tab bar's own surface. */
-  tabBar: palette.bar,
+  /** Cards, grouped rows, and what floats over the page. */
+  surface: palette.surface,
+  surfacePressed: palette.surfacePressed,
+  /** Ring tracks, chart tracks and unlit cells. */
+  track: palette.surfaceRaised,
+  divider: palette.surfaceRaised,
+  /** A sheet's own background: one step lighter than the page it covers. */
+  sheet: palette.surface,
+  sheetTrack: palette.surfaceRaisedOnSheet,
+  /** What a sheet dims the page with. */
+  scrim: palette.black,
+  tabBar: palette.surface,
+  /** Behind the selected tab. */
+  tabSelected: palette.surfaceRaised,
 
   border: palette.hairline,
   /** An outline that has to be seen: an unchecked box, a ghost button. */
@@ -89,16 +111,23 @@ export const colors = {
   textMuted: palette.grey500,
 
   // ── The score ───────────────────────────────────────────────────────────
-  /** The lit arc AND the state word under it. Always the same value. */
   scoreArc: palette.fuchsia,
   /** The hot line along the middle of the arc. Its opacity is the light. */
   scoreArcHigh: palette.fuchsiaHigh,
   scoreNumeral: palette.fuchsiaNumeral,
   /** The part of the gauge nothing has reached. */
-  gaugeTrack: palette.unlit,
+  gaugeTrack: palette.surfaceRaised,
+  /** The arc and the number while calibrating. The same as secondary text. */
+  scoreProvisional: palette.grey300,
+
+  // ── Chart bars. Neutral, because a bar is an area ───────────────────────
+  chartBar: palette.grey300,
+  chartBarBest: palette.grey50,
+  /** A day scored before there was a full week of data. */
+  chartBarSettling: palette.grey500,
 
   // ── States. Global, and they override the section hue ───────────────────
-  /** Settling: the band, the range and the word. */
+  /** Only the home-screen widget still draws settling in steel. */
   settlingText: palette.steel,
   /** Blocking, and anything else that wants attention. */
   attentionText: palette.amber,

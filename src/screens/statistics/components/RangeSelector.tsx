@@ -8,13 +8,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Eyebrow } from '../../../components/Eyebrow';
-import {
-  colors,
-  radius,
-  spacing,
-  typography,
-  useSection,
-} from '../../../theme';
+import { colors, radius, spacing, typography } from '../../../theme';
 import { MIN_TOUCH_TARGET, wp } from '../../../utils/proportions';
 import { RANGE_OPTIONS, type StatsRangeDays } from '../statisticsViewModel';
 
@@ -24,7 +18,6 @@ export type RangeSelectorProps = {
 };
 
 export function RangeSelector({ value, onChange }: RangeSelectorProps) {
-  const section = useSection();
   return (
     <View
       style={styles.group}
@@ -50,10 +43,7 @@ export function RangeSelector({ value, onChange }: RangeSelectorProps) {
                 {short}
               </Eyebrow>
               <View
-                style={[
-                  styles.underline,
-                  selected && { backgroundColor: section.fill },
-                ]}
+                style={[styles.underline, selected && styles.underlineOn]}
               />
             </View>
           </Pressable>
@@ -87,5 +77,8 @@ const styles = StyleSheet.create({
     bottom: -wp(spacing.xs),
     height: wp(2),
     borderRadius: radius.pill,
+  },
+  underlineOn: {
+    backgroundColor: colors.textPrimary,
   },
 });

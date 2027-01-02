@@ -9,13 +9,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { barOpacity } from '../../../components/scoreBars';
-import {
-  colors,
-  radius,
-  spacing,
-  typography,
-  useSection,
-} from '../../../theme';
+import { colors, radius, spacing, typography } from '../../../theme';
 import { hp, wp } from '../../../utils/proportions';
 import type { TriggerRow } from '../statisticsViewModel';
 
@@ -24,7 +18,6 @@ export type TriggerBreakdownProps = {
 };
 
 export function TriggerBreakdown({ rows }: TriggerBreakdownProps) {
-  const section = useSection();
   return (
     <View style={styles.list}>
       {rows.map(row => (
@@ -39,15 +32,12 @@ export function TriggerBreakdown({ rows }: TriggerBreakdownProps) {
           <Text style={styles.label} numberOfLines={1}>
             {row.trigger}
           </Text>
-          <View
-            style={[styles.track, { backgroundColor: section.cardPressed }]}
-          >
+          <View style={styles.track}>
             <View
               style={[
                 styles.fill,
                 {
                   width: `${Math.max(4, row.share * 100)}%`,
-                  backgroundColor: section.ink,
                   opacity: barOpacity(row.share),
                 },
               ]}
@@ -80,9 +70,11 @@ const styles = StyleSheet.create({
     height: hp(spacing.sm),
     borderRadius: radius.pill,
     overflow: 'hidden',
+    backgroundColor: colors.track,
   },
   fill: {
     height: '100%',
+    backgroundColor: colors.chartBar,
     borderRadius: radius.pill,
   },
   count: {

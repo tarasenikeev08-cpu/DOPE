@@ -24,9 +24,7 @@ export const fontFamily = {
 export const fontSize = {
   /** The number inside the score arc. One number, so it can be this large. */
   hero: 72,
-  /** Two numbers and a dash, in the same space. */
-  heroRange: 48,
-  /** HOLDING / SETTLING. */
+  /** HOLDING. */
   state: 14,
 
   // ── Numerals: the large half of the pairing ─────────────────────────────
@@ -78,8 +76,7 @@ export const letterSpacing = {
 
 /**
  * Monospaced digits. Applied to every number that can change (score, counts,
- * times) so the layout does not twitch as values update — and so the two
- * numbers of a settling range stay the same width as it narrows.
+ * times) so the layout does not twitch as values update.
  */
 export const tabularNums = { fontVariant: ['tabular-nums' as const] } as const;
 

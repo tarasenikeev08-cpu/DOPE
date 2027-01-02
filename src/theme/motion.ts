@@ -5,9 +5,8 @@
  * that has already happened. All of them are skipped under Reduce Motion.
  */
 export const motion = {
-  /**
-   * The settling band closing into a filled arc. Long for an interface, on
-   * purpose: it happens once in the life of an account.
-   */
-  settleMs: 1100,
+  /** The arc going from grey to its accent on the day calibration ends. */
+  calibratedMs: 600,
+  /** A sheet rising into place. */
+  sheetMs: 240,
 } as const;

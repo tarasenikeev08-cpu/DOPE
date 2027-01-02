@@ -6,15 +6,16 @@
  *
  * LAYOUT — the proportions principle:
  *  - every size is a % of the 390×844 reference, via wp()/hp();
- *  - one centre line: the arc, its number, its word and its note are on it, and
- *    the rows run from one margin to the other;
- *  - exactly ONE `{ flex: 1 }` spacer, between the arc and the rows. All the
- *    slack on a taller phone collects there, so the arc keeps its place under
- *    the date and the rows and the nudge keep theirs above the tab bar.
+ *  - the arc is 61% of the width, and the header, the arc and the space around
+ *    it come to about 43% of the first viewport;
+ *  - fixed gaps between sections, so nothing stretches on a taller phone and
+ *    what is below simply comes up sooner.
+ *
+ * This week is the lower half, and is only there once there is a week to show.
  */
-import React, { useCallback, useRef } from 'react';
+import React, { useRef } from 'react';
 import { StyleSheet, View, type ScrollView } from 'react-native';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import { NudgeLines } from '../../components/NudgeLines';
 import { TextAction } from '../../components/TextAction';
 import { Screen, ScreenScroll } from '../../components/layout/Screen';
@@ -27,8 +28,7 @@ import { useTabBarClearance } from '../../navigation/tabBarMetrics';
 import type { MainTabNavigationProp } from '../../navigation/types';
 import { TrendsSection } from '../statistics/TrendsSection';
 import { FocusScoreHero } from './components/FocusScoreHero';
-import { TodayRows } from './components/TodayRows';
-import { useFirstPaneHeight } from './useFirstPaneHeight';
+import { TodayTiles } from './components/TodayTiles';
 import { emptyHomeViewModel, useHomeData } from './useHomeData';
 
 export function HomeScreen() {
@@ -39,104 +39,82 @@ export function HomeScreen() {
   // land. It is also what shows if a read fails.
   const model = state.model ?? emptyHomeViewModel();
 
-  const paneHeight = useFirstPaneHeight();
   const clearance = useTabBarClearance();
   const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
   /** Where "This week" starts, once it has been laid out. */
-  const weekTop = useRef(paneHeight);
-
-  // The first pane fills the screen, so nothing below it shows. The system's
-  // own scroll indicator is what says there is more, each time Home appears.
-  useFocusEffect(
-    useCallback(() => {
-      scroller.current?.flashScrollIndicators();
-    }, []),
-  );
+  const weekTop = useRef(0);
 
   return (
     // The tab bar owns the bottom inset, so this screen does not pad it again.
-    <Screen section="home" edges={['top', 'left', 'right']} wide>
+    <Screen section="home" edges={['top', 'left', 'right']}>
       <ScreenScroll
         ref={scroller}
         contentContainerStyle={{ paddingBottom: clearance + hp(spacing.lg) }}
       >
-        {/*
-          ── THE FIRST PANE ────────────────────────────────────────────────
-          minHeight rather than height, so large Dynamic Type can push it
-          taller and scroll instead of clipping. See useFirstPaneHeight.
-        */}
-        <View
-          testID="home-today-pane"
-          style={[styles.pane, { minHeight: paneHeight }]}
-        >
-          <ScreenHeader
-            title={model.dateLabel}
-            titleLabel={model.dateSpoken}
-            trailing={
-              <TextAction
-                onPress={() => navigation.navigate(Routes.Settings)}
-                accessibilityLabel="Open settings"
-              >
-                Settings
-              </TextAction>
+        <ScreenHeader
+          title={model.dateLabel}
+          titleLabel={model.dateSpoken}
+          trailing={
+            <TextAction
+              onPress={() => navigation.navigate(Routes.Settings)}
+              accessibilityLabel="Open settings"
+            >
+              Settings
+            </TextAction>
+          }
+        />
+
+        <View style={styles.hero}>
+          <FocusScoreHero
+            focus={model.focus}
+            onPress={
+              model.hasTrends
+                ? () =>
+                    scroller.current?.scrollTo({
+                      y: weekTop.current,
+                      animated: !prefersReducedMotion(),
+                    })
+                : undefined
             }
           />
-
-          <View style={styles.hero}>
-            <FocusScoreHero
-              focus={model.focus}
-              onPress={() =>
-                scroller.current?.scrollTo({
-                  y: weekTop.current,
-                  animated: !prefersReducedMotion(),
-                })
-              }
-            />
-          </View>
-
-          {/* THE single flex gap */}
-          <View style={styles.gap} />
-
-          <TodayRows
-            model={model}
-            onRoutine={() => navigation.navigate(Routes.Routine)}
-            onFocusTime={() => navigation.navigate(Routes.Soundwaves)}
-            onCheckIn={() => navigation.navigate(Routes.Journal)}
-            onBlocking={() => navigation.navigate(Routes.BlockerSetup)}
-          />
-
-          <View style={styles.nudge}>
-            <NudgeLines nudge={model.nudge} />
-          </View>
         </View>
 
-        <View
-          onLayout={event => {
-            weekTop.current = event.nativeEvent.layout.y;
-          }}
-        >
-          <TrendsSection />
+        <TodayTiles
+          model={model}
+          onRoutine={() => navigation.navigate(Routes.Routine)}
+          onFocusTime={() => navigation.navigate(Routes.Soundwaves)}
+          onCheckIn={() => navigation.navigate(Routes.Journal)}
+          onBlocking={() => navigation.navigate(Routes.BlockerSetup)}
+        />
+
+        <View style={styles.nudge}>
+          <NudgeLines nudge={model.nudge} />
         </View>
+
+        {model.hasTrends ? (
+          <View
+            style={styles.week}
+            onLayout={event => {
+              weekTop.current = event.nativeEvent.layout.y;
+            }}
+          >
+            <TrendsSection />
+          </View>
+        ) : null}
       </ScreenScroll>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  pane: {
-    justifyContent: 'flex-start',
-  },
   hero: {
-    marginTop: hp(spacing.margin),
-  },
-  gap: {
-    flex: 1,
-    // The glow already keeps its own distance; this only matters on a screen
-    // too short for everything.
-    minHeight: hp(spacing.sm),
+    marginTop: hp(spacing.lg),
+    marginBottom: hp(spacing.xl),
   },
   nudge: {
-    marginTop: hp(spacing.margin),
-    marginBottom: hp(spacing.lg),
+    marginTop: hp(spacing.lg),
+  },
+  week: {
+    marginTop: hp(spacing.xl),
   },
 });

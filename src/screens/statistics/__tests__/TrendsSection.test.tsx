@@ -123,14 +123,15 @@ describe('TrendsSection (wired to the real persistence layer)', () => {
         typeof node.type === 'string' && node.props.testID === 'trend-bar-fill',
     );
 
-  it('is clean and empty for a brand-new account, with no bars', async () => {
+  it('has no chart at all with nothing to put in it', async () => {
     const root = await mount();
     const text = textOf(root);
 
     expect(text).toContain('This week');
     expect(text).toContain('No scores');
     expect(text).toContain('—');
-    expect(bars(root)).toHaveLength(0);
+    expect(text).toContain('Nothing scored in this range yet.');
+    expect(root.findAllByProps({ testID: 'trend-slot' })).toHaveLength(0);
     expect(facts(root)).toEqual([
       'Time reclaimed. 0 min of focus time, from 0 sessions.',
       'Top trigger. No check-ins yet.',
@@ -217,6 +218,8 @@ describe('TrendsSection (wired to the real persistence layer)', () => {
 
       const root = await mount();
       expect(textOf(root)).toContain('From 1 scored day');
+      // One bar and six gaps is not a chart.
+      expect(bars(root)).toHaveLength(0);
 
       await press(root, 'Last 30 days');
       expect(textOf(root)).toContain('50 | Avg');

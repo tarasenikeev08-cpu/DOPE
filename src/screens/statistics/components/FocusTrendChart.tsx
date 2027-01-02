@@ -12,19 +12,15 @@
  *    6-point move;
  *  - a day with no score draws a baseline tick, NOT a zero-height bar — those
  *    mean different things, and a gap should look like a gap;
- *  - the best settled day is the palest bar. A settling day is steel and never
- *    the best one.
+ *  - the best settled day is the palest bar. A day scored before there was a
+ *    full week of data is the darkest, and never the best one.
+ *
+ * The bars are neutral. A bar is an area, and the accent is kept for the arc.
  */
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { scoreOpacity } from '../../../components/scoreBars';
-import {
-  colors,
-  radius,
-  spacing,
-  typography,
-  useSection,
-} from '../../../theme';
+import { colors, radius, spacing, typography } from '../../../theme';
 import { hp, wp } from '../../../utils/proportions';
 import {
   formatLocalDateShort,
@@ -87,7 +83,6 @@ export function describeTrend(
 }
 
 export function FocusTrendChart({ slots, average }: FocusTrendChartProps) {
-  const section = useSection();
   const scores = slots.map(slot => slot.score);
   const isLettered = slots.length <= LETTERED_DAYS;
   const barStyle = {
@@ -123,10 +118,10 @@ export function FocusTrendChart({ slots, average }: FocusTrendChartProps) {
                         100
                       }%`,
                       backgroundColor: slot.isSettling
-                        ? colors.settlingText
+                        ? colors.chartBarSettling
                         : slot.isBest
-                        ? section.high
-                        : section.fill,
+                        ? colors.chartBarBest
+                        : colors.chartBar,
                       opacity: slot.isBest
                         ? 1
                         : scoreOpacity(slot.score, scores),

@@ -1,1 +1,6 @@
-export { ScoreGauge, type GaugeReading, type ScoreRange } from './ScoreGauge';
+export {
+  PILL_PADDING,
+  ScoreGauge,
+  useGaugeLayout,
+  type GaugeReading,
+} from './ScoreGauge';

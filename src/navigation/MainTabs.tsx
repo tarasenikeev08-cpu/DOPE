@@ -20,8 +20,8 @@
  * ══════════════════════════════════════════════════════════════════════════
  * A DOT ABOVE EACH LABEL, AND THE ACTIVE STATE IS NOT JUST A COLOUR
  * ══════════════════════════════════════════════════════════════════════════
- * The active tab's dot lights in its section's hue and a tinted pill sits behind
- * the cell. The pill is there or it is not, which needs no colour vision.
+ * The active tab's dot lights in its section's hue and a lighter pill sits
+ * behind the cell. The pill is there or it is not, which needs no colour vision.
  *
  * Four equal cells, and everything in a cell is centred on it. The active pill
  * is inset by the same amount on every side, so its corners are concentric with
@@ -107,23 +107,18 @@ const renderTabLabel =
  * The library's own button, with the dot and label centred in the cell and, on
  * the active tab, the pill behind them.
  */
-const renderTabButton =
-  (section: SectionName) =>
-  ({ style, children, ...rest }: BottomTabBarButtonProps) =>
-    (
-      <PlatformPressable {...rest} style={[style, styles.button]}>
-        {rest['aria-selected'] ? (
-          <View
-            testID="active-tab"
-            style={[
-              styles.activePill,
-              { backgroundColor: sections[section].tint },
-            ]}
-          />
-        ) : null}
-        {children}
-      </PlatformPressable>
-    );
+const renderTabButton = ({
+  style,
+  children,
+  ...rest
+}: BottomTabBarButtonProps) => (
+  <PlatformPressable {...rest} style={[style, styles.button]}>
+    {rest['aria-selected'] ? (
+      <View testID="active-tab" style={styles.activePill} />
+    ) : null}
+    {children}
+  </PlatformPressable>
+);
 
 function tabOptions(
   title: string,
@@ -136,7 +131,7 @@ function tabOptions(
     tabBarLabel: renderTabLabel(title),
     tabBarAccessibilityLabel: `${title}, tab, ${position} of ${TAB_COUNT}`,
     tabBarActiveTintColor: sections[section].ink,
-    tabBarButton: renderTabButton(section),
+    tabBarButton: renderTabButton,
     tabBarButtonTestID: 'tab-cell',
   };
 }
@@ -249,6 +244,7 @@ const styles = StyleSheet.create({
     left: TAB_BAR.activeInset,
     right: TAB_BAR.activeInset,
     borderRadius: radius.pill,
+    backgroundColor: colors.tabSelected,
   },
   tabLabel: {
     marginTop: 5,

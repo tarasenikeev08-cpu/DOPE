@@ -43,10 +43,10 @@ export function trackSpan(radius: number, stroke: number): ArcSpan {
  *
  * The round caps are INSIDE the range. Drawn the usual way they would hang over
  * each end by half the stroke, which on this arc is about a point and a half of
- * score: enough to turn 43 to 47 into something that looks like 41 to 49.
+ * score.
  *
- * A range narrower than the stroke is wide cannot be drawn as a band at all, so
- * it becomes a dot centred on the range. The number beside it is exact.
+ * A range narrower than the stroke is wide becomes a dot centred on the range.
+ * The number beside it is exact.
  */
 export function scoreSpan(
   low: number,
@@ -89,9 +89,9 @@ export function arcPath(
  * How brightly the arc is lit, 0 to 1.
  *
  * Only the light scales with the score: the glow around the arc and the hot
- * line inside it. The arc itself and the state word stay at full strength at
- * every score, because dimming those would drop them under the contrast floor on
- * exactly the days someone looks hardest.
+ * line inside it. The arc itself stays at full strength at every score, because
+ * dimming it would drop it under the contrast floor on exactly the days someone
+ * looks hardest.
  *
  * Raised to a power so that the ordinary range, 40 to 90, covers most of the
  * difference. Linear, 60 and 80 look the same.
@@ -115,12 +115,10 @@ export function gaugeBox(radius: number, stroke: number, bleed: number) {
 // ── Text inside the arc ─────────────────────────────────────────────────────
 
 /**
- * Widest advance per character, in em, rounded up. Tabular medium digits in SF
- * run a little under this, capitals are measured with their tracking, and the
- * last is ordinary sentence case.
+ * Widest advance per character, in em, rounded up: tabular medium digits in SF,
+ * and ordinary sentence case.
  */
 const DIGIT_EM = 0.66;
-const CAPITAL_EM = 0.9;
 const LETTER_EM = 0.56;
 /** Line boxes: digits have no descenders, so theirs is tight. */
 const DIGIT_LINE = 1.05;
@@ -134,30 +132,36 @@ export type GaugeTextInput = {
   stroke: number;
   /** Already capped by the caller. */
   numeralScale: number;
-  wordScale: number;
+  textScale: number;
   /** Sizes at 1x, in points. */
   numeral: number;
-  range: number;
-  word: number;
   note: number;
-  /** Characters in the state word. */
-  wordChars: number;
-  /** Characters in the range, dash included. */
-  rangeChars: number;
+  /**
+   * What sits under the number: HOLDING, or the calibration pill. The caller
+   * sizes it for the larger of the two, so the number is in the same place and
+   * at the same size in every state.
+   */
+  slot: {
+    size: number;
+    /** How wide its text is, in em. */
+    ems: number;
+    /** Between the text and the edge of the pill. */
+    padX: number;
+    padY: number;
+  };
   /** Characters in the note, or 0 when there is none. */
   noteChars: number;
 };
 
 export type GaugeTextLayout = {
   numeralSize: number;
-  rangeSize: number;
-  wordSize: number;
+  slotSize: number;
   noteSize: number;
   /** All measured down from the centre of the arc. */
   numeralTop: number;
   numeralHeight: number;
-  wordTop: number;
-  wordHeight: number;
+  slotTop: number;
+  slotHeight: number;
   noteTop: number;
   noteHeight: number;
   /** Widest a line of text may be, for the renderer's own shrink-to-fit. */
@@ -209,25 +213,24 @@ export function boxClearance(
 }
 
 /**
- * Sizes and places the number, the state word and the note so that none comes
- * within TEXT_CLEARANCE of the stroke, at any type size.
+ * Sizes and places the number, the slot under it and the note so that none
+ * comes within TEXT_CLEARANCE of the stroke, at any type size.
  *
- * The number and its word are centred on the arc as one group. The note sits in
+ * The number and its slot are centred on the arc as one group. The note sits in
  * the arc's opening, centred on the line between its two ends, and the other
  * two do not move when it comes or goes.
  *
  * The words hold their size and the numeral gives way: a word that shrinks at
  * the largest type settings is failing the person who chose them, and a slightly
- * smaller 72pt numeral is not. The word is placed under the full-size numeral
- * even while a smaller range is showing, so it holds still when the range closes.
+ * smaller 72pt numeral is not.
  */
 export function layoutGaugeText(input: GaugeTextInput): GaugeTextLayout {
-  const { radius, stroke } = input;
+  const { radius, stroke, slot } = input;
   const caps = capLine(radius, stroke);
   const isClear = (width: number, top: number, height: number) =>
     boxClearance(width, top, height, radius, stroke) >= TEXT_CLEARANCE;
 
-  let noteSize = input.note * input.wordScale;
+  let noteSize = input.note * input.textScale;
   const noteBox = () => {
     const noteHeight = noteSize * TEXT_LINE;
     return { noteHeight, noteTop: caps - noteHeight / 2 };
@@ -241,58 +244,38 @@ export function layoutGaugeText(input: GaugeTextInput): GaugeTextLayout {
   }
   const note = noteBox();
 
-  const place = (numeralSize: number, wordSize: number) => {
+  const place = (numeralSize: number, slotSize: number) => {
     const numeralHeight = numeralSize * DIGIT_LINE;
-    const wordHeight = wordSize * TEXT_LINE;
-    const numeralTop = -(numeralHeight + STACK_GAP + wordHeight) / 2;
-    const wordTop = numeralTop + numeralHeight + STACK_GAP;
-    return { numeralHeight, wordHeight, numeralTop, wordTop };
+    const slotHeight = slotSize * TEXT_LINE + 2 * slot.padY;
+    const numeralTop = -(numeralHeight + STACK_GAP + slotHeight) / 2;
+    const slotTop = numeralTop + numeralHeight + STACK_GAP;
+    return { numeralHeight, slotHeight, numeralTop, slotTop };
   };
 
-  let wordSize = input.word * input.wordScale;
+  let slotSize = slot.size * input.textScale;
   let numeralSize = input.numeral * input.numeralScale;
   const settles = () => {
-    const at = place(numeralSize, wordSize);
+    const at = place(numeralSize, slotSize);
     return (
       // "100", the widest single number, so 99 and 100 are set the same size.
       isClear(3 * DIGIT_EM * numeralSize, at.numeralTop, at.numeralHeight) &&
-      isClear(
-        input.wordChars * CAPITAL_EM * wordSize,
-        at.wordTop,
-        at.wordHeight,
-      ) &&
-      (input.noteChars === 0 || at.wordTop + at.wordHeight <= note.noteTop)
+      isClear(slot.ems * slotSize + 2 * slot.padX, at.slotTop, at.slotHeight) &&
+      at.slotTop + at.slotHeight <= note.noteTop
     );
   };
   while (!settles() && numeralSize > MIN_NUMERAL) {
     numeralSize -= 0.5;
   }
-  while (!settles() && wordSize > input.word) {
-    wordSize -= 0.25;
-  }
-
-  const at = place(numeralSize, wordSize);
-  const middle = at.numeralTop + at.numeralHeight / 2;
-  let rangeSize = Math.min(input.range * input.numeralScale, numeralSize);
-  const rangeFits = () => {
-    const height = rangeSize * DIGIT_LINE;
-    return isClear(
-      input.rangeChars * DIGIT_EM * rangeSize,
-      middle - height / 2,
-      height,
-    );
-  };
-  while (!rangeFits() && rangeSize > MIN_NUMERAL) {
-    rangeSize -= 0.5;
+  while (!settles() && slotSize > slot.size) {
+    slotSize -= 0.25;
   }
 
   return {
     numeralSize,
-    rangeSize,
-    wordSize,
+    slotSize,
     noteSize,
     maxWidth: 2 * (radius - stroke / 2 - TEXT_CLEARANCE),
     ...note,
-    ...at,
+    ...place(numeralSize, slotSize),
   };
 }

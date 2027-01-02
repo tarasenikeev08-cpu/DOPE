@@ -2,18 +2,15 @@
  * ScoreGauge — the Focus Score as light.
  *
  * ══════════════════════════════════════════════════════════════════════════
- * THE SHAPE SAYS WHICH STATE THIS IS
+ * THREE STATES
  * ══════════════════════════════════════════════════════════════════════════
- *   SETTLED   the arc is filled from zero to the score, lit, and glowing.
- *   SETTLING  nothing is filled. A short unlit steel band sits on the track
- *             where the score could land, with the range as the number.
- *   NOTHING   the bare track.
+ *   NONE         the bare track, and '--' where the number will be.
+ *   CALIBRATING  the arc filled to the score in neutral grey, and unlit. The
+ *                number is the same grey.
+ *   SETTLED      the same arc in the accent, lit and glowing.
  *
- * A band floating away from zero cannot be mistaken for a small score, which is
- * what a dimmer or shorter filled arc would look like.
- *
- * The range comes from settling.ts, the same function the Trends card and the
- * widget use. Nothing here widens or centres it.
+ * It is always one number. The number and the arc keep their place and size in
+ * every state, so what changes between them is the colour and nothing else.
  *
  * ══════════════════════════════════════════════════════════════════════════
  * THE LIGHT IS LAYERED STROKES, NOT A BLUR
@@ -23,11 +20,10 @@
  * iOS, and this sits in a ScrollView.
  *
  * ══════════════════════════════════════════════════════════════════════════
- * THE COLLAPSE
+ * GREY TO ACCENT
  * ══════════════════════════════════════════════════════════════════════════
- * On the settling day the band's near end runs back to zero while its far end
- * travels to the score, and it lights as it goes. One shape becoming another
- * rather than a swap. It starts from the last real range, not an invented one.
+ * On the day calibration ends the grey arc takes on the accent and lights up.
+ * It only ever runs that way: going back to grey is a plain redraw.
  *
  * It drives React state from an Animated listener instead of animating SVG
  * props, so it does not depend on how the SVG library handles native drivers.
@@ -42,7 +38,8 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { colors, motion, typography } from '../../theme';
+import { colors, motion, spacing, typography } from '../../theme';
+import { mixColor } from '../../utils/mixColor';
 import { wp } from '../../utils/proportions';
 import { prefersReducedMotion } from '../../utils/reduceMotion';
 import {
@@ -54,15 +51,15 @@ import {
   trackSpan,
 } from './gaugeGeometry';
 
-export type ScoreRange = { low: number; high: number };
-
 export type GaugeReading =
-  | { state: 'settled'; score: number }
-  /** `range` is null when both ends are the same number. */
-  | { state: 'settling'; score: number; range: ScoreRange | null }
-  | { state: 'none' };
+  | { state: 'none' }
+  | { state: 'calibrating'; score: number }
+  | { state: 'settled'; score: number };
 
-/** On Home. Scales with the width of the screen, like the type inside it. */
+/**
+ * On Home: with the stroke, 61% of the width of the screen. Scales with it, like
+ * the type inside.
+ */
 const RADIUS = wp(112);
 const STROKE = wp(14);
 
@@ -83,51 +80,82 @@ const CORE_WIDTH = 0.36;
  */
 const CORE_FLOOR = 0.5;
 
-/** Numerals this size grow less than body text; the word grows more. */
+/** Numerals this size grow less than body text. */
 const NUMERAL_MAX_SCALE = 1.3;
-const WORD_MAX_SCALE = 1.6;
-
-const WORDS = {
-  settled: 'HOLDING',
-  settling: 'SETTLING',
-  none: 'NO READING',
-} as const;
+const NOTE_MAX_SCALE = 1.6;
 /**
- * SETTLING is measured for HOLDING too, so the word and the number hold still
- * when one becomes the other.
+ * Past this the calibration pill no longer fits beside the stroke, so Home puts
+ * it under the arc instead, where it can grow as far as it is asked to.
  */
-const WORD_CHARS = {
-  settled: WORDS.settling.length,
-  settling: WORDS.settling.length,
-  none: WORDS.none.length,
-} as const;
+const PILL_MAX_SCALE = 1.15;
+export const PILL_PADDING = { x: wp(spacing.tile), y: wp(spacing.xs) } as const;
+
+const WORD = 'HOLDING';
+/** Widths in em, rounded up: 'Calibrating · 2 of 4', and the word as tracked. */
+const PILL_EMS = 10;
+const WORD_EMS = 6.3;
 
 const mix = (from: number, to: number, t: number) => from + (to - from) * t;
-/** Progress through one part of the collapse. */
-const during = (t: number, start: number, end: number) =>
-  Math.min(1, Math.max(0, (t - start) / (end - start)));
+
+/**
+ * Where everything in the gauge goes at the current type size. `slotTop` is
+ * measured from the top of the gauge as the layout sees it, for whoever draws
+ * the pill.
+ */
+export function useGaugeLayout(noteChars = 0) {
+  const { fontScale } = useWindowDimensions();
+  const isPillInside = fontScale <= PILL_MAX_SCALE;
+  const box = gaugeBox(RADIUS, STROKE, BLEED);
+  const text = layoutGaugeText({
+    radius: RADIUS,
+    stroke: STROKE,
+    numeralScale: Math.min(fontScale, NUMERAL_MAX_SCALE),
+    textScale: Math.min(fontScale, NOTE_MAX_SCALE),
+    numeral: wp(typography.fontSize.hero),
+    note: wp(typography.fontSize.caption),
+    slot: isPillInside
+      ? {
+          size: wp(typography.fontSize.caption),
+          ems: PILL_EMS,
+          padX: PILL_PADDING.x,
+          padY: PILL_PADDING.y,
+        }
+      : {
+          size: wp(typography.fontSize.state),
+          ems: WORD_EMS,
+          padX: 0,
+          padY: 0,
+        },
+    noteChars,
+  });
+  return {
+    box,
+    text,
+    slotTop: box.centreY - BLEED + text.slotTop,
+    wordSize: isPillInside
+      ? wp(typography.fontSize.state) * fontScale
+      : text.slotSize,
+    isPillInside,
+  };
+}
 
 type ScoreGaugeProps = {
   reading: GaugeReading;
-  /** One short line in the arc's opening, when the word alone would mislead. */
+  /** One short line in the arc's opening, such as 'From yesterday'. */
   note?: string | null;
-  /**
-   * Set on the day the range closes: the last range there was. Playing the
-   * collapse is the only thing it does.
-   */
-  settlingFrom?: ScoreRange | null;
+  /** Calibration ended with this score, so it arrives in grey and lights up. */
+  justSettled?: boolean;
 };
 
-/** 0 to 1 once when `from` first appears, and 1 at every other time. */
-function useSettleProgress(from: ScoreRange | null): number {
-  const isPlaying = from !== null;
+/** 0 to 1 once when `isPlaying` turns true, and 1 at every other time. */
+function useLightUp(isPlaying: boolean): number {
   const [progress, setProgress] = useState(() =>
     isPlaying && !prefersReducedMotion() ? 0 : 1,
   );
   const driver = useRef(new Animated.Value(0)).current;
 
-  // A layout effect, so a gauge that is already on screen when the range closes
-  // does not show one frame of the finished arc before the collapse begins.
+  // A layout effect, so a gauge that is already on screen when calibration ends
+  // does not show one frame in full colour first.
   useLayoutEffect(() => {
     if (!isPlaying || prefersReducedMotion()) {
       setProgress(1);
@@ -138,7 +166,7 @@ function useSettleProgress(from: ScoreRange | null): number {
     const listener = driver.addListener(({ value }) => setProgress(value));
     const animation = Animated.timing(driver, {
       toValue: 1,
-      duration: motion.settleMs,
+      duration: motion.calibratedMs,
       easing: Easing.inOut(Easing.cubic),
       useNativeDriver: false,
     });
@@ -155,74 +183,24 @@ function useSettleProgress(from: ScoreRange | null): number {
 export function ScoreGauge({
   reading,
   note = null,
-  settlingFrom = null,
+  justSettled = false,
 }: ScoreGaugeProps) {
-  const { fontScale } = useWindowDimensions();
-  const from = reading.state === 'settled' ? settlingFrom : null;
-  const t = useSettleProgress(from);
+  const { box, text, wordSize } = useGaugeLayout(note?.length ?? 0);
+  const progress = useLightUp(reading.state === 'settled' && justSettled);
+  /** How much of the accent is showing. */
+  const t = reading.state === 'settled' ? progress : 0;
 
-  const range =
-    reading.state === 'settling' &&
-    reading.range &&
-    reading.range.low !== reading.range.high
-      ? reading.range
-      : null;
-  /** The range on screen: today's, or the one now closing. */
-  const shownRange = range ?? from;
-  const rangeText = shownRange ? `${shownRange.low}–${shownRange.high}` : '';
-
-  const box = gaugeBox(RADIUS, STROKE, BLEED);
-  const text = layoutGaugeText({
-    radius: RADIUS,
-    stroke: STROKE,
-    numeralScale: Math.min(fontScale, NUMERAL_MAX_SCALE),
-    wordScale: Math.min(fontScale, WORD_MAX_SCALE),
-    numeral: wp(typography.fontSize.hero),
-    range: wp(typography.fontSize.heroRange),
-    word: wp(typography.fontSize.state),
-    note: wp(typography.fontSize.caption),
-    wordChars: WORD_CHARS[reading.state],
-    rangeChars: Math.max(rangeText.length, 5),
-    noteChars: note?.length ?? 0,
-  });
-  const path = (low: number, high: number) =>
-    arcPath(
-      box.centreX,
-      box.centreY,
-      RADIUS,
-      scoreSpan(low, high, RADIUS, STROKE),
-    );
-
-  // ── What is drawn, given how far through the collapse this is ─────────────
-  const lit = (() => {
-    if (reading.state !== 'settled' || reading.score <= 0) {
-      return null;
-    }
-    const start = from ?? { low: 0, high: reading.score };
-    return {
-      d: path(mix(start.low, 0, t), mix(start.high, reading.score, t)),
-      ink: from ? during(t, 0.2, 0.6) : 1,
-      light: lightForScore(reading.score) * (from ? during(t, 0.45, 1) : 1),
-    };
-  })();
-  const band = (() => {
-    if (reading.state === 'settling') {
-      const span = range ?? { low: reading.score, high: reading.score };
-      return { d: path(span.low, span.high), opacity: 1 };
-    }
-    return lit && from && t < 1
-      ? { d: lit.d, opacity: 1 - during(t, 0.35, 0.75) }
-      : null;
-  })();
-
-  const isClosing = from !== null && t < 1;
-  const rangeOpacity = isClosing ? 1 - during(t, 0.1, 0.4) : 1;
-  const numeralOpacity = isClosing ? during(t, 0.45, 0.8) : 1;
-  const single =
-    reading.state === 'none' || range ? null : String(reading.score);
-  // The word is always the state the arc is showing, in the arc's own colour, so
-  // it stays SETTLING in steel until the band has started to light.
-  const word = isClosing && t < 0.4 ? 'settling' : reading.state;
+  const score = reading.state === 'none' ? null : reading.score;
+  const arc =
+    score === null || score <= 0
+      ? null
+      : arcPath(
+          box.centreX,
+          box.centreY,
+          RADIUS,
+          scoreSpan(0, score, RADIUS, STROKE),
+        );
+  const light = lightForScore(score ?? 0);
 
   return (
     <View
@@ -251,52 +229,40 @@ export function ScoreGauge({
           strokeLinecap="round"
           fill="none"
         />
-        {band ? (
-          <Path
-            testID="gauge-band"
-            d={band.d}
-            stroke={colors.settlingText}
-            strokeOpacity={band.opacity}
-            strokeWidth={STROKE}
-            strokeLinecap="round"
-            fill="none"
-          />
-        ) : null}
-        {lit
+        {arc && t > 0
           ? GLOW.map(layer => (
               <Path
                 key={layer.spread}
                 testID="gauge-glow"
-                d={lit.d}
+                d={arc}
                 stroke={colors.scoreArc}
-                strokeOpacity={layer.opacity * lit.light}
+                strokeOpacity={layer.opacity * light * t}
                 strokeWidth={STROKE + layer.spread}
                 strokeLinecap="round"
                 fill="none"
               />
             ))
           : null}
-        {lit ? (
-          <>
-            <Path
-              testID="gauge-arc"
-              d={lit.d}
-              stroke={colors.scoreArc}
-              strokeOpacity={lit.ink}
-              strokeWidth={STROKE}
-              strokeLinecap="round"
-              fill="none"
-            />
-            <Path
-              testID="gauge-core"
-              d={lit.d}
-              stroke={colors.scoreArcHigh}
-              strokeOpacity={lit.ink * mix(CORE_FLOOR, 1, lit.light)}
-              strokeWidth={STROKE * CORE_WIDTH}
-              strokeLinecap="round"
-              fill="none"
-            />
-          </>
+        {arc ? (
+          <Path
+            testID="gauge-arc"
+            d={arc}
+            stroke={mixColor(colors.scoreProvisional, colors.scoreArc, t)}
+            strokeWidth={STROKE}
+            strokeLinecap="round"
+            fill="none"
+          />
+        ) : null}
+        {arc && t > 0 ? (
+          <Path
+            testID="gauge-core"
+            d={arc}
+            stroke={colors.scoreArcHigh}
+            strokeOpacity={mix(CORE_FLOOR, 1, light) * t}
+            strokeWidth={STROKE * CORE_WIDTH}
+            strokeLinecap="round"
+            fill="none"
+          />
         ) : null}
       </Svg>
 
@@ -305,75 +271,50 @@ export function ScoreGauge({
         applied Dynamic Type and proved the clearance. Letting Text scale again
         would undo that.
       */}
-      {range || isClosing ? (
-        <Text
-          testID="hero-range"
-          allowFontScaling={false}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          style={[
-            styles.number,
-            styles.numberSettling,
-            {
-              top: box.centreY + text.numeralTop,
-              height: text.numeralHeight,
-              lineHeight: text.numeralHeight,
-              left: box.centreX - text.maxWidth / 2,
-              width: text.maxWidth,
-              fontSize: text.rangeSize,
-              opacity: rangeOpacity,
-            },
-          ]}
-        >
-          {rangeText}
-        </Text>
-      ) : null}
-      {range ? null : (
-        <Text
-          testID="hero-numeral"
-          allowFontScaling={false}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          style={[
-            styles.number,
-            reading.state === 'settled'
-              ? styles.numberSettled
-              : reading.state === 'settling'
-              ? styles.numberSettling
-              : styles.numberNone,
-            {
-              top: box.centreY + text.numeralTop,
-              height: text.numeralHeight,
-              lineHeight: text.numeralHeight,
-              left: box.centreX - text.maxWidth / 2,
-              width: text.maxWidth,
-              fontSize: text.numeralSize,
-              opacity: numeralOpacity,
-            },
-          ]}
-        >
-          {single ?? '--'}
-        </Text>
-      )}
       <Text
-        testID="gauge-word"
+        testID="hero-numeral"
         allowFontScaling={false}
         numberOfLines={1}
+        adjustsFontSizeToFit
         style={[
-          styles.word,
-          WORD_STYLE[word],
+          styles.number,
           {
-            top: box.centreY + text.wordTop,
-            height: text.wordHeight,
-            lineHeight: text.wordHeight,
+            color:
+              score === null
+                ? colors.textMuted
+                : mixColor(colors.scoreProvisional, colors.scoreNumeral, t),
+            top: box.centreY + text.numeralTop,
+            height: text.numeralHeight,
+            lineHeight: text.numeralHeight,
             left: box.centreX - text.maxWidth / 2,
             width: text.maxWidth,
-            fontSize: text.wordSize,
+            fontSize: text.numeralSize,
           },
         ]}
       >
-        {WORDS[word]}
+        {score ?? '--'}
       </Text>
+      {reading.state === 'settled' ? (
+        <Text
+          testID="gauge-word"
+          allowFontScaling={false}
+          numberOfLines={1}
+          style={[
+            styles.word,
+            {
+              top: box.centreY + text.slotTop,
+              height: text.slotHeight,
+              lineHeight: text.slotHeight,
+              left: box.centreX - text.maxWidth / 2,
+              width: text.maxWidth,
+              fontSize: wordSize,
+              opacity: t,
+            },
+          ]}
+        >
+          {WORD}
+        </Text>
+      ) : null}
       {note ? (
         <Text
           testID="gauge-note"
@@ -410,18 +351,10 @@ const styles = StyleSheet.create({
     letterSpacing: typography.letterSpacing.numeral,
     ...typography.tabularNums,
   },
-  numberSettled: {
-    color: colors.scoreNumeral,
-  },
-  numberSettling: {
-    color: colors.settlingText,
-  },
-  numberNone: {
-    color: colors.textMuted,
-  },
   word: {
     position: 'absolute',
     textAlign: 'center',
+    color: colors.textLabel,
     fontWeight: typography.fontWeight.semibold,
     letterSpacing: typography.letterSpacing.state,
     // Tracking adds a trailing gap; this puts the word back on the axis.
@@ -432,20 +365,4 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     color: colors.textLabel,
   },
-  /** The arc's own colour, not a tint of it. The same is true below. */
-  wordSettled: {
-    color: colors.scoreArc,
-  },
-  wordSettling: {
-    color: colors.settlingText,
-  },
-  wordNone: {
-    color: colors.textMuted,
-  },
 });
-
-const WORD_STYLE = {
-  settled: styles.wordSettled,
-  settling: styles.wordSettling,
-  none: styles.wordNone,
-} as const;

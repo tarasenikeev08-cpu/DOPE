@@ -26,7 +26,8 @@ import {
   localDateFromMs,
   localDateWeekday,
 } from '../../data/time/localDay';
-import { isSettling, settlingRange } from '../../scoring/settling';
+import { isSettling } from '../../scoring/settling';
+import { daysBehind } from '../../utils/calibration';
 import { formatDurationMs } from '../../utils/formatDuration';
 
 export const RANGE_OPTIONS = [
@@ -49,6 +50,9 @@ export type StatsRangeDays = (typeof RANGE_OPTIONS)[number]['days'];
 export const DEFAULT_RANGE_DAYS: StatsRangeDays = 7;
 
 export const FOCUS_SCORE_MAX = 100;
+
+/** One scored day is a number, not a trend. */
+export const MIN_TREND_DAYS = 2;
 
 export type StatsPeriod = {
   from: LocalDate;
@@ -87,17 +91,16 @@ export type TrendSlot = {
   /** The best day shown, which is drawn brightest. Never a settling one. */
   isBest: boolean;
   isToday: boolean;
-  /** That day's score was still settling, so its bar is steel. */
+  /** Scored before there was a full week of data, so its bar is dimmer. */
   isSettling: boolean;
 };
 
 export type FocusTrend = {
   slots: TrendSlot[];
-  /** '74', a band such as '43–57' while settling, or an em dash. */
+  /** '74', or an em dash. Always one number. */
   headline: string;
-  /** What the headline is: 'Avg', 'Settling' or 'No scores'. */
+  /** What the headline is: 'Avg', 'Latest' or 'No scores'. */
   headlineLabel: string;
-  isSettling: boolean;
   /** One line under the headline: the change, or why there is none. */
   detail: string;
   /** Mean of the settled days, or null without any. */
@@ -162,9 +165,13 @@ const mean = (values: number[]) =>
   values.reduce((sum, value) => sum + value, 0) / values.length;
 
 function deriveFocusTrend(
-  { scores, previousScores, today, rangeDays }: StatisticsQueryResult,
+  result: StatisticsQueryResult,
   period: StatsPeriod,
 ): FocusTrend {
+  const { previousScores, today, rangeDays } = result;
+  // A score with no day of data behind it is the formula's starting point, and
+  // the arc shows '--' for it. The chart leaves the same gap.
+  const scores = result.scores.filter(record => daysBehind(record) > 0);
   const byDate = new Map(scores.map(record => [record.localDate, record]));
   const settled = scores.filter(record => !isSettling(record));
   const before = previousScores.filter(record => !isSettling(record));
@@ -190,27 +197,21 @@ function deriveFocusTrend(
       ...base,
       headline: '—',
       headlineLabel: 'No scores',
-      isSettling: false,
-      detail: 'A score appears once you have used DOPE for a day.',
+      detail: 'Nothing scored in this range yet.',
       average: null,
       change: null,
     };
   }
 
   if (settled.length === 0) {
-    // Nothing here has settled, so there is no average to give: the latest
-    // band is the honest headline, as on the arc.
+    // Nothing here is settled enough to average, so the headline is the latest
+    // score: one number, the same one the arc shows.
     const latest = scores.reduce((a, b) => (a.localDate > b.localDate ? a : b));
-    const band = settlingRange(latest);
     return {
       ...base,
-      headline:
-        band && band.low !== band.high
-          ? `${band.low}–${band.high}`
-          : String(latest.score),
-      headlineLabel: 'Settling',
-      isSettling: true,
-      detail: 'An average needs settled days.',
+      headline: String(latest.score),
+      headlineLabel: 'Latest',
+      detail: 'An average needs a full week of data.',
       average: null,
       change: null,
     };
@@ -230,7 +231,6 @@ function deriveFocusTrend(
     ...base,
     headline: String(average),
     headlineLabel: 'Avg',
-    isSettling: false,
     detail:
       change === null
         ? `From ${plural(settled.length, 'scored day')}`

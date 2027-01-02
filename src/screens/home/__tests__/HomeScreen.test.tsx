@@ -6,7 +6,7 @@
  * a chart built from one point, or a completed routine that does not exist.
  */
 import React from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { Text } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -63,18 +63,20 @@ function heroLabel(root: Instance): string {
     root
       .findAll(node => typeof node.props?.accessibilityLabel === 'string')
       .map(node => node.props.accessibilityLabel as string)
-      .filter(label => /^Focus score (not|holding|settling)/.test(label)),
+      .filter(label => /^(No focus score|Focus score)/.test(label))
+      // The chart's own summary, further down.
+      .filter(label => !/^Focus score(,| chart)/.test(label)),
   );
   expect(labels.size).toBe(1);
   return [...labels][0];
 }
 
-/** Each row's label and spoken value, in order: 'Routine. 1 of 2 done.' */
-function rowLabels(root: Instance): string[] {
+/** Each tile's label and spoken value, in order: 'Routine. 1 of 2 done.' */
+function tileLabels(root: Instance): string[] {
   return root
     .findAll(
       node =>
-        typeof node.type === 'string' && node.props.testID === 'today-row',
+        typeof node.type === 'string' && node.props.testID === 'today-tile',
     )
     .map(node => node.props.accessibilityLabel as string);
 }
@@ -125,16 +127,37 @@ describe('HomeScreen (wired to the real persistence layer)', () => {
 
       // Hero: no score, and it says so rather than showing a number.
       expect(text).toContain('--');
-      expect(text).toContain('NO READING');
-      expect(heroLabel(root)).toContain('not calculated yet');
-      expect(rowLabels(root)).toEqual([
+      expect(text).toContain('Calibrating · 0 of 4');
+      expect(heroLabel(root)).toBe('No focus score yet.');
+      expect(tileLabels(root)).toEqual([
         'Routine. Not set up yet.',
-        'Focus time. None yet today.',
-        'Check-in. Not yet today.',
-        // Truthfully not built, rather than "off".
-        expect.stringContaining('Blocking. Not built yet.'),
+        'Focus time. None yet today. Start your first focus session.',
+        'Check-in. Not yet today. Log today’s check-in.',
       ]);
       expect(text).toContain('Set up your routine to begin.');
+    });
+
+    it('asks for something instead of showing a zero', async () => {
+      const text = textOf(await mount());
+      expect(text).toContain('Start your first focus session\u00A0→');
+      expect(text).toContain('Log today’s check-in\u00A0→');
+      expect(text).not.toContain('0 min');
+      expect(text).not.toContain('Not yet');
+    });
+
+    it('carries no scaffolding and no apology', async () => {
+      const text = textOf(await mount());
+      for (const gone of [
+        'Not built',
+        'Blocking',
+        'days of data',
+        'after about a week',
+        'Trends',
+        'This week',
+        'Time reclaimed',
+      ]) {
+        expect(text).not.toContain(gone);
+      }
     });
 
     it('shows no NaN, undefined or null anywhere', async () => {
@@ -145,16 +168,116 @@ describe('HomeScreen (wired to the real persistence layer)', () => {
       expect(text).not.toContain('null');
     });
 
-    it('draws no trend chart from nothing', async () => {
+    it('draws no trend chart from nothing, not even its gaps', async () => {
       const root = await mount();
-      // Gaps are baseline ticks, so there is no bar at all.
-      const bars = root.findAll(
+      expect(root.findAllByProps({ testID: 'trend-slot' })).toHaveLength(0);
+    });
+  });
+
+  describe('this week', () => {
+    const slots = (root: Instance) =>
+      root.findAll(
         node =>
-          node.props?.testID === 'trend-bar-fill' &&
-          typeof node.props?.style === 'object',
-        { deep: true },
+          typeof node.type === 'string' && node.props.testID === 'trend-slot',
       );
-      expect(bars).toHaveLength(0);
+
+    it('waits for two scored days, then shows all of it', async () => {
+      await harness.data.focusScores.save({ localDate: daysAgo(0), score: 61 });
+      const one = await mount();
+      expect(textOf(one)).not.toContain('This week');
+      expect(slots(one)).toHaveLength(0);
+      await ReactTestRenderer.act(() => tree.unmount());
+
+      await harness.data.focusScores.save({ localDate: daysAgo(1), score: 60 });
+      const text = textOf(await mount());
+      for (const label of [
+        'This week',
+        'Time reclaimed',
+        'Top trigger',
+        'Kept routine',
+      ]) {
+        expect(text).toContain(label);
+      }
+    });
+
+    it('does not count a day with nothing recorded on it', async () => {
+      for (const day of [0, 1, 2]) {
+        await harness.data.focusScores.save({
+          localDate: daysAgo(day),
+          score: 50,
+          breakdown: { daysOfData: 0, warmUpFactor: 0, rawValue: 19 },
+        });
+      }
+      const root = await mount();
+      expect(heroLabel(root)).toBe('No focus score yet.');
+      expect(textOf(root)).not.toContain('This week');
+    });
+
+    it('is where the arc leads, once it is there', async () => {
+      const hint = (root: Instance) =>
+        root.findByProps({ testID: 'focus-score' }).props.accessibilityHint;
+      expect(hint(await mount())).toBeUndefined();
+      await ReactTestRenderer.act(() => tree.unmount());
+      for (const day of [0, 1]) {
+        await harness.data.focusScores.save({
+          localDate: daysAgo(day),
+          score: 60,
+        });
+      }
+      expect(hint(await mount())).toBe('Shows this week');
+    });
+  });
+
+  describe('calibrating', () => {
+    const pill = (root: Instance) =>
+      root.findAll(
+        node =>
+          node.props.testID === 'calibration-pill' &&
+          typeof node.props.onPress === 'function',
+      )[0];
+    const calibrating = (daysOfData: number) =>
+      harness.data.focusScores.save({
+        localDate: daysAgo(0),
+        score: 57,
+        breakdown: {
+          daysOfData,
+          warmUpFactor: daysOfData / 7,
+          breadthFactor: 1,
+          rawValue: 81,
+        },
+      });
+
+    it('shows one number and a pill, never a range', async () => {
+      await calibrating(2);
+      const text = textOf(await mount());
+      expect(text).toContain('57');
+      expect(text).toContain('Calibrating · 2 of 4');
+      expect(text).not.toMatch(/\d–\d/);
+    });
+
+    it('opens a sheet that explains it, and closes again', async () => {
+      await calibrating(2);
+      const root = await mount();
+      expect(textOf(root)).not.toContain('first estimate');
+
+      await ReactTestRenderer.act(() => pill(root).props.onPress());
+      expect(textOf(root)).toContain('There are two so far.');
+      expect(textOf(root)).toContain('first estimate');
+
+      const close = root.findAll(
+        node =>
+          node.props.accessibilityLabel === 'Got it' &&
+          typeof node.props.onPress === 'function',
+      )[0];
+      await ReactTestRenderer.act(() => close.props.onPress());
+      expect(textOf(root)).not.toContain('first estimate');
+    });
+
+    it('has no pill from the fourth day on', async () => {
+      await calibrating(4);
+      const root = await mount();
+      expect(pill(root)).toBeUndefined();
+      expect(textOf(root)).toContain('HOLDING');
     });
   });
 
@@ -179,12 +302,12 @@ describe('HomeScreen (wired to the real persistence layer)', () => {
         localDate: daysAgo(40),
         score: 90,
       });
-      expect(heroLabel(await mount())).toContain('not calculated yet');
+      expect(heroLabel(await mount())).toBe('No focus score yet.');
     });
   });
 
-  describe('the data rows', () => {
-    it('are the four in the design, in order, each opening its screen', async () => {
+  describe('the tiles', () => {
+    it('are in order, each opening its screen', async () => {
       const root = await mount();
       const rows = root
         .findAll(
@@ -193,7 +316,7 @@ describe('HomeScreen (wired to the real persistence layer)', () => {
             /^Opens /.test(node.props.accessibilityHint ?? ''),
         )
         .map(node => node.props.accessibilityLabel.split('.')[0]);
-      expect(rows).toEqual(['Routine', 'Focus time', 'Check-in', 'Blocking']);
+      expect(rows).toEqual(['Routine', 'Focus time', 'Check-in']);
     });
   });
 
@@ -215,7 +338,7 @@ describe('HomeScreen (wired to the real persistence layer)', () => {
       });
       await harness.data.routine.setCompletion(morning.id, 'done');
 
-      expect(rowLabels(await mount())[0]).toBe('Routine. 1 of 2 done.');
+      expect(tileLabels(await mount())[0]).toBe('Routine. 1 of 2 done.');
     });
 
     it('counts a finished routine as finished', async () => {
@@ -228,7 +351,7 @@ describe('HomeScreen (wired to the real persistence layer)', () => {
       await harness.data.routine.setCompletion(block.id, 'done');
 
       const root = await mount();
-      expect(rowLabels(root)[0]).toBe('Routine. 1 of 1 done.');
+      expect(tileLabels(root)[0]).toBe('Routine. 1 of 1 done.');
       expect(textOf(root)).toContain('Nothing left in your routine today.');
     });
 
@@ -245,7 +368,7 @@ describe('HomeScreen (wired to the real persistence layer)', () => {
       const root = await mount();
       const isSaturday = new Date().getDay() === 6;
       // Not "not set up": there is a routine, just nothing in it today.
-      expect(rowLabels(root)[0]).toBe(
+      expect(tileLabels(root)[0]).toBe(
         isSaturday
           ? 'Routine. 0 of 1 done.'
           : 'Routine. Nothing scheduled today.',
@@ -255,7 +378,7 @@ describe('HomeScreen (wired to the real persistence layer)', () => {
   });
 
   describe('blocking status', () => {
-    it('never claims to be active, even mid routine window', async () => {
+    it('is not mentioned while nothing can block, even mid routine window', async () => {
       const now = new Date();
       // A block that definitely covers the current minute.
       await harness.data.routine.saveBlock({
@@ -265,16 +388,14 @@ describe('HomeScreen (wired to the real persistence layer)', () => {
         endMinute: Math.min(1440, now.getHours() * 60 + now.getMinutes() + 30),
       });
 
-      const text = textOf(await mount());
-      expect(text).toContain('Not built yet');
-      expect(text).not.toContain('Blocking active');
+      expect(textOf(await mount())).not.toMatch(/block(ing|er)/i);
     });
   });
 
   describe('focus time and check-in', () => {
     it('acknowledges today’s check-in', async () => {
       await harness.data.journal.upsert({ mood: 4 });
-      expect(rowLabels(await mount())[2]).toBe('Check-in. Logged.');
+      expect(tileLabels(await mount())[2]).toBe('Check-in. Logged.');
     });
 
     it('reports today’s listening time from real sessions', async () => {
@@ -287,74 +408,12 @@ describe('HomeScreen (wired to the real persistence layer)', () => {
       harness.time.advanceMs(35 * 60_000);
       await harness.data.focusSessions.end(session.id);
 
-      expect(rowLabels(await mount())[1]).toBe('Focus time. 35 min.');
+      expect(tileLabels(await mount())[1]).toBe('Focus time. 35 min.');
     });
 
     it('ignores a session that is still running', async () => {
       await harness.data.focusSessions.start({ kind: 'soundwave' });
-      expect(rowLabels(await mount())[1]).toBe('Focus time. None yet today.');
+      expect(tileLabels(await mount())[1]).toContain('None yet today');
     });
-  });
-
-  it('uses exactly one flex spacer in the first pane (the one-flex-gap rule)', async () => {
-    // Scoped to the pane, because that is where the rule now applies: below
-    // the fold this week stacks on ordinary spacing and have no fixed height
-    // to distribute. Counting flattened styles rather than matching the
-    // serialised tree, which picked up unrelated views once Home grew.
-    const root = await mount();
-    const pane = root.findByProps({ testID: 'home-today-pane' });
-
-    // A SPACER, not just any flex child: `flex: 1` is used all over the
-    // place for layout inside cards and rows. The gap is the one view that
-    // is empty and exists only to distribute leftover height, which is
-    // exactly `{ flex: 1, minHeight }` with no children.
-    const spacers = pane.findAll(
-      node => {
-        if (typeof node.type !== 'string') {
-          return false;
-        }
-        const props = node.props as { style?: unknown; children?: unknown };
-        const style = StyleSheet.flatten(props.style as never) as
-          | { flex?: number; minHeight?: number }
-          | undefined;
-        const empty =
-          props.children === undefined ||
-          (Array.isArray(props.children) && props.children.length === 0);
-        return (
-          style?.flex === 1 && typeof style?.minHeight === 'number' && empty
-        );
-      },
-      { deep: true },
-    );
-
-    expect(spacers).toHaveLength(1);
-  });
-
-  it('fills at least one screenful before this week begins', async () => {
-    const root = await mount();
-    const pane = root.findByProps({ testID: 'home-today-pane' });
-    const style = StyleSheet.flatten(
-      (pane.props as { style?: unknown }).style as never,
-    ) as { minHeight?: number };
-
-    // minHeight, not height: large Dynamic Type must be able to push it
-    // taller and scroll rather than clip.
-    expect(style.minHeight).toBeGreaterThan(0);
-    expect(pane.props as { style?: unknown } as object).not.toHaveProperty(
-      'height',
-    );
-  });
-
-  it('shows this week below, on the same screen', async () => {
-    const text = textOf(await mount());
-
-    for (const label of [
-      'This week',
-      'Time reclaimed',
-      'Top trigger',
-      'Kept routine',
-    ]) {
-      expect(text).toContain(label);
-    }
   });
 });

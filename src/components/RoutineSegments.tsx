@@ -16,7 +16,7 @@ import type {
 
 // Every state clears the 3:1 non-text contrast floor on every section's card,
 // including `pending`: how many blocks are left is the one thing this bar is for.
-// `null` is the section's own hue.
+// `null` is the lit colour: the section's own hue unless the caller says.
 const SEGMENT_COLOR: Record<RoutineSegmentStatus, string | null> = {
   done: null,
   active: null, // the same hue — see SEGMENT_SHAPE for what sets it apart
@@ -70,13 +70,17 @@ type RoutineSegmentsProps = {
    * label on its left. Without it the marks share the full width equally.
    */
   compact?: boolean;
+  /** For the done and active marks. The section's own hue when left out. */
+  color?: string;
 };
 
 export function RoutineSegments({
   segments,
   compact = false,
+  color: markColor,
 }: RoutineSegmentsProps) {
   const section = useSection();
+  const lit = markColor ?? section.fill;
   const slot = compact ? styles.slotCompact : styles.slot;
   return (
     <View style={[styles.segments, compact && styles.segmentsCompact]}>
@@ -89,7 +93,7 @@ export function RoutineSegments({
         : null}
       {segments.map(({ id, status }) => {
         const shape = SEGMENT_SHAPE[status];
-        const color = SEGMENT_COLOR[status] ?? section.fill;
+        const color = SEGMENT_COLOR[status] ?? lit;
         return (
           <View key={id} style={slot}>
             <View
@@ -105,7 +109,7 @@ export function RoutineSegments({
               ]}
             />
             {SEGMENT_MARKED[status] ? (
-              <View style={[styles.mark, { backgroundColor: section.fill }]} />
+              <View style={[styles.mark, { backgroundColor: lit }]} />
             ) : null}
           </View>
         );

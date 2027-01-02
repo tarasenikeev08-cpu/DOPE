@@ -64,7 +64,7 @@ export function Pill({
       style={({ pressed }) => [
         styles.pill,
         grow ? styles.grow : styles.hug,
-        { backgroundColor: section.card },
+        { backgroundColor: section.control },
         pressed && { backgroundColor: section.cardPressed },
         selected && {
           backgroundColor: section.tint,

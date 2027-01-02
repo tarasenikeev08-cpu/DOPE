@@ -44,7 +44,7 @@ describe('the arc', () => {
     }
   });
 
-  it('draws a settling band over its range and nothing outside it', () => {
+  it('draws any range and nothing outside it', () => {
     for (const [low, high] of [
       [43, 57],
       [58, 75],
@@ -107,70 +107,65 @@ describe('text inside the arc', () => {
   const SCALES = [1, 1.12, 1.35, 1.64, 1.94, 2.35, 2.76, 3.12];
   /** Advance per character in em, measured wide in SF. */
   const DIGIT = 0.65;
-  const CAPITAL = 0.84;
   const LETTER = 0.55;
+  const PILL = {
+    size: typography.fontSize.caption,
+    ems: 10,
+    padX: 12,
+    padY: 4,
+  };
+  const WORD = { size: typography.fontSize.state, ems: 6.3, padX: 0, padY: 0 };
+  /** The same choice useGaugeLayout makes. */
+  const slotAt = (scale: number) => (scale <= 1.15 ? PILL : WORD);
 
-  const layout = (
-    scale: number,
-    rangeChars: number,
-    wordChars: number,
-    noteChars = 0,
-  ) =>
+  const layout = (scale: number, noteChars = 0) =>
     layoutGaugeText({
       radius: RADIUS,
       stroke: STROKE,
       numeralScale: Math.min(scale, 1.3),
-      wordScale: Math.min(scale, 1.6),
+      textScale: Math.min(scale, 1.6),
       numeral: typography.fontSize.hero,
-      range: typography.fontSize.heroRange,
-      word: typography.fontSize.state,
       note: typography.fontSize.caption,
-      wordChars,
-      rangeChars,
+      slot: slotAt(scale),
       noteChars,
     });
   const clearance = (width: number, top: number, height: number) =>
     boxClearance(width, top, height, RADIUS, STROKE);
 
   it.each(SCALES)('clears the stroke at %sx', scale => {
-    for (const [word, range, note] of [
-      ['SETTLING', '43–57', '1 day of data'],
-      ['SETTLING', '88–100', 'From yesterday'],
-      ['SETTLING', '43–57', ''],
-      ['NO READING', '43–57', ''],
-    ]) {
-      const at = layout(scale, range.length, word.length, note.length);
-      const bottom = at.numeralTop + at.numeralHeight;
-      const middle = (at.numeralTop + bottom) / 2;
-      for (const box of [
+    for (const note of ['From yesterday', 'From 28 Sep', '']) {
+      const at = layout(scale, note.length);
+      const slot = slotAt(scale);
+      for (const [width, top, height] of [
         [3 * DIGIT * at.numeralSize, at.numeralTop, at.numeralHeight],
-        [
-          range.length * DIGIT * at.rangeSize,
-          middle - at.rangeSize / 2,
-          at.rangeSize,
-        ],
-        [word.length * CAPITAL * at.wordSize, at.wordTop, at.wordHeight],
+        [slot.ems * at.slotSize + 2 * slot.padX, at.slotTop, at.slotHeight],
         [note.length * LETTER * at.noteSize, at.noteTop, at.noteHeight],
-      ] as const) {
-        expect(clearance(...box)).toBeGreaterThanOrEqual(TEXT_CLEARANCE);
+      ]) {
+        expect(clearance(width, top, height)).toBeGreaterThanOrEqual(
+          TEXT_CLEARANCE,
+        );
       }
       // Nor do the lines touch each other.
-      expect(at.wordTop).toBeGreaterThan(bottom);
-      if (note) {
-        expect(at.noteTop).toBeGreaterThanOrEqual(at.wordTop + at.wordHeight);
-      }
+      expect(at.slotTop).toBeGreaterThan(at.numeralTop + at.numeralHeight);
+      expect(at.noteTop).toBeGreaterThanOrEqual(at.slotTop + at.slotHeight);
     }
   });
 
-  it('centres the number and its word on the arc, as one group', () => {
+  it('gives the number its full 72 at the ordinary size, pill and all', () => {
+    expect(layout(1, 14).numeralSize).toBe(typography.fontSize.hero);
+    // And never less, until type is large enough that the pill moves out.
+    expect(layout(1.12).numeralSize).toBeGreaterThanOrEqual(72);
+  });
+
+  it('centres the number and what is under it on the arc, as one group', () => {
     for (const scale of SCALES) {
-      const at = layout(scale, 5, 8, 13);
-      expect(at.numeralTop).toBeCloseTo(-(at.wordTop + at.wordHeight), 6);
+      const at = layout(scale, 13);
+      expect(at.numeralTop).toBeCloseTo(-(at.slotTop + at.slotHeight), 6);
     }
   });
 
   it('centres the note between the two ends of the arc', () => {
-    const at = layout(1, 5, 8, 13);
+    const at = layout(1, 13);
     expect(at.noteTop + at.noteHeight / 2).toBeCloseTo(
       capLine(RADIUS, STROKE),
       6,
@@ -178,18 +173,19 @@ describe('text inside the arc', () => {
   });
 
   it('moves nothing when the note comes or goes', () => {
-    const { numeralTop, wordTop } = layout(1, 5, 8);
-    expect(layout(1, 5, 8, 14)).toMatchObject({ numeralTop, wordTop });
+    const { numeralTop, slotTop } = layout(1);
+    expect(layout(1, 14)).toMatchObject({ numeralTop, slotTop });
   });
 
   it('lets the word grow with the type size', () => {
-    expect(layout(3.12, 5, 8).wordSize).toBeGreaterThan(
-      layout(1, 5, 8).wordSize,
-    );
+    expect(layout(3.12).slotSize).toBeGreaterThan(layout(1.35).slotSize);
   });
+});
 
-  it('keeps the word still when the range closes into a number', () => {
-    // Same word slot for a range and for a score.
-    expect(layout(1, 5, 8).wordTop).toBe(layout(1, 6, 8).wordTop);
+describe('the ring on Home', () => {
+  it('is about 60% of the width of the screen', () => {
+    const diameter = gaugeBox(RADIUS, STROKE, 0).width;
+    expect(diameter / 390).toBeGreaterThan(0.58);
+    expect(diameter / 390).toBeLessThan(0.62);
   });
 });
