@@ -13,9 +13,9 @@
  * the end of this note), so `tabOptions` says it instead.
  *
  * Content scrolls underneath, so every tab adds `useTabBarClearance()` to its
- * bottom padding. The scrim behind the pill fades that content to black before
- * it reaches the bar: without it, a half-covered line of text sits in the gap
- * under the pill.
+ * bottom padding. The mini-player floats directly above the pill on every tab,
+ * and the scrim behind both fades that content to black before it reaches them:
+ * without it, a half-covered line of text sits in the gaps between.
  *
  * ══════════════════════════════════════════════════════════════════════════
  * A DOT ABOVE EACH LABEL, AND THE ACTIVE STATE IS NOT JUST A COLOUR
@@ -41,7 +41,9 @@ import React from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import {
+  BottomTabBar,
   createBottomTabNavigator,
+  type BottomTabBarProps,
   type BottomTabBarButtonProps,
   type BottomTabNavigationOptions,
 } from '@react-navigation/bottom-tabs';
@@ -55,7 +57,8 @@ import {
   typography,
   type SectionName,
 } from '../theme';
-import { TAB_BAR } from './tabBarMetrics';
+import { MiniPlayer } from '../components/MiniPlayer';
+import { MINI_PLAYER, TAB_BAR } from './tabBarMetrics';
 import { HomeScreen } from '../screens/home/HomeScreen';
 import { RoutineScreen } from '../screens/routine/RoutineScreen';
 import { SoundwavesScreen } from '../screens/soundwaves/SoundwavesScreen';
@@ -64,6 +67,11 @@ import { JournalScreen } from '../screens/journal/JournalScreen';
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
 const TAB_COUNT = 4;
+
+/** From a little above the mini-player to the bottom edge of the screen. */
+const SCRIM_HEIGHT = MINI_PLAYER.bottom + MINI_PLAYER.height + 8;
+/** How much of its top is the fade itself. */
+const SCRIM_FADE = 20;
 
 /** A dot: the section's hue when active, a quiet grey when not. */
 const Dot = ({ focused, color }: { focused: boolean; color: string }) => (
@@ -136,16 +144,18 @@ function tabOptions(
   };
 }
 
-/** The pill, and the fade behind it. */
-const TabBarBackground = () => (
+const TabBarBackground = () => <View testID="tab-pill" style={styles.pill} />;
+
+/** The fade, then the mini-player, then the library's bar. */
+const renderTabBar = (props: BottomTabBarProps) => (
   <>
-    <View style={styles.scrim}>
+    <View style={styles.scrim} pointerEvents="none">
       <Svg width="100%" height="100%">
         <Defs>
           <LinearGradient id="tabScrim" x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor={colors.background} stopOpacity="0" />
             <Stop
-              offset="0.25"
+              offset={SCRIM_FADE / SCRIM_HEIGHT}
               stopColor={colors.background}
               stopOpacity="0.95"
             />
@@ -155,13 +165,15 @@ const TabBarBackground = () => (
         <Rect width="100%" height="100%" fill="url(#tabScrim)" />
       </Svg>
     </View>
-    <View testID="tab-pill" style={styles.pill} />
+    <MiniPlayer />
+    <BottomTabBar {...props} />
   </>
 );
 
 export function MainTabs() {
   return (
     <Tab.Navigator
+      tabBar={renderTabBar}
       screenOptions={{
         headerShown: false,
         tabBarStyle: styles.tabBar,
@@ -198,12 +210,6 @@ export function MainTabs() {
   );
 }
 
-/**
- * How far above the pill the fade begins. No more than the gap a pinned card
- * leaves above the bar, or the fade eats the card's bottom edge.
- */
-const SCRIM_RISE = 8;
-
 const styles = StyleSheet.create({
   tabBar: {
     position: 'absolute',
@@ -219,10 +225,10 @@ const styles = StyleSheet.create({
   },
   scrim: {
     position: 'absolute',
-    left: -TAB_BAR.inset,
-    right: -TAB_BAR.inset,
-    top: -SCRIM_RISE,
-    bottom: -TAB_BAR.lift,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: SCRIM_HEIGHT,
   },
   pill: {
     ...StyleSheet.absoluteFill,

@@ -59,8 +59,8 @@ const SURFACES: [string, string][] = [
   ]),
 ];
 
-/** Sound loses its tint in the next part of this pass. */
-const LEFT_TINTED: SectionName[] = ['routine', 'sound'];
+/** Deliberately left as it was. */
+const LEFT_TINTED: SectionName[] = ['routine'];
 
 /** The pairs that fall short, by name, so a failure says which. */
 function failures(
@@ -240,7 +240,7 @@ describe('the direction, as numbers', () => {
   });
 
   it('never fills a surface with an accent', () => {
-    // Every surface outside Routine, which is deliberately left as it was.
+    // Every surface outside Routine.
     // Journal's tint is the exception inside the rule: a chosen trigger pill.
     const surfaces = SECTION_NAMES.filter(
       name => !LEFT_TINTED.includes(name),

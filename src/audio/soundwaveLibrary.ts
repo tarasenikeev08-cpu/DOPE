@@ -14,39 +14,60 @@
  */
 import type { AudioSource } from './audioEngine';
 
+/** What you would reach for a tone to do. */
+export type SoundwaveGroup = 'focus' | 'unwind';
+
+/** The pictures a track can have. Drawn in components/TrackIcon.tsx. */
+export type TrackIconName = 'target' | 'waves' | 'horizon' | 'moon';
+
 export type SoundwaveTrack = {
   id: string;
   title: string;
-  /** One line, read out with the title. Says what it is for, not how it works. */
+  /** Under the title, on one line with the frequency. Says what it is for. */
   description: string;
+  group: SoundwaveGroup;
+  icon: TrackIconName;
   source: AudioSource;
   loop: boolean;
   /**
-   * The tone you actually hear, in Hz, and the number the Sound screen shows.
+   * The tone you actually hear, in Hz. It follows the description.
    *
    * It describes THIS audio file: for the stand-ins below it is the carrier
    * the generator wrote, and soundwaveLibrary.test.ts measures each file to
    * prove it. It is not the binaural beat, which is a difference between two
    * ears rather than a pitch.
    *
-   * `null` for anything without one pitch (rain, ambient). The screen shows an
-   * em dash; never put a representative number here.
+   * `null` for anything without one pitch (rain, ambient), which then shows
+   * none; never put a representative number here.
    */
   toneHz: number | null;
   /**
    * The real acoustic parameters, once chosen. `null` means they are still to
-   * be specified, which is what `isPlaceholder` tells the user.
+   * be specified.
    */
   specifiedHz: { carrier: number; beat: number } | null;
-  /** True while this is a synthesised stand-in rather than a real track. */
+  /**
+   * True while this is a synthesised stand-in rather than a real track. Kept
+   * for whoever replaces it; nothing in the app says so.
+   */
   isPlaceholder: boolean;
 };
+
+export const SOUNDWAVE_GROUPS: readonly {
+  id: SoundwaveGroup;
+  label: string;
+}[] = [
+  { id: 'focus', label: 'Focus' },
+  { id: 'unwind', label: 'Unwind' },
+];
 
 export const SOUNDWAVE_LIBRARY: readonly SoundwaveTrack[] = [
   {
     id: 'deep-focus',
     title: 'Deep focus',
-    description: 'Steady tone for long stretches of work',
+    description: 'Steady tone for long stretches',
+    group: 'focus',
+    icon: 'target',
     source: require('../../assets/audio/placeholder-deep-focus.wav'),
     loop: true,
     toneHz: 200,
@@ -57,6 +78,8 @@ export const SOUNDWAVE_LIBRARY: readonly SoundwaveTrack[] = [
     id: 'flow',
     title: 'Flow',
     description: 'Lighter, for shorter sessions',
+    group: 'focus',
+    icon: 'waves',
     source: require('../../assets/audio/placeholder-flow.wav'),
     loop: true,
     toneHz: 180,
@@ -67,6 +90,8 @@ export const SOUNDWAVE_LIBRARY: readonly SoundwaveTrack[] = [
     id: 'calm',
     title: 'Calm',
     description: 'For settling before you start',
+    group: 'unwind',
+    icon: 'horizon',
     source: require('../../assets/audio/placeholder-calm.wav'),
     loop: true,
     toneHz: 160,
@@ -77,6 +102,8 @@ export const SOUNDWAVE_LIBRARY: readonly SoundwaveTrack[] = [
     id: 'wind-down',
     title: 'Wind-down',
     description: 'Slow tone for the end of the day',
+    group: 'unwind',
+    icon: 'moon',
     source: require('../../assets/audio/placeholder-wind-down.wav'),
     loop: true,
     toneHz: 140,
@@ -89,17 +116,16 @@ export function findTrack(id: string): SoundwaveTrack | null {
   return SOUNDWAVE_LIBRARY.find(track => track.id === id) ?? null;
 }
 
+export function tracksInGroup(group: SoundwaveGroup): SoundwaveTrack[] {
+  return SOUNDWAVE_LIBRARY.filter(track => track.group === group);
+}
+
 /** "200 hertz", or that there is no single one, for a screen reader. */
 export function describeTone({ toneHz }: SoundwaveTrack): string {
   return toneHz === null ? 'no single frequency' : `${toneHz} hertz`;
 }
 
-/** What is shown for `toneHz`. An em dash where there is no frequency. */
-export function toneNumeral({ toneHz }: SoundwaveTrack): string {
-  return toneHz === null ? '—' : String(toneHz);
-}
-
-/** The same with its unit, for a column of them. A dash has no unit. */
-export function toneWithUnit(track: SoundwaveTrack): string {
-  return track.toneHz === null ? '—' : `${toneNumeral(track)} Hz`;
+/** "200 Hz", or nothing for a track with no single frequency. */
+export function toneLabel({ toneHz }: SoundwaveTrack): string | null {
+  return toneHz === null ? null : `${toneHz} Hz`;
 }

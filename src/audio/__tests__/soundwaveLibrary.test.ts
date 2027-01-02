@@ -8,9 +8,10 @@ import path from 'path';
 import {
   describeTone,
   findTrack,
+  SOUNDWAVE_GROUPS,
   SOUNDWAVE_LIBRARY,
-  toneNumeral,
-  toneWithUnit,
+  toneLabel,
+  tracksInGroup,
 } from '../soundwaveLibrary';
 
 describe('SOUNDWAVE_LIBRARY', () => {
@@ -28,6 +29,14 @@ describe('SOUNDWAVE_LIBRARY', () => {
       expect(track.source).toBeDefined();
       expect(track.title.trim()).not.toBe('');
       expect(track.description.trim()).not.toBe('');
+    }
+  });
+
+  it('lists every track once, under a heading with something in it', () => {
+    const listed = SOUNDWAVE_GROUPS.flatMap(group => tracksInGroup(group.id));
+    expect(listed).toEqual([...SOUNDWAVE_LIBRARY]);
+    for (const group of SOUNDWAVE_GROUPS) {
+      expect(tracksInGroup(group.id).length).toBeGreaterThan(0);
     }
   });
 
@@ -88,12 +97,10 @@ describe('the frequency each track shows', () => {
     },
   );
 
-  it('is an em dash, and never a number, for a track with no single pitch', () => {
+  it('is left out, and never made up, for a track with no single pitch', () => {
     const rain = { ...SOUNDWAVE_LIBRARY[0], toneHz: null };
-    expect(toneNumeral(rain)).toBe('—');
-    // No unit after a dash: there is nothing to have a unit.
-    expect(toneWithUnit(rain)).toBe('—');
-    expect(toneWithUnit(SOUNDWAVE_LIBRARY[0])).toMatch(/^\d+ Hz$/);
+    expect(toneLabel(rain)).toBeNull();
+    expect(toneLabel(SOUNDWAVE_LIBRARY[0])).toBe('200 Hz');
     expect(describeTone(rain)).toBe('no single frequency');
   });
 });

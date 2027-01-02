@@ -1,6 +1,6 @@
 /**
- * Where the floating tab bar is, for everything that has to stay out from
- * under it.
+ * Where the floating tab bar and the mini-player above it are, for everything
+ * that has to stay out from under them.
  *
  * Absolute points, not wp()/hp(): a thumb and a home indicator are the same
  * size on every phone.
@@ -23,12 +23,24 @@ export const TAB_BAR = {
   activePadding: 4,
 } as const;
 
+/** Between the mini-player and the tab bar under it. */
+const MINI_PLAYER_GAP = 8;
+
+export const MINI_PLAYER = {
+  height: 56,
+  inset: TAB_BAR.inset,
+  /** From the bottom edge of the screen. */
+  bottom: TAB_BAR.lift + TAB_BAR.height + MINI_PLAYER_GAP,
+} as const;
+
 /**
- * How much of the bottom of the screen the bar takes, including the gap under
- * it. Zero outside the tab navigator, which is how a screen is rendered in a
+ * How much of the bottom of the screen the two take, including the gap under
+ * the bar. Zero outside the tab navigator, which is how a screen is rendered in a
  * focused test and is also true.
  */
 export function useTabBarClearance(): number {
   const height = useContext(BottomTabBarHeightContext);
-  return height === undefined ? 0 : height + TAB_BAR.lift;
+  return height === undefined
+    ? 0
+    : TAB_BAR.lift + height + MINI_PLAYER_GAP + MINI_PLAYER.height;
 }

@@ -34,7 +34,7 @@ the session to a component's lifetime would truncate real listening time.
 
 1. Put the audio files in `assets/audio/`. Metro bundles `wav`, `mp3`, `m4a`,
    `aac` and `caf` out of the box, and RNTP resolves a `require()` handle.
-2. Edit the entries in `soundwaveLibrary.ts`: title, description, group,
+2. Edit the entries in `soundwaveLibrary.ts`: title, description, group, icon,
    `source`, the real `specifiedHz`, and `isPlaceholder: false`.
 3. Delete the placeholders from `assets/audio/`.
 
@@ -54,7 +54,8 @@ node scripts/generate-placeholder-tones.js
 ```
 
 Their frequencies are whatever looped cleanly. They are **not** a
-recommendation, which is why `specifiedHz` is `null` and the UI labels them.
+recommendation, which is why `specifiedHz` is `null`. The app does not say they
+are stand-ins, so replace them before it ships.
 
 ## iOS setup
 

@@ -77,11 +77,7 @@ export const sections: Record<SectionName, SectionTokens> = {
     ink: palette.cyan,
     fill: palette.cyan,
     high: '#CFFAFE',
-    tint: '#0B2A32',
-    control: '#0A1315',
-    card: '#0A1315',
-    cardPressed: '#101F22',
-    line: '#1A2B2F',
+    ...NEUTRAL,
   },
   /** Settings, legal and setup: no section, so no hue. */
   neutral: {

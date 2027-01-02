@@ -39,6 +39,10 @@ export const fontSize = {
   h1: 30,
   h2: 24,
   h3: 20,
+  /** A track in the Sound list, and the line under it. */
+  rowTitle: 17,
+  rowDetail: 13,
+
   body: 16,
   label: 14,
   caption: 12,

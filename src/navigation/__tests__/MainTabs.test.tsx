@@ -39,7 +39,7 @@ describe('the tab bar', () => {
         engine: createSilentAudioEngine(),
       }),
     );
-    await ReactTestRenderer.act(() => {
+    await ReactTestRenderer.act(async () => {
       tree = ReactTestRenderer.create(
         <DataProvider dataLayer={harness.data}>
           <SafeAreaProvider initialMetrics={METRICS}>
@@ -95,6 +95,29 @@ describe('the tab bar', () => {
     });
     expect(bar.length).toBeGreaterThan(0);
     expect(flat(bar[0])).toMatchObject({ start: 16, end: 16, bottom: 16 });
+  });
+
+  it('has the mini-player directly above it, on all four tabs', async () => {
+    for (const label of ['Home', 'Routine', 'Journal', 'Sound']) {
+      await ReactTestRenderer.act(async () => {
+        const [tab] = tree.root.findAll(
+          node =>
+            String(node.props?.accessibilityLabel).startsWith(
+              `${label}, tab`,
+            ) && typeof node.props?.onPress === 'function',
+        );
+        tab.props.onPress({ preventDefault() {} });
+      });
+      const player = hosts(props => props.testID === 'mini-player');
+      expect(player).toHaveLength(1);
+      // 16 up, 46 of bar, and an 8 gap.
+      expect(flat(player[0])).toMatchObject({
+        height: 56,
+        start: 16,
+        end: 16,
+        bottom: 70,
+      });
+    }
   });
 
   it('keeps every cell a full touch target, all the same width', () => {

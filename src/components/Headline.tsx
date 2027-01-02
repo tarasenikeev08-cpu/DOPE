@@ -1,6 +1,6 @@
 /**
  * Headline — the number a screen opens with, and its label on the same
- * baseline: `74 AVG`, `2 of 5 KEPT`, `200 HZ`.
+ * baseline: `74 AVG`, `2 of 5 KEPT`.
  *
  * The other form of the pairing in `Stat`, for a number that stands on the
  * screen itself rather than in a card.
@@ -28,7 +28,6 @@ type HeadlineProps = {
   size?: keyof typeof NUMERAL;
   /** A state colour. It covers the label too, so the two stay one thing. */
   color?: string;
-  centred?: boolean;
   /** Reads the pair as one element. */
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
@@ -39,7 +38,6 @@ export function Headline({
   label,
   size = 'md',
   color,
-  centred = false,
   accessibilityLabel,
   style,
 }: HeadlineProps) {
@@ -47,7 +45,7 @@ export function Headline({
     <View
       accessible={accessibilityLabel !== undefined}
       accessibilityLabel={accessibilityLabel}
-      style={[styles.row, centred && styles.centred, style]}
+      style={[styles.row, style]}
     >
       <Text
         style={[
@@ -59,9 +57,7 @@ export function Headline({
       >
         {value}
       </Text>
-      <Eyebrow color={color} style={centred && styles.labelCentred}>
-        {label}
-      </Eyebrow>
+      <Eyebrow color={color}>{label}</Eyebrow>
     </View>
   );
 }
@@ -72,13 +68,6 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     alignItems: 'baseline',
     columnGap: wp(spacing.sm),
-  },
-  centred: {
-    justifyContent: 'center',
-  },
-  /** Tracking adds a gap after the last letter; this takes it back out. */
-  labelCentred: {
-    marginRight: -typography.letterSpacing.eyebrow,
   },
   value: {
     color: colors.textPrimary,

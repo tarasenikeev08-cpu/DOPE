@@ -27,7 +27,9 @@ import {
   describeTone,
   type SoundwaveTrack,
 } from '../../../audio/soundwaveLibrary';
-import { WAVEFORM_BARS } from '../components/Waveform';
+import { MiniPlayer } from '../../../components/MiniPlayer';
+import { colors, sections } from '../../../theme';
+import { touchHeight, wp } from '../../../utils/proportions';
 import { SoundwavesScreen } from '../SoundwavesScreen';
 
 const Stack = createNativeStackNavigator();
@@ -75,11 +77,13 @@ describe('SoundwavesScreen (wired to the real persistence layer)', () => {
   let tree: ReactTestRenderer.ReactTestRenderer;
 
   async function mount() {
-    await ReactTestRenderer.act(() => {
+    await ReactTestRenderer.act(async () => {
       tree = ReactTestRenderer.create(
         <DataProvider dataLayer={harness.data}>
           <SafeAreaProvider initialMetrics={METRICS}>
             <NavigationContainer>
+              {/* In the app it is above the tab bar, on every tab. */}
+              <MiniPlayer />
               <Stack.Navigator>
                 <Stack.Screen
                   name="Soundwaves"
@@ -140,28 +144,57 @@ describe('SoundwavesScreen (wired to the real persistence layer)', () => {
     await harness.dispose();
   });
 
+  const flat = (node: Instance) =>
+    StyleSheet.flatten(node.props.style) as Record<string, unknown>;
   const byId = (root: Instance, testID: string) =>
     root.findAll(
       node => typeof node.type === 'string' && node.props.testID === testID,
     );
 
-  it('lists the library, and marks the tracks as placeholders', async () => {
+  it('lists the library under its two headings, name first', async () => {
     const root = await mount();
     const text = textOf(root);
 
     expect(byId(root, 'track-row')).toHaveLength(SOUNDWAVE_LIBRARY.length);
+    expect(text).toContain(
+      'Sound | Focus | Deep focus | Steady tone for long stretches · 200 Hz | Flow',
+    );
+    expect(text).toContain('Unwind | Calm');
     for (const track of SOUNDWAVE_LIBRARY) {
-      // Chosen by frequency, so every row shows its own.
-      expect(text).toContain(`${track.title} | ${track.toneHz} Hz | Loop`);
+      expect(text).toContain(
+        `${track.title} | ${track.description} · ${track.toneHz} Hz`,
+      );
     }
-    expect(text).toContain('Placeholder tones');
-    expect(text).toContain('still to be chosen');
+    expect(text).not.toMatch(/placeholder|stand-in|nothing playing/i);
+  });
+
+  it('draws a row 64 high with a 40pt icon, lit only while it plays', async () => {
+    const root = await mount();
+    const [row] = byId(root, 'track-row');
+    expect(flat(row).minHeight).toBe(touchHeight(64));
+    expect(flat(byId(row, 'track-icon')[0]).width).toBe(wp(40));
+
+    const inRow = (index: number) =>
+      byId(byId(root, 'track-row')[index], 'track-icon')[0];
+    const stroke = (icon: Instance) =>
+      icon.findAll(node => node.props.stroke !== undefined)[0].props.stroke;
+
+    expect(flat(inRow(0)).backgroundColor).toBe('#1C1C1E');
+    expect(stroke(inRow(1))).toBe(colors.textSecondary);
+    await press(root, playLabel(second));
+    expect(stroke(inRow(1))).toBe(sections.sound.ink);
+    expect(stroke(inRow(0))).toBe(colors.textSecondary);
+    // The square behind it never takes the hue.
+    expect(flat(inRow(1)).backgroundColor).toBe('#1C1C1E');
+
+    await press(root, `Pause ${second.title}`);
+    expect(stroke(inRow(1))).toBe(colors.textSecondary);
   });
 
   it('is idle until asked, with the first track ready to play', async () => {
     const root = await mount();
-    expect(textOf(root)).toContain(
-      `${first.title} | ${first.toneHz} | Hz | 0:00 · Loop`,
+    expect(textOf(root)).toMatch(
+      new RegExp(`^${first.title} \\| ${first.toneHz} Hz \\| 0:00 \\|`),
     );
     // Holding it up is not playing it: no row is marked, no session opened.
     expect(
@@ -171,22 +204,10 @@ describe('SoundwavesScreen (wired to the real persistence layer)', () => {
     ).toBe(false);
     expect(await harness.data.focusSessions.getOpenSession()).toBeNull();
 
-    const [control] = byId(root, 'player-control');
-    expect(control.props.accessibilityLabel).toBe(
-      `Play ${first.title}, ${describeTone(first)}`,
-    );
-    await press(root, control.props.accessibilityLabel);
+    await press(root, `Play ${first.title}`);
     expect((await harness.data.focusSessions.getOpenSession())?.trackId).toBe(
       first.id,
     );
-  });
-
-  it('draws a waveform that is the same from either end', async () => {
-    const heights = byId(await mount(), 'waveform-bar').map(
-      bar => StyleSheet.flatten(bar.props.style).height,
-    );
-    expect(heights).toHaveLength(WAVEFORM_BARS.length);
-    expect(heights).toEqual([...heights].reverse());
   });
 
   it('plays a picked track and logs a focus session', async () => {
@@ -197,25 +218,16 @@ describe('SoundwavesScreen (wired to the real persistence layer)', () => {
     expect(open?.kind).toBe('soundwave');
     expect(open?.trackId).toBe(second.id);
 
-    // The card now holds that track, and its control pauses it.
-    expect(textOf(root)).toContain(`${second.title} | ${second.toneHz} | Hz`);
-    expect(byId(root, 'player-control')[0].props.accessibilityLabel).toBe(
+    // The mini-player now holds that track, and its control pauses it.
+    expect(textOf(root)).toMatch(
+      new RegExp(`^${second.title} \\| ${second.toneHz} Hz`),
+    );
+    expect(byId(root, 'mini-player-control')[0].props.accessibilityLabel).toBe(
       `Pause ${second.title}`,
     );
   });
 
-  it('keeps everything in the player at the largest type sizes', async () => {
-    setFontScale(3.1);
-    const root = await mount();
-    await press(root, playLabel(first));
-
-    expect(textOf(root)).toContain(
-      `${first.title} | ${first.toneHz} | Hz | 0:00 · Loop`,
-    );
-    expect(byId(root, 'player-control')).toHaveLength(1);
-  });
-
-  it('pauses from the player and closes the session with its duration', async () => {
+  it('pauses from the mini-player and closes the session with its duration', async () => {
     const root = await mount();
     await press(root, playLabel(first));
     harness.time.advanceMs(12 * MINUTE);
@@ -228,8 +240,8 @@ describe('SoundwavesScreen (wired to the real persistence layer)', () => {
       toLocalDate(),
     );
     expect(total.totalMs).toBe(12 * MINUTE);
-    // The time it stopped at stays on the card.
-    expect(textOf(root)).toContain('12:00 · Loop');
+    // The time it stopped at stays on the chip.
+    expect(byId(root, 'mini-player-time')[0].props.children).toBe('12:00');
   });
 
   it('tapping the playing track pauses it', async () => {
